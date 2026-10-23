@@ -16,39 +16,59 @@
 
 package com.example.cahier.developer.brushgraph.data
 
+import androidx.ink.brush.BrushBehavior
+import androidx.ink.brush.BrushPaint
+import androidx.ink.brush.BrushTip
+import androidx.ink.brush.behavior.BinaryOpNode
+import androidx.ink.brush.behavior.ConstantNode
+import androidx.ink.brush.behavior.DampingNode
+import androidx.ink.brush.behavior.InterpolationNode
+import androidx.ink.brush.behavior.Node
+import androidx.ink.brush.behavior.SourceNode
+import androidx.ink.brush.behavior.SourceNode.Source
+import androidx.ink.brush.behavior.TargetNode
 import com.example.cahier.R
-import ink.proto.BrushBehavior
-import ink.proto.BrushBehaviorKt
-import ink.proto.BrushPaint
-import ink.proto.BrushTip
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 
+@RunWith(RobolectricTestRunner::class)
 class BrushFamilyConverterTest {
+
+  private fun BrushBehavior.allNodes(): List<Node> {
+    val result = mutableListOf<Node>()
+    fun visit(node: Node) {
+      for (input in node.inputs) {
+        visit(input)
+      }
+      result.add(node)
+    }
+    for (terminal in terminalNodes) {
+      visit(terminal)
+    }
+    return result
+  }
 
   @Test
   fun validateAll_disabledNonOperatorNode_isIgnored() {
     val disabledNode =
       GraphNode(
         id = "target_node",
-        data =
-          NodeData.Behavior(
-            BrushBehaviorKt.node { targetNode = BrushBehavior.TargetNode.getDefaultInstance() }
-          ),
+        data = NodeData.Behavior(BehaviorNodeDefaults.defaultBehaviorNode(TargetNode::class)),
         isDisabled = true,
       )
 
     val tipNode =
       GraphNode(
         id = "tip",
-        data =
-          NodeData.Tip(tip = BrushTip.getDefaultInstance(), behaviorPortIds = listOf("behavior_0")),
+        data = NodeData.Tip(tip = BrushTip(), behaviorPortIds = listOf("behavior_0")),
       )
 
-    val paintNode = GraphNode(id = "paint", data = NodeData.Paint(BrushPaint.getDefaultInstance()))
+    val paintNode = GraphNode(id = "paint", data = NodeData.Paint(BrushPaint()))
 
     val coatNode = GraphNode(id = "coat", data = NodeData.Coat(paintPortIds = listOf("paint_0")))
 
@@ -70,7 +90,6 @@ class BrushFamilyConverterTest {
       )
 
     val issues = GraphValidator.validateAll(graph)
-    println("Test 1 issues: $issues")
 
     // Target node should not report errors because it is disabled.
     assertTrue(issues.none { it.nodeId == "target_node" })
@@ -81,44 +100,29 @@ class BrushFamilyConverterTest {
     val sourceNode =
       GraphNode(
         id = "source",
-        data =
-          NodeData.Behavior(
-            BrushBehaviorKt.node {
-              sourceNode = BrushBehaviorKt.sourceNode {
-                sourceValueRangeStart = 0f
-                sourceValueRangeEnd = 1f
-              }
-            }
-          ),
+        data = NodeData.Behavior(BehaviorNodeDefaults.defaultBehaviorNode(SourceNode::class)),
       )
 
     val dampingNode =
       GraphNode(
         id = "damping",
-        data =
-          NodeData.Behavior(
-            BrushBehaviorKt.node { dampingNode = BrushBehavior.DampingNode.getDefaultInstance() }
-          ),
+        data = NodeData.Behavior(BehaviorNodeDefaults.defaultBehaviorNode(DampingNode::class)),
         isDisabled = true,
       )
 
     val targetNode =
       GraphNode(
         id = "target",
-        data =
-          NodeData.Behavior(
-            BrushBehaviorKt.node { targetNode = BrushBehavior.TargetNode.getDefaultInstance() }
-          ),
+        data = NodeData.Behavior(BehaviorNodeDefaults.defaultBehaviorNode(TargetNode::class)),
       )
 
     val tipNode =
       GraphNode(
         id = "tip",
-        data =
-          NodeData.Tip(tip = BrushTip.getDefaultInstance(), behaviorPortIds = listOf("behavior_0")),
+        data = NodeData.Tip(tip = BrushTip(), behaviorPortIds = listOf("behavior_0")),
       )
 
-    val paintNode = GraphNode(id = "paint", data = NodeData.Paint(BrushPaint.getDefaultInstance()))
+    val paintNode = GraphNode(id = "paint", data = NodeData.Paint(BrushPaint()))
 
     val coatNode = GraphNode(id = "coat", data = NodeData.Coat(paintPortIds = listOf("paint_0")))
 
@@ -143,7 +147,6 @@ class BrushFamilyConverterTest {
       )
 
     val issues = GraphValidator.validateAll(graph)
-    println("Test 2 issues: $issues")
 
     // Should pass because Damping passes through!
     assertTrue(issues.none { it.severity == ValidationSeverity.ERROR })
@@ -154,44 +157,29 @@ class BrushFamilyConverterTest {
     val sourceNode =
       GraphNode(
         id = "source",
-        data =
-          NodeData.Behavior(
-            BrushBehaviorKt.node {
-              sourceNode = BrushBehaviorKt.sourceNode {
-                sourceValueRangeStart = 0f
-                sourceValueRangeEnd = 1f
-              }
-            }
-          ),
+        data = NodeData.Behavior(BehaviorNodeDefaults.defaultBehaviorNode(SourceNode::class)),
       )
 
     val binaryOpNode =
       GraphNode(
         id = "binary_op",
-        data =
-          NodeData.Behavior(
-            BrushBehaviorKt.node { binaryOpNode = BrushBehavior.BinaryOpNode.getDefaultInstance() }
-          ),
+        data = NodeData.Behavior(BehaviorNodeDefaults.defaultBehaviorNode(BinaryOpNode::class)),
         isDisabled = true,
       )
 
     val targetNode =
       GraphNode(
         id = "target",
-        data =
-          NodeData.Behavior(
-            BrushBehaviorKt.node { targetNode = BrushBehavior.TargetNode.getDefaultInstance() }
-          ),
+        data = NodeData.Behavior(BehaviorNodeDefaults.defaultBehaviorNode(TargetNode::class)),
       )
 
     val tipNode =
       GraphNode(
         id = "tip",
-        data =
-          NodeData.Tip(tip = BrushTip.getDefaultInstance(), behaviorPortIds = listOf("behavior_0")),
+        data = NodeData.Tip(tip = BrushTip(), behaviorPortIds = listOf("behavior_0")),
       )
 
-    val paintNode = GraphNode(id = "paint", data = NodeData.Paint(BrushPaint.getDefaultInstance()))
+    val paintNode = GraphNode(id = "paint", data = NodeData.Paint(BrushPaint()))
 
     val coatNode = GraphNode(id = "coat", data = NodeData.Coat(paintPortIds = listOf("paint_0")))
 
@@ -216,7 +204,6 @@ class BrushFamilyConverterTest {
       )
 
     val issues = GraphValidator.validateAll(graph)
-    println("Test 3 issues: $issues")
 
     assertTrue(issues.none { it.severity == ValidationSeverity.ERROR })
   }
@@ -226,44 +213,29 @@ class BrushFamilyConverterTest {
     val sourceNode =
       GraphNode(
         id = "source",
-        data =
-          NodeData.Behavior(
-            BrushBehaviorKt.node {
-              sourceNode = BrushBehaviorKt.sourceNode {
-                sourceValueRangeStart = 0f
-                sourceValueRangeEnd = 1f
-              }
-            }
-          ),
+        data = NodeData.Behavior(BehaviorNodeDefaults.defaultBehaviorNode(SourceNode::class)),
       )
 
     val binaryOpNode =
       GraphNode(
         id = "binary_op",
-        data =
-          NodeData.Behavior(
-            BrushBehaviorKt.node { binaryOpNode = BrushBehavior.BinaryOpNode.getDefaultInstance() }
-          ),
+        data = NodeData.Behavior(BehaviorNodeDefaults.defaultBehaviorNode(BinaryOpNode::class)),
         isDisabled = true,
       )
 
     val targetNode =
       GraphNode(
         id = "target",
-        data =
-          NodeData.Behavior(
-            BrushBehaviorKt.node { targetNode = BrushBehavior.TargetNode.getDefaultInstance() }
-          ),
+        data = NodeData.Behavior(BehaviorNodeDefaults.defaultBehaviorNode(TargetNode::class)),
       )
 
     val tipNode =
       GraphNode(
         id = "tip",
-        data =
-          NodeData.Tip(tip = BrushTip.getDefaultInstance(), behaviorPortIds = listOf("behavior_0")),
+        data = NodeData.Tip(tip = BrushTip(), behaviorPortIds = listOf("behavior_0")),
       )
 
-    val paintNode = GraphNode(id = "paint", data = NodeData.Paint(BrushPaint.getDefaultInstance()))
+    val paintNode = GraphNode(id = "paint", data = NodeData.Paint(BrushPaint()))
 
     val coatNode = GraphNode(id = "coat", data = NodeData.Coat(paintPortIds = listOf("paint_0")))
 
@@ -288,7 +260,6 @@ class BrushFamilyConverterTest {
       )
 
     val issues = GraphValidator.validateAll(graph)
-    println("Test 4 issues: $issues")
 
     assertFalse(
       issues.any { it.message?.contains("Missing source for pass-through connection") == true }
@@ -300,29 +271,22 @@ class BrushFamilyConverterTest {
     val sourceNode =
       GraphNode(
         id = "source",
-        data =
-          NodeData.Behavior(
-            BrushBehaviorKt.node { sourceNode = BrushBehavior.SourceNode.getDefaultInstance() }
-          ),
+        data = NodeData.Behavior(BehaviorNodeDefaults.defaultBehaviorNode(SourceNode::class)),
       )
 
     val targetNode =
       GraphNode(
         id = "target",
-        data =
-          NodeData.Behavior(
-            BrushBehaviorKt.node { targetNode = BrushBehavior.TargetNode.getDefaultInstance() }
-          ),
+        data = NodeData.Behavior(BehaviorNodeDefaults.defaultBehaviorNode(TargetNode::class)),
       )
 
     val tipNode =
       GraphNode(
         id = "tip",
-        data =
-          NodeData.Tip(tip = BrushTip.getDefaultInstance(), behaviorPortIds = listOf("behavior_0")),
+        data = NodeData.Tip(tip = BrushTip(), behaviorPortIds = listOf("behavior_0")),
       )
 
-    val paintNode = GraphNode(id = "paint", data = NodeData.Paint(BrushPaint.getDefaultInstance()))
+    val paintNode = GraphNode(id = "paint", data = NodeData.Paint(BrushPaint()))
 
     val coatNode =
       GraphNode(
@@ -368,70 +332,44 @@ class BrushFamilyConverterTest {
   }
 
   @Test
-  fun convertIntoProto_startNodeReachedMultipleTimes_duplicatesSourceNode() {
+  fun convert_startNodeReachedMultipleTimes_duplicatesSourceNode() {
     val sourceNode =
       GraphNode(
         id = "source",
-        data =
-          NodeData.Behavior(
-            BrushBehaviorKt.node {
-              sourceNode = BrushBehaviorKt.sourceNode {
-                source = BrushBehavior.Source.SOURCE_NORMALIZED_PRESSURE
-                sourceValueRangeStart = 0f
-                sourceValueRangeEnd = 1f
-              }
-            }
-          ),
+        data = NodeData.Behavior(BehaviorNodeDefaults.defaultBehaviorNode(SourceNode::class)),
       )
 
     val dampingNodeA =
       GraphNode(
         id = "dampingA",
-        data =
-          NodeData.Behavior(
-            BrushBehaviorKt.node { dampingNode = BrushBehavior.DampingNode.getDefaultInstance() }
-          ),
+        data = NodeData.Behavior(BehaviorNodeDefaults.defaultBehaviorNode(DampingNode::class)),
       )
 
     val dampingNodeB =
       GraphNode(
         id = "dampingB",
-        data =
-          NodeData.Behavior(
-            BrushBehaviorKt.node { dampingNode = BrushBehavior.DampingNode.getDefaultInstance() }
-          ),
+        data = NodeData.Behavior(BehaviorNodeDefaults.defaultBehaviorNode(DampingNode::class)),
       )
 
     val binaryOpNode =
       GraphNode(
         id = "binary_op",
-        data =
-          NodeData.Behavior(
-            BrushBehaviorKt.node {
-              binaryOpNode = BrushBehaviorKt.binaryOpNode {
-                operation = BrushBehavior.BinaryOp.BINARY_OP_SUM
-              }
-            }
-          ),
+        data = NodeData.Behavior(BehaviorNodeDefaults.defaultBehaviorNode(BinaryOpNode::class)),
       )
 
     val targetNode =
       GraphNode(
         id = "target",
-        data =
-          NodeData.Behavior(
-            BrushBehaviorKt.node { targetNode = BrushBehavior.TargetNode.getDefaultInstance() }
-          ),
+        data = NodeData.Behavior(BehaviorNodeDefaults.defaultBehaviorNode(TargetNode::class)),
       )
 
     val tipNode =
       GraphNode(
         id = "tip",
-        data =
-          NodeData.Tip(tip = BrushTip.getDefaultInstance(), behaviorPortIds = listOf("behavior_0")),
+        data = NodeData.Tip(tip = BrushTip(), behaviorPortIds = listOf("behavior_0")),
       )
 
-    val paintNode = GraphNode(id = "paint", data = NodeData.Paint(BrushPaint.getDefaultInstance()))
+    val paintNode = GraphNode(id = "paint", data = NodeData.Paint(BrushPaint()))
 
     val coatNode = GraphNode(id = "coat", data = NodeData.Coat(paintPortIds = listOf("paint_0")))
 
@@ -468,68 +406,34 @@ class BrushFamilyConverterTest {
         edges = edges,
       )
 
-    val brushFamily =
-      try {
-        BrushFamilyConverter.convertIntoProto(graph)
-      } catch (e: GraphValidationException) {
-        println("Validation failed: ${e.message}")
-        throw e
-      }
+    val brushFamily = BrushFamilyConverter.convert(graph)
 
-    val tip = brushFamily.getCoats(0).tip
-    assertEquals(1, tip.behaviorsCount)
-    val behavior = tip.getBehaviors(0)
+    val tip = brushFamily.coats[0].tip
+    assertEquals(1, tip.behaviors.size)
+    val behavior = tip.behaviors[0]
 
-    val sourceNodeCount = behavior.nodesList.count { it.hasSourceNode() }
+    val sourceNodeCount = behavior.allNodes().count { it is SourceNode }
     assertEquals(2, sourceNodeCount)
   }
 
   @Test
-  fun convertIntoProto_interpolationNodeWithFullSetOfInputs_createsInterpolationNode() {
+  fun convert_interpolationNodeWithFullSetOfInputs_createsInterpolationNode() {
     val valueNode =
       GraphNode(
         id = "value",
-        data =
-          NodeData.Behavior(
-            BrushBehaviorKt.node {
-              sourceNode = BrushBehaviorKt.sourceNode {
-                source = BrushBehavior.Source.SOURCE_NORMALIZED_PRESSURE
-                sourceValueRangeStart = 0f
-                sourceValueRangeEnd = 1f
-              }
-            }
-          ),
+        data = NodeData.Behavior(BehaviorNodeDefaults.defaultBehaviorNode(SourceNode::class)),
       )
 
-    val startNode =
-      GraphNode(
-        id = "start",
-        data =
-          NodeData.Behavior(
-            BrushBehaviorKt.node { constantNode = BrushBehaviorKt.constantNode { value = 0f } }
-          ),
-      )
+    val startNode = GraphNode(id = "start", data = NodeData.Behavior(ConstantNode(value = 0f)))
 
-    val endNode =
-      GraphNode(
-        id = "end",
-        data =
-          NodeData.Behavior(
-            BrushBehaviorKt.node { constantNode = BrushBehaviorKt.constantNode { value = 1f } }
-          ),
-      )
+    val endNode = GraphNode(id = "end", data = NodeData.Behavior(ConstantNode(value = 1f)))
 
     val lerpNode =
       GraphNode(
         id = "lerp",
         data =
           NodeData.Behavior(
-            node =
-              BrushBehaviorKt.node {
-                interpolationNode = BrushBehaviorKt.interpolationNode {
-                  interpolation = BrushBehavior.Interpolation.INTERPOLATION_LERP
-                }
-              },
+            node = BehaviorNodeDefaults.defaultBehaviorNode(InterpolationNode::class),
             inputPortIds = listOf("Value", "Start", "End"),
           ),
       )
@@ -537,20 +441,16 @@ class BrushFamilyConverterTest {
     val targetNode =
       GraphNode(
         id = "target",
-        data =
-          NodeData.Behavior(
-            BrushBehaviorKt.node { targetNode = BrushBehavior.TargetNode.getDefaultInstance() }
-          ),
+        data = NodeData.Behavior(BehaviorNodeDefaults.defaultBehaviorNode(TargetNode::class)),
       )
 
     val tipNode =
       GraphNode(
         id = "tip",
-        data =
-          NodeData.Tip(tip = BrushTip.getDefaultInstance(), behaviorPortIds = listOf("behavior_0")),
+        data = NodeData.Tip(tip = BrushTip(), behaviorPortIds = listOf("behavior_0")),
       )
 
-    val paintNode = GraphNode(id = "paint", data = NodeData.Paint(BrushPaint.getDefaultInstance()))
+    val paintNode = GraphNode(id = "paint", data = NodeData.Paint(BrushPaint()))
 
     val coatNode = GraphNode(id = "coat", data = NodeData.Coat(paintPortIds = listOf("paint_0")))
 
@@ -586,53 +486,39 @@ class BrushFamilyConverterTest {
         edges = edges,
       )
 
-    val brushFamily = BrushFamilyConverter.convertIntoProto(graph)
+    val brushFamily = BrushFamilyConverter.convert(graph)
 
-    val tip = brushFamily.getCoats(0).tip
-    val behavior = tip.getBehaviors(0)
+    val tip = brushFamily.coats[0].tip
+    val behavior = tip.behaviors[0]
+    val nodes = behavior.allNodes()
 
-    assertEquals(5, behavior.nodesCount)
-    assertTrue(behavior.getNodes(3).hasInterpolationNode())
+    assertEquals(5, nodes.size)
+    assertTrue(nodes[3] is InterpolationNode)
   }
 
   @Test
-  fun convertIntoProto_coatWithMultiplePaints_createsMultiplePaints() {
+  fun convert_coatWithMultiplePaints_createsMultiplePaints() {
     val valueNode =
       GraphNode(
         id = "value",
-        data =
-          NodeData.Behavior(
-            BrushBehaviorKt.node {
-              sourceNode = BrushBehaviorKt.sourceNode {
-                source = BrushBehavior.Source.SOURCE_NORMALIZED_PRESSURE
-                sourceValueRangeStart = 0f
-                sourceValueRangeEnd = 1f
-              }
-            }
-          ),
+        data = NodeData.Behavior(BehaviorNodeDefaults.defaultBehaviorNode(SourceNode::class)),
       )
 
     val targetNode =
       GraphNode(
         id = "target",
-        data =
-          NodeData.Behavior(
-            BrushBehaviorKt.node { targetNode = BrushBehavior.TargetNode.getDefaultInstance() }
-          ),
+        data = NodeData.Behavior(BehaviorNodeDefaults.defaultBehaviorNode(TargetNode::class)),
       )
 
     val tipNode =
       GraphNode(
         id = "tip",
-        data =
-          NodeData.Tip(tip = BrushTip.getDefaultInstance(), behaviorPortIds = listOf("behavior_0")),
+        data = NodeData.Tip(tip = BrushTip(), behaviorPortIds = listOf("behavior_0")),
       )
 
-    val paintNode1 =
-      GraphNode(id = "paint1", data = NodeData.Paint(BrushPaint.getDefaultInstance()))
+    val paintNode1 = GraphNode(id = "paint1", data = NodeData.Paint(BrushPaint()))
 
-    val paintNode2 =
-      GraphNode(id = "paint2", data = NodeData.Paint(BrushPaint.getDefaultInstance()))
+    val paintNode2 = GraphNode(id = "paint2", data = NodeData.Paint(BrushPaint()))
 
     val coatNode =
       GraphNode(id = "coat", data = NodeData.Coat(paintPortIds = listOf("paint_0", "paint_1")))
@@ -657,14 +543,14 @@ class BrushFamilyConverterTest {
         edges = edges,
       )
 
-    val brushFamily = BrushFamilyConverter.convertIntoProto(graph)
+    val brushFamily = BrushFamilyConverter.convert(graph)
 
-    val coat = brushFamily.getCoats(0)
-    assertEquals(2, coat.paintPreferencesCount)
+    val coat = brushFamily.coats[0]
+    assertEquals(2, coat.paintPreferences.size)
   }
 
   @Test
-  fun convertIntoProto_coatWithDisabledPaint_leavesOutDisabledPaint() {
+  fun convert_coatWithDisabledPaint_leavesOutDisabledPaint() {
     val graph =
       BrushGraph(
         nodes =
@@ -674,13 +560,9 @@ class BrushFamilyConverterTest {
               id = "coat",
               data = NodeData.Coat(paintPortIds = listOf("paint_0", "paint_1")),
             ),
-            GraphNode(id = "tip", data = NodeData.Tip(tip = BrushTip.getDefaultInstance())),
-            GraphNode(id = "paint1", data = NodeData.Paint(BrushPaint.getDefaultInstance())),
-            GraphNode(
-              id = "paint2",
-              data = NodeData.Paint(BrushPaint.getDefaultInstance()),
-              isDisabled = true,
-            ),
+            GraphNode(id = "tip", data = NodeData.Tip(tip = BrushTip())),
+            GraphNode(id = "paint1", data = NodeData.Paint(BrushPaint())),
+            GraphNode(id = "paint2", data = NodeData.Paint(BrushPaint()), isDisabled = true),
           ),
         edges =
           listOf(
@@ -691,9 +573,9 @@ class BrushFamilyConverterTest {
           ),
       )
 
-    val brushFamily = BrushFamilyConverter.convertIntoProto(graph)
+    val brushFamily = BrushFamilyConverter.convert(graph)
 
-    assertEquals(1, brushFamily.getCoats(0).paintPreferencesCount)
+    assertEquals(1, brushFamily.coats[0].paintPreferences.size)
   }
 
   @Test
@@ -704,12 +586,8 @@ class BrushFamilyConverterTest {
         nodes =
           listOf(
             coatNode,
-            GraphNode(id = "tip", data = NodeData.Tip(tip = BrushTip.getDefaultInstance())),
-            GraphNode(
-              id = "paint",
-              data = NodeData.Paint(BrushPaint.getDefaultInstance()),
-              isDisabled = true,
-            ),
+            GraphNode(id = "tip", data = NodeData.Tip(tip = BrushTip())),
+            GraphNode(id = "paint", data = NodeData.Paint(BrushPaint()), isDisabled = true),
           ),
         edges =
           listOf(
@@ -724,29 +602,24 @@ class BrushFamilyConverterTest {
   }
 
   @Test
-  fun convertIntoProto_tipWithMultipleBehaviors_createsMultipleBehaviors() {
+  fun convert_tipWithMultipleBehaviors_createsMultipleBehaviors() {
     val valueNode1 =
       GraphNode(
         id = "value1",
         data =
           NodeData.Behavior(
-            BrushBehaviorKt.node {
-              sourceNode = BrushBehaviorKt.sourceNode {
-                source = BrushBehavior.Source.SOURCE_NORMALIZED_PRESSURE
-                sourceValueRangeStart = 0f
-                sourceValueRangeEnd = 1f
-              }
-            }
+            SourceNode(
+              source = Source.NORMALIZED_PRESSURE,
+              sourceValueRangeStart = 0f,
+              sourceValueRangeEnd = 1f,
+            )
           ),
       )
 
     val targetNode1 =
       GraphNode(
         id = "target1",
-        data =
-          NodeData.Behavior(
-            BrushBehaviorKt.node { targetNode = BrushBehavior.TargetNode.getDefaultInstance() }
-          ),
+        data = NodeData.Behavior(BehaviorNodeDefaults.defaultBehaviorNode(TargetNode::class)),
       )
 
     val valueNode2 =
@@ -754,32 +627,27 @@ class BrushFamilyConverterTest {
         id = "value2",
         data =
           NodeData.Behavior(
-            BrushBehaviorKt.node {
-              sourceNode = BrushBehaviorKt.sourceNode {
-                source = BrushBehavior.Source.SOURCE_TILT_IN_RADIANS
-                sourceValueRangeStart = 0f
-                sourceValueRangeEnd = 1f
-              }
-            }
+            SourceNode(
+              source = Source.TILT_IN_RADIANS,
+              sourceValueRangeStart = 0f,
+              sourceValueRangeEnd = 1f,
+            )
           ),
       )
 
     val targetNode2 =
       GraphNode(
         id = "target2",
-        data =
-          NodeData.Behavior(
-            BrushBehaviorKt.node { targetNode = BrushBehavior.TargetNode.getDefaultInstance() }
-          ),
+        data = NodeData.Behavior(BehaviorNodeDefaults.defaultBehaviorNode(TargetNode::class)),
       )
 
     val tipNode =
       GraphNode(
         id = "tip",
-        data = NodeData.Tip(tip = BrushTip.getDefaultInstance(), behaviorPortIds = listOf("0", "1")),
+        data = NodeData.Tip(tip = BrushTip(), behaviorPortIds = listOf("0", "1")),
       )
 
-    val paintNode = GraphNode(id = "paint", data = NodeData.Paint(BrushPaint.getDefaultInstance()))
+    val paintNode = GraphNode(id = "paint", data = NodeData.Paint(BrushPaint()))
 
     val coatNode = GraphNode(id = "coat", data = NodeData.Coat(paintPortIds = listOf("paint_0")))
 
@@ -813,57 +681,30 @@ class BrushFamilyConverterTest {
         edges = edges,
       )
 
-    val brushFamily = BrushFamilyConverter.convertIntoProto(graph)
+    val brushFamily = BrushFamilyConverter.convert(graph)
 
-    val tip = brushFamily.getCoats(0).tip
-    assertEquals(2, tip.behaviorsCount)
+    val tip = brushFamily.coats[0].tip
+    assertEquals(2, tip.behaviors.size)
   }
 
   @Test
-  fun convertIntoProto_binaryOpWithMultipleInputs_chainsInputs() {
+  fun convert_binaryOpWithMultipleInputs_chainsInputs() {
     val sourceNode1 =
       GraphNode(
         id = "source1",
-        data =
-          NodeData.Behavior(
-            BrushBehaviorKt.node {
-              sourceNode = BrushBehaviorKt.sourceNode {
-                source = BrushBehavior.Source.SOURCE_NORMALIZED_PRESSURE
-                sourceValueRangeStart = 0f
-                sourceValueRangeEnd = 1f
-              }
-            }
-          ),
+        data = NodeData.Behavior(BehaviorNodeDefaults.defaultBehaviorNode(SourceNode::class)),
       )
 
     val sourceNode2 =
       GraphNode(
         id = "source2",
-        data =
-          NodeData.Behavior(
-            BrushBehaviorKt.node {
-              sourceNode = BrushBehaviorKt.sourceNode {
-                source = BrushBehavior.Source.SOURCE_NORMALIZED_PRESSURE
-                sourceValueRangeStart = 0f
-                sourceValueRangeEnd = 1f
-              }
-            }
-          ),
+        data = NodeData.Behavior(BehaviorNodeDefaults.defaultBehaviorNode(SourceNode::class)),
       )
 
     val sourceNode3 =
       GraphNode(
         id = "source3",
-        data =
-          NodeData.Behavior(
-            BrushBehaviorKt.node {
-              sourceNode = BrushBehaviorKt.sourceNode {
-                source = BrushBehavior.Source.SOURCE_NORMALIZED_PRESSURE
-                sourceValueRangeStart = 0f
-                sourceValueRangeEnd = 1f
-              }
-            }
-          ),
+        data = NodeData.Behavior(BehaviorNodeDefaults.defaultBehaviorNode(SourceNode::class)),
       )
 
     val binaryOpNode =
@@ -871,10 +712,7 @@ class BrushFamilyConverterTest {
         id = "binOp",
         data =
           NodeData.Behavior(
-            node =
-              BrushBehaviorKt.node {
-                binaryOpNode = BrushBehavior.BinaryOpNode.getDefaultInstance()
-              },
+            node = BehaviorNodeDefaults.defaultBehaviorNode(BinaryOpNode::class),
             inputPortIds = listOf("input_0", "input_1", "input_2"),
           ),
       )
@@ -882,19 +720,16 @@ class BrushFamilyConverterTest {
     val targetNode =
       GraphNode(
         id = "target",
-        data =
-          NodeData.Behavior(
-            BrushBehaviorKt.node { targetNode = BrushBehavior.TargetNode.getDefaultInstance() }
-          ),
+        data = NodeData.Behavior(BehaviorNodeDefaults.defaultBehaviorNode(TargetNode::class)),
       )
 
     val tipNode =
       GraphNode(
         id = "tip",
-        data = NodeData.Tip(tip = BrushTip.getDefaultInstance(), behaviorPortIds = listOf("Input")),
+        data = NodeData.Tip(tip = BrushTip(), behaviorPortIds = listOf("Input")),
       )
 
-    val paintNode = GraphNode(id = "paint", data = NodeData.Paint(BrushPaint.getDefaultInstance()))
+    val paintNode = GraphNode(id = "paint", data = NodeData.Paint(BrushPaint()))
 
     val coatNode = GraphNode(id = "coat", data = NodeData.Coat(paintPortIds = listOf("paint_0")))
 
@@ -930,81 +765,58 @@ class BrushFamilyConverterTest {
         edges = edges,
       )
 
-    val brushFamily = BrushFamilyConverter.convertIntoProto(graph)
+    val brushFamily = BrushFamilyConverter.convert(graph)
 
-    val coat = brushFamily.getCoats(0)
+    val coat = brushFamily.coats[0]
     val tip = coat.tip
 
-    assertEquals(1, tip.behaviorsCount)
-    val behavior = tip.getBehaviors(0)
-    assertEquals(6, behavior.nodesCount)
+    assertEquals(1, tip.behaviors.size)
+    val behavior = tip.behaviors[0]
+    val nodes = behavior.allNodes()
+    assertEquals(6, nodes.size)
 
-    assertTrue(behavior.getNodes(0).hasSourceNode())
-    assertTrue(behavior.getNodes(1).hasSourceNode())
-    assertTrue(behavior.getNodes(2).hasBinaryOpNode())
-    assertTrue(behavior.getNodes(3).hasSourceNode())
-    assertTrue(behavior.getNodes(4).hasBinaryOpNode())
-    assertTrue(behavior.getNodes(5).hasTargetNode())
+    assertTrue(nodes[0] is SourceNode)
+    assertTrue(nodes[1] is SourceNode)
+    assertTrue(nodes[2] is BinaryOpNode)
+    assertTrue(nodes[3] is SourceNode)
+    assertTrue(nodes[4] is BinaryOpNode)
+    assertTrue(nodes[5] is TargetNode)
   }
 
   @Test
-  fun convertIntoProto_passThroughWithMultipleInputs_propagatesInputs() {
+  fun convert_passThroughWithMultipleInputs_propagatesInputs() {
     val source1 =
       GraphNode(
         id = "source1",
-        data =
-          NodeData.Behavior(
-            BrushBehaviorKt.node {
-              sourceNode = BrushBehaviorKt.sourceNode {
-                source = BrushBehavior.Source.SOURCE_NORMALIZED_PRESSURE
-                sourceValueRangeStart = 0f
-                sourceValueRangeEnd = 1f
-              }
-            }
-          ),
+        data = NodeData.Behavior(BehaviorNodeDefaults.defaultBehaviorNode(SourceNode::class)),
       )
 
     val source2 =
       GraphNode(
         id = "source2",
-        data =
-          NodeData.Behavior(
-            BrushBehaviorKt.node {
-              sourceNode = BrushBehaviorKt.sourceNode {
-                source = BrushBehavior.Source.SOURCE_NORMALIZED_PRESSURE
-                sourceValueRangeStart = 0f
-                sourceValueRangeEnd = 1f
-              }
-            }
-          ),
+        data = NodeData.Behavior(BehaviorNodeDefaults.defaultBehaviorNode(SourceNode::class)),
       )
 
     val disabledResponse =
       GraphNode(
         id = "disabled_response",
-        data =
-          NodeData.Behavior(
-            BrushBehaviorKt.node { binaryOpNode = BrushBehavior.BinaryOpNode.getDefaultInstance() }
-          ),
+        data = NodeData.Behavior(BehaviorNodeDefaults.defaultBehaviorNode(BinaryOpNode::class)),
         isDisabled = true,
       )
 
     val target =
       GraphNode(
         id = "target",
-        data =
-          NodeData.Behavior(
-            BrushBehaviorKt.node { targetNode = BrushBehavior.TargetNode.getDefaultInstance() }
-          ),
+        data = NodeData.Behavior(BehaviorNodeDefaults.defaultBehaviorNode(TargetNode::class)),
       )
 
     val tipNode =
       GraphNode(
         id = "tip",
-        data = NodeData.Tip(tip = BrushTip.getDefaultInstance(), behaviorPortIds = listOf("Input")),
+        data = NodeData.Tip(tip = BrushTip(), behaviorPortIds = listOf("Input")),
       )
 
-    val paintNode = GraphNode(id = "paint", data = NodeData.Paint(BrushPaint.getDefaultInstance()))
+    val paintNode = GraphNode(id = "paint", data = NodeData.Paint(BrushPaint()))
 
     val coatNode = GraphNode(id = "coat", data = NodeData.Coat(paintPortIds = listOf("paint_0")))
 
@@ -1038,41 +850,32 @@ class BrushFamilyConverterTest {
         edges = edges,
       )
 
-    val brushFamily = BrushFamilyConverter.convertIntoProto(graph)
+    val brushFamily = BrushFamilyConverter.convert(graph)
 
-    val coat = brushFamily.getCoats(0)
+    val coat = brushFamily.coats[0]
     val tip = coat.tip
 
-    assertEquals(2, tip.behaviorsCount)
+    assertEquals(2, tip.behaviors.size)
 
-    val behavior1 = tip.getBehaviors(0)
-    val behavior2 = tip.getBehaviors(1)
+    val nodes1 = tip.behaviors[0].allNodes()
+    val nodes2 = tip.behaviors[1].allNodes()
 
-    assertEquals(2, behavior1.nodesCount)
-    assertEquals(2, behavior2.nodesCount)
+    assertEquals(2, nodes1.size)
+    assertEquals(2, nodes2.size)
 
-    assertTrue(behavior1.getNodes(0).hasSourceNode())
-    assertTrue(behavior1.getNodes(1).hasTargetNode())
+    assertTrue(nodes1[0] is SourceNode)
+    assertTrue(nodes1[1] is TargetNode)
 
-    assertTrue(behavior2.getNodes(0).hasSourceNode())
-    assertTrue(behavior2.getNodes(1).hasTargetNode())
+    assertTrue(nodes2[0] is SourceNode)
+    assertTrue(nodes2[1] is TargetNode)
   }
 
   @Test
-  fun convertIntoProto_targetNodeWithComment_serializesCommentToBehavior() {
+  fun convert_targetNodeWithComment_serializesCommentToBehavior() {
     val sourceNode =
       GraphNode(
         id = "source",
-        data =
-          NodeData.Behavior(
-            BrushBehaviorKt.node {
-              sourceNode = BrushBehaviorKt.sourceNode {
-                source = BrushBehavior.Source.SOURCE_NORMALIZED_PRESSURE
-                sourceValueRangeStart = 0f
-                sourceValueRangeEnd = 1f
-              }
-            }
-          ),
+        data = NodeData.Behavior(BehaviorNodeDefaults.defaultBehaviorNode(SourceNode::class)),
       )
 
     val targetNode =
@@ -1080,8 +883,7 @@ class BrushFamilyConverterTest {
         id = "target",
         data =
           NodeData.Behavior(
-            node =
-              BrushBehaviorKt.node { targetNode = BrushBehavior.TargetNode.getDefaultInstance() },
+            node = BehaviorNodeDefaults.defaultBehaviorNode(TargetNode::class),
             developerComment = "Target Metadata Comment",
           ),
       )
@@ -1089,11 +891,10 @@ class BrushFamilyConverterTest {
     val tipNode =
       GraphNode(
         id = "tip",
-        data =
-          NodeData.Tip(tip = BrushTip.getDefaultInstance(), behaviorPortIds = listOf("behavior_0")),
+        data = NodeData.Tip(tip = BrushTip(), behaviorPortIds = listOf("behavior_0")),
       )
 
-    val paintNode = GraphNode(id = "paint", data = NodeData.Paint(BrushPaint.getDefaultInstance()))
+    val paintNode = GraphNode(id = "paint", data = NodeData.Paint(BrushPaint()))
 
     val coatNode = GraphNode(id = "coat", data = NodeData.Coat(paintPortIds = listOf("paint_0")))
 
@@ -1115,10 +916,10 @@ class BrushFamilyConverterTest {
         edges = edges,
       )
 
-    val brushFamily = BrushFamilyConverter.convertIntoProto(graph)
+    val brushFamily = BrushFamilyConverter.convert(graph)
 
-    val tip = brushFamily.getCoats(0).tip
-    assertEquals(1, tip.behaviorsCount)
-    assertEquals("Target Metadata Comment", tip.getBehaviors(0).developerComment)
+    val tip = brushFamily.coats[0].tip
+    assertEquals(1, tip.behaviors.size)
+    assertEquals("Target Metadata Comment", tip.behaviors[0].developerComment)
   }
 }

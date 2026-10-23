@@ -13,22 +13,38 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+
 package com.example.cahier.developer.brushgraph.data
 
+import androidx.ink.brush.BrushBehavior
+import androidx.ink.brush.BrushCoat
 import androidx.ink.brush.BrushFamily
+import androidx.ink.brush.BrushPaint
+import androidx.ink.brush.BrushPaint.ColorFunction
+import androidx.ink.brush.BrushPaint.TextureLayer
+import androidx.ink.brush.BrushTip
+import androidx.ink.brush.ExperimentalInkCustomBrushApi
+import androidx.ink.brush.behavior.BinaryOpNode
+import androidx.ink.brush.behavior.ConstantNode
+import androidx.ink.brush.behavior.DampingNode
+import androidx.ink.brush.behavior.IntegralNode
+import androidx.ink.brush.behavior.InterpolationNode
+import androidx.ink.brush.behavior.Node
+import androidx.ink.brush.behavior.NoiseNode
+import androidx.ink.brush.behavior.PolarTargetNode
+import androidx.ink.brush.behavior.ResponseNode
+import androidx.ink.brush.behavior.SourceNode
+import androidx.ink.brush.behavior.TargetNode
+import androidx.ink.brush.behavior.TerminalNode
+import androidx.ink.brush.behavior.ToolTypeFilterNode
+import androidx.ink.brush.behavior.ValueNode
 import com.example.cahier.R
-import ink.proto.BrushBehavior as ProtoBrushBehavior
-import ink.proto.BrushCoat as ProtoBrushCoat
-import ink.proto.BrushFamily as ProtoBrushFamily
-import ink.proto.BrushPaint as ProtoBrushPaint
-import ink.proto.BrushTip as ProtoBrushTip
-import ink.proto.ColorFunction as ProtoColorFunction
 
 private class ConversionContext(
   val graph: BrushGraph,
   val nodesById: Map<String, GraphNode>,
   val edgesByToNode: Map<String, List<GraphEdge>>,
-  val behaviorCache: MutableMap<String, List<List<ProtoBrushBehavior.Node>>> = mutableMapOf(),
+  val behaviorCache: MutableMap<String, List<Node>> = mutableMapOf(),
 )
 
 /** Utility to convert a [BrushGraph] data model into a functional [BrushFamily] object. */
@@ -39,12 +55,8 @@ object BrushFamilyConverter {
    *
    * @throws IllegalStateException if the graph is invalid.
    */
+  @OptIn(ExperimentalInkCustomBrushApi::class)
   fun convert(graph: BrushGraph): BrushFamily {
-    return convertIntoProto(graph).toBrushFamily()
-  }
-
-  /** Converts a [BrushGraph] into a [ProtoBrushFamily]. */
-  fun convertIntoProto(graph: BrushGraph): ProtoBrushFamily {
     val issues = GraphValidator.validateAll(graph)
     val criticalErrors = issues.filter { it.severity == ValidationSeverity.ERROR }
     if (criticalErrors.isNotEmpty()) {
@@ -78,26 +90,26 @@ object BrushFamilyConverter {
       if (coatNode.isDisabled) null else createCoat(coatNode, context)
     }
 
-    return ProtoBrushFamily.newBuilder()
-      .addAllCoats(coats)
-      .setInputModel(familyData.inputModel)
-      .setClientBrushFamilyId(familyData.clientBrushFamilyId)
-      .setDeveloperComment(familyData.developerComment)
-      .build()
+    return BrushFamily(
+      coats = coats,
+      inputModel = familyData.inputModel,
+      clientBrushFamilyId = familyData.clientBrushFamilyId,
+      developerComment = familyData.developerComment,
+    )
   }
 
   fun createCoat(
     coatNode: GraphNode,
     graph: BrushGraph,
-    behaviorCache: MutableMap<String, List<List<ProtoBrushBehavior.Node>>> = mutableMapOf(),
-  ): ProtoBrushCoat {
+    behaviorCache: MutableMap<String, List<Node>> = mutableMapOf(),
+  ): BrushCoat {
     val nodesById = graph.nodes.associateBy { it.id }
     val edgesByToNode = graph.edges.filter { !it.isDisabled }.groupBy { it.toNodeId }
     val context = ConversionContext(graph, nodesById, edgesByToNode, behaviorCache)
     return createCoat(coatNode, context)
   }
 
-  private fun createCoat(coatNode: GraphNode, context: ConversionContext): ProtoBrushCoat {
+  private fun createCoat(coatNode: GraphNode, context: ConversionContext): BrushCoat {
     val inputs = context.edgesByToNode[coatNode.id] ?: emptyList()
     val coatData = coatNode.data as NodeData.Coat
 
@@ -123,22 +135,16 @@ object BrushFamilyConverter {
     }
 
     val tip = createTip(tipEdge.fromNodeId, context, mutableSetOf())
+    val paints = enabledPaintEdges.map { edge -> createPaint(edge.fromNodeId, context) }
 
-    val builder = ProtoBrushCoat.newBuilder().setTip(tip)
-
-    for (edge in enabledPaintEdges) {
-      val paint = createPaint(edge.fromNodeId, context)
-      builder.addPaintPreferences(paint)
-    }
-
-    return builder.build()
+    return BrushCoat(tip = tip, paintPreferences = paints)
   }
 
   private fun createTip(
     nodeId: String,
     context: ConversionContext,
     path: MutableSet<String>,
-  ): ProtoBrushTip {
+  ): BrushTip {
     val graphNode =
       context.nodesById[nodeId]
         ?: throw GraphValidationException(
@@ -155,9 +161,7 @@ object BrushFamilyConverter {
           nodeId = nodeId,
         )
 
-    val builder = data.tip.toBuilder()
-    builder.clearBehaviors()
-
+    val behaviors = mutableListOf<BrushBehavior>()
     val behaviorEdges =
       data.behaviorPortIds.mapNotNull { portId ->
         context.edgesByToNode[nodeId]?.find { it.toPortId == portId }
@@ -167,26 +171,23 @@ object BrushFamilyConverter {
       val comment = (targetNode?.data as? NodeData.Behavior)?.developerComment ?: ""
       val actualSources = GraphValidator.findActualSourceNode(context.graph, edge.fromNodeId)
       for (actualSourceNode in actualSources) {
-        val behaviorLists = collectBehaviorNodes(actualSourceNode.id, context, path)
-        for (nodeList in behaviorLists) {
-          builder.addBehaviors(
-            ProtoBrushBehavior.newBuilder()
-              .addAllNodes(nodeList)
-              .setDeveloperComment(comment)
-              .build()
-          )
+        val behaviorNodes = collectBehaviorNodes(actualSourceNode.id, context, path)
+        for (node in behaviorNodes) {
+          if (node is TerminalNode) {
+            behaviors.add(BrushBehavior(terminalNodes = listOf(node), developerComment = comment))
+          }
         }
       }
     }
 
-    return builder.build()
+    return data.tip.copy(behaviors = behaviors)
   }
 
   private fun collectBehaviorNodes(
     nodeId: String,
     context: ConversionContext,
     path: MutableSet<String>,
-  ): List<List<ProtoBrushBehavior.Node>> {
+  ): List<Node> {
     if (path.contains(nodeId)) {
       throw GraphValidationException(
         displayMessage = DisplayText.Resource(R.string.bg_err_cycle_detected, listOf(nodeId)),
@@ -202,145 +203,181 @@ object BrushFamilyConverter {
     val inputEdges = context.edgesByToNode[nodeId] ?: emptyList()
 
     path.add(nodeId)
-    val resultLists = mutableListOf<List<ProtoBrushBehavior.Node>>()
+    val resultNodes = mutableListOf<Node>()
 
-    fun createDefaultNode(): ProtoBrushBehavior.Node {
-      return ProtoBrushBehavior.Node.newBuilder()
-        .setSourceNode(
-          ProtoBrushBehavior.SourceNode.newBuilder()
-            .setSource(ProtoBrushBehavior.Source.SOURCE_NORMALIZED_PRESSURE)
-        )
-        .build()
+    fun collectValueInputs(edge: GraphEdge?): List<ValueNode> {
+      val sources =
+        edge?.let { GraphValidator.findActualSourceNode(context.graph, it.fromNodeId) }
+          ?: emptyList()
+      val valueNodes = mutableListOf<ValueNode>()
+      if (sources.isEmpty()) {
+        valueNodes.add(BehaviorNodeDefaults.PLACEHOLDER_VALUE_NODE)
+      } else {
+        for (source in sources) {
+          for (child in collectBehaviorNodes(source.id, context, path)) {
+            if (child is ValueNode) {
+              valueNodes.add(child)
+            }
+          }
+        }
+        if (valueNodes.isEmpty()) {
+          valueNodes.add(BehaviorNodeDefaults.PLACEHOLDER_VALUE_NODE)
+        }
+      }
+      return valueNodes
     }
 
     val labels = data.inputLabels()
-    val nodeCase = data.node.nodeCase
+    val behaviorNode = data.node
 
     val ids =
       if (data.inputPortIds.isEmpty()) {
-        when (nodeCase) {
-          ProtoBrushBehavior.Node.NodeCase.BINARY_OP_NODE -> listOf("input_0", "input_1")
-          ProtoBrushBehavior.Node.NodeCase.POLAR_TARGET_NODE -> listOf("angle_0", "mag_0")
-
-          ProtoBrushBehavior.Node.NodeCase.INTERPOLATION_NODE -> listOf("Value", "Start", "End")
-
+        when (behaviorNode) {
+          is BinaryOpNode -> listOf("input_0", "input_1")
+          is PolarTargetNode -> listOf("angle_0", "mag_0")
+          is InterpolationNode -> listOf("Value", "Start", "End")
           else -> if (labels.size == 1) listOf("Input") else emptyList()
         }
       } else data.inputPortIds
 
     val sortedEdges = ids.map { portId -> inputEdges.find { it.toPortId == portId } }
 
-    if (nodeCase == ProtoBrushBehavior.Node.NodeCase.BINARY_OP_NODE) {
-      val setLists = mutableListOf<List<List<ProtoBrushBehavior.Node>>>()
+    when (behaviorNode) {
+      is SourceNode,
+      is ConstantNode,
+      is NoiseNode -> {
+        resultNodes.add(behaviorNode)
+      }
 
-      for (edge in sortedEdges) {
-        val sources =
-          edge?.let { GraphValidator.findActualSourceNode(context.graph, it.fromNodeId) }
-            ?: emptyList()
-        val lists = mutableListOf<List<ProtoBrushBehavior.Node>>()
-        if (sources.isEmpty()) {
-          lists.add(listOf(createDefaultNode()))
+      is BinaryOpNode -> {
+        val setLists = sortedEdges.map { collectValueInputs(it) }
+        if (setLists.size >= 2) {
+          var currentCombined = setLists[0]
+          for (i in 1 until setLists.size) {
+            val nextList = setLists[i]
+            val numInstances = maxOf(currentCombined.size, nextList.size)
+            val newCombined = mutableListOf<ValueNode>()
+            for (j in 0 until numInstances) {
+              val firstInput = currentCombined.getOrNull(j) ?: currentCombined.last()
+              val secondInput = nextList.getOrNull(j) ?: nextList.last()
+              newCombined.add(
+                BinaryOpNode(
+                  operation = behaviorNode.operation,
+                  firstInput = firstInput,
+                  secondInput = secondInput,
+                )
+              )
+            }
+            currentCombined = newCombined
+          }
+          resultNodes.addAll(currentCombined)
         } else {
-          for (source in sources) {
-            lists.addAll(collectBehaviorNodes(source.id, context, path))
-          }
+          val firstInput =
+            setLists.firstOrNull()?.firstOrNull() ?: BehaviorNodeDefaults.PLACEHOLDER_VALUE_NODE
+          resultNodes.add(
+            BinaryOpNode(
+              operation = behaviorNode.operation,
+              firstInput = firstInput,
+              secondInput = BehaviorNodeDefaults.PLACEHOLDER_VALUE_NODE,
+            )
+          )
         }
-        setLists.add(lists)
       }
 
-      if (setLists.size >= 2) {
-        var currentCombinedLists = setLists[0]
-
-        for (i in 1 until setLists.size) {
-          val nextLists = setLists[i]
-          val numInstances = maxOf(currentCombinedLists.size, nextLists.size)
-          val newCombinedLists = mutableListOf<List<ProtoBrushBehavior.Node>>()
-
-          for (j in 0 until numInstances) {
-            val list1 = currentCombinedLists.getOrNull(j) ?: currentCombinedLists.last()
-            val list2 = nextLists.getOrNull(j) ?: nextLists.last()
-
-            val combinedList = mutableListOf<ProtoBrushBehavior.Node>()
-            combinedList.addAll(list1)
-            combinedList.addAll(list2)
-            combinedList.add(data.node)
-
-            newCombinedLists.add(combinedList)
-          }
-          currentCombinedLists = newCombinedLists
-        }
-        resultLists.addAll(currentCombinedLists)
-      } else {
-        // Fallback if less than 2 inputs
-        resultLists.add(listOf(data.node))
-      }
-    } else if (labels.size > 1) {
-      // Multi-input behavior node (e.g. PolarTarget)
-      val chunkedEdges = sortedEdges.chunked(labels.size)
-
-      for (set in chunkedEdges) {
-        val setLists = mutableListOf<List<List<ProtoBrushBehavior.Node>>>()
-        for (edge in set) {
-          val sources =
-            edge?.let { GraphValidator.findActualSourceNode(context.graph, it.fromNodeId) }
-              ?: emptyList()
-          val lists = mutableListOf<List<ProtoBrushBehavior.Node>>()
-          if (sources.isEmpty()) {
-            lists.add(listOf(createDefaultNode()))
-          } else {
-            for (src in sources) {
-              lists.addAll(collectBehaviorNodes(src.id, context, path))
-            }
-          }
-          setLists.add(lists)
-        }
-
-        // Parallel mapping (zip) across all inputs in the set
-        val numInstances = setLists.map { it.size }.maxOrNull() ?: 0
+      is InterpolationNode -> {
+        val setLists = (0 until 3).map { idx -> collectValueInputs(sortedEdges.getOrNull(idx)) }
+        val numInstances = setLists.maxOfOrNull { it.size } ?: 0
         for (j in 0 until numInstances) {
-          val combinedList = mutableListOf<ProtoBrushBehavior.Node>()
-          for (lists in setLists) {
-            val list = lists.getOrNull(j) ?: lists.last()
-            combinedList.addAll(list)
-          }
-          combinedList.add(data.node) // Add Op node at the end (post-order)
-          resultLists.add(combinedList)
+          val paramInput = setLists[0].getOrNull(j) ?: setLists[0].last()
+          val startInput = setLists[1].getOrNull(j) ?: setLists[1].last()
+          val endInput = setLists[2].getOrNull(j) ?: setLists[2].last()
+          resultNodes.add(
+            InterpolationNode(
+              interpolation = behaviorNode.interpolation,
+              paramInput = paramInput,
+              startInput = startInput,
+              endInput = endInput,
+            )
+          )
         }
       }
-    } else {
-      // Single input node or Source node
-      if (sortedEdges.isEmpty()) {
-        // Source node
-        resultLists.add(listOf(data.node))
-      } else {
-        for (edge in sortedEdges) {
-          val sources =
-            edge?.let { GraphValidator.findActualSourceNode(context.graph, it.fromNodeId) }
-              ?: emptyList()
-          if (sources.isNotEmpty()) {
-            for (source in sources) {
-              val childLists = collectBehaviorNodes(source.id, context, path)
-              for (childList in childLists) {
-                val newList = mutableListOf<ProtoBrushBehavior.Node>()
-                newList.addAll(childList)
-                newList.add(data.node) // Add current node at the end
-                resultLists.add(newList)
+
+      is PolarTargetNode -> {
+        val chunkedEdges = sortedEdges.chunked(2)
+        for (set in chunkedEdges) {
+          val setLists = (0 until 2).map { idx -> collectValueInputs(set.getOrNull(idx)) }
+          val numInstances = setLists.maxOfOrNull { it.size } ?: 0
+          for (j in 0 until numInstances) {
+            val angleInput = setLists[0].getOrNull(j) ?: setLists[0].last()
+            val magInput = setLists[1].getOrNull(j) ?: setLists[1].last()
+            resultNodes.add(
+              PolarTargetNode(
+                target = behaviorNode.target,
+                angleRangeStart = behaviorNode.angleRangeStart,
+                angleRangeEnd = behaviorNode.angleRangeEnd,
+                angleInput = angleInput,
+                magnitudeRangeStart = behaviorNode.magnitudeRangeStart,
+                magnitudeRangeEnd = behaviorNode.magnitudeRangeEnd,
+                magnitudeInput = magInput,
+              )
+            )
+          }
+        }
+      }
+
+      is ToolTypeFilterNode,
+      is DampingNode,
+      is ResponseNode,
+      is IntegralNode,
+      is TargetNode -> {
+        val edgesToProcess = if (sortedEdges.isEmpty()) listOf(null) else sortedEdges
+        for (edge in edgesToProcess) {
+          val childInputs = collectValueInputs(edge)
+          for (childInput in childInputs) {
+            val createdNode: Node =
+              when (behaviorNode) {
+                is ToolTypeFilterNode ->
+                  ToolTypeFilterNode(
+                    enabledToolTypes = behaviorNode.enabledToolTypes,
+                    input = childInput,
+                  )
+                is DampingNode ->
+                  DampingNode(
+                    dampOver = behaviorNode.dampOver,
+                    strength = behaviorNode.strength,
+                    input = childInput,
+                  )
+                is ResponseNode ->
+                  ResponseNode(responseCurve = behaviorNode.responseCurve, input = childInput)
+                is IntegralNode ->
+                  IntegralNode(
+                    integrateOver = behaviorNode.integrateOver,
+                    integralValueRangeStart = behaviorNode.integralValueRangeStart,
+                    integralValueRangeEnd = behaviorNode.integralValueRangeEnd,
+                    integralOutOfRangeBehavior = behaviorNode.integralOutOfRangeBehavior,
+                    input = childInput,
+                  )
+                is TargetNode ->
+                  TargetNode(
+                    target = behaviorNode.target,
+                    targetModifierRangeStart = behaviorNode.targetModifierRangeStart,
+                    targetModifierRangeEnd = behaviorNode.targetModifierRangeEnd,
+                    input = childInput,
+                  )
+                else -> error("Unknown behavior node type: ${behaviorNode::class}")
               }
-            }
-          } else {
-            // Pass-through or invalid source
-            resultLists.add(listOf(data.node))
+            resultNodes.add(createdNode)
           }
         }
       }
     }
 
     path.remove(nodeId)
-    context.behaviorCache[nodeId] = resultLists
-    return resultLists
+    context.behaviorCache[nodeId] = resultNodes
+    return resultNodes
   }
 
-  private fun createPaint(nodeId: String, context: ConversionContext): ProtoBrushPaint {
+  private fun createPaint(nodeId: String, context: ConversionContext): BrushPaint {
     val graphNode =
       context.nodesById[nodeId]
         ?: throw GraphValidationException(
@@ -375,24 +412,17 @@ object BrushFamilyConverter {
         }
       }
 
-    val builder = data.paint.toBuilder()
-    builder.clearTextureLayers()
-    builder.clearColorFunctions()
+    val textureLayers = textureEdges.map { createTextureLayer(it.fromNodeId, context) }
+    val colorFunctions = colorEdges.map { createColorFunction(it.fromNodeId, context) }
 
-    for (edge in textureEdges) {
-      builder.addTextureLayers(createTextureLayer(edge.fromNodeId, context))
-    }
-    for (edge in colorEdges) {
-      builder.addColorFunctions(createColorFunction(edge.fromNodeId, context))
-    }
-
-    return builder.build()
+    return BrushPaint(
+      textureLayers = textureLayers,
+      colorFunctions = colorFunctions,
+      selfOverlap = data.paint.selfOverlap,
+    )
   }
 
-  private fun createTextureLayer(
-    nodeId: String,
-    context: ConversionContext,
-  ): ProtoBrushPaint.TextureLayer {
+  private fun createTextureLayer(nodeId: String, context: ConversionContext): TextureLayer {
     val graphNode =
       context.nodesById[nodeId]
         ?: throw GraphValidationException(
@@ -411,7 +441,7 @@ object BrushFamilyConverter {
     return data.layer
   }
 
-  private fun createColorFunction(nodeId: String, context: ConversionContext): ProtoColorFunction {
+  private fun createColorFunction(nodeId: String, context: ConversionContext): ColorFunction {
     val graphNode =
       context.nodesById[nodeId]
         ?: throw GraphValidationException(

@@ -43,12 +43,7 @@ fun TipNodeFields(
       value = tip.scaleX,
       limits = NumericLimits(0f, 2f, 0.01f),
       onValueChanged = {
-        onUpdate(
-          NodeData.Tip(
-            tip.toBuilder().setScaleX(it).build(),
-            behaviorPortIds = data.behaviorPortIds,
-          )
-        )
+        onUpdate(NodeData.Tip(tip.safeCopy(scaleX = it), behaviorPortIds = data.behaviorPortIds))
       },
       onValueChangeFinished = onFieldEditComplete,
     )
@@ -57,12 +52,7 @@ fun TipNodeFields(
       value = tip.scaleY,
       limits = NumericLimits(0f, 2f, 0.01f),
       onValueChanged = {
-        onUpdate(
-          NodeData.Tip(
-            tip.toBuilder().setScaleY(it).build(),
-            behaviorPortIds = data.behaviorPortIds,
-          )
-        )
+        onUpdate(NodeData.Tip(tip.safeCopy(scaleY = it), behaviorPortIds = data.behaviorPortIds))
       },
       onValueChangeFinished = onFieldEditComplete,
     )
@@ -72,24 +62,18 @@ fun TipNodeFields(
       limits = NumericLimits(0f, 1f, 0.01f),
       onValueChanged = {
         onUpdate(
-          NodeData.Tip(
-            tip.toBuilder().setCornerRounding(it).build(),
-            behaviorPortIds = data.behaviorPortIds,
-          )
+          NodeData.Tip(tip.safeCopy(cornerRounding = it), behaviorPortIds = data.behaviorPortIds)
         )
       },
       onValueChangeFinished = onFieldEditComplete,
     )
     NumericField(
       title = stringResource(R.string.bg_label_slant_degrees),
-      value = tip.slantRadians,
-      limits = NumericLimits.radiansShownAsDegrees(-90f, 90f),
+      value = tip.slantDegrees,
+      limits = NumericLimits.degrees(-90f, 90f),
       onValueChanged = {
         onUpdate(
-          NodeData.Tip(
-            tip.toBuilder().setSlantRadians(it).build(),
-            behaviorPortIds = data.behaviorPortIds,
-          )
+          NodeData.Tip(tip.safeCopy(slantDegrees = it), behaviorPortIds = data.behaviorPortIds)
         )
       },
       onValueChangeFinished = onFieldEditComplete,
@@ -99,22 +83,17 @@ fun TipNodeFields(
       value = tip.pinch,
       limits = NumericLimits(0f, 1f, 0.01f),
       onValueChanged = {
-        onUpdate(
-          NodeData.Tip(tip.toBuilder().setPinch(it).build(), behaviorPortIds = data.behaviorPortIds)
-        )
+        onUpdate(NodeData.Tip(tip.safeCopy(pinch = it), behaviorPortIds = data.behaviorPortIds))
       },
       onValueChangeFinished = onFieldEditComplete,
     )
     NumericField(
       title = stringResource(R.string.bg_label_rotation_degrees),
-      value = tip.rotationRadians,
-      limits = NumericLimits.radiansShownAsDegrees(0f, 360f),
+      value = tip.rotationDegrees,
+      limits = NumericLimits.degrees(0f, 360f),
       onValueChanged = {
         onUpdate(
-          NodeData.Tip(
-            tip.toBuilder().setRotationRadians(it).build(),
-            behaviorPortIds = data.behaviorPortIds,
-          )
+          NodeData.Tip(tip.safeCopy(rotationDegrees = it), behaviorPortIds = data.behaviorPortIds)
         )
       },
       onValueChangeFinished = onFieldEditComplete,
@@ -126,7 +105,7 @@ fun TipNodeFields(
       onValueChanged = {
         onUpdate(
           NodeData.Tip(
-            tip.toBuilder().setParticleGapDistanceScale(it).build(),
+            tip.safeCopy(particleGapDistanceScale = it),
             behaviorPortIds = data.behaviorPortIds,
           )
         )
@@ -135,12 +114,12 @@ fun TipNodeFields(
     )
     NumericField(
       title = stringResource(R.string.bg_label_particle_gap_duration_ms),
-      value = tip.particleGapDurationSeconds,
-      limits = NumericLimits(0f, 1000f, 1f, "ms", unitScale = 1000f),
+      value = tip.particleGapDurationMillis.toFloat(),
+      limits = NumericLimits(0f, 1000f, 1f, "ms", unitScale = 1f),
       onValueChanged = {
         onUpdate(
           NodeData.Tip(
-            tip.toBuilder().setParticleGapDurationSeconds(it).build(),
+            tip.safeCopy(particleGapDurationMillis = it.toLong()),
             behaviorPortIds = data.behaviorPortIds,
           )
         )

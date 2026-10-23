@@ -19,18 +19,17 @@ package com.example.cahier.developer.brushgraph.ui.fields
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.ink.brush.behavior.BinaryOpNode
 import com.example.cahier.R
 import com.example.cahier.developer.brushgraph.data.NodeData
 import com.example.cahier.developer.brushgraph.data.displayStringRId
 import com.example.cahier.developer.brushgraph.ui.EnumDropdown
 import com.example.cahier.developer.brushgraph.ui.FieldWithTooltip
 import com.example.cahier.developer.brushgraph.ui.getTooltip
-import ink.proto.BrushBehavior as ProtoBrushBehavior
 
 @Composable
 fun BinaryOpNodeFields(
-  binaryNode: ProtoBrushBehavior.BinaryOpNode,
-  behaviorNode: ProtoBrushBehavior.Node,
+  binaryNode: BinaryOpNode,
   onUpdate: (NodeData) -> Unit,
   onDropdownEditComplete: () -> Unit,
   modifier: Modifier = Modifier,
@@ -50,14 +49,7 @@ fun BinaryOpNodeFields(
       values = ALL_BINARY_OPS.toList(),
       displayName = { stringResource(it.displayStringRId()) },
       onSelected = { op ->
-        onUpdate(
-          NodeData.Behavior(
-            behaviorNode
-              .toBuilder()
-              .setBinaryOpNode(binaryNode.toBuilder().setOperation(op).build())
-              .build()
-          )
-        )
+        onUpdate(NodeData.Behavior(binaryNode.safeCopy(operation = op)))
         onDropdownEditComplete()
       },
     )

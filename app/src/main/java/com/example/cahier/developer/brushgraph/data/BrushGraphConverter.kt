@@ -13,40 +13,33 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+
 package com.example.cahier.developer.brushgraph.data
 
+import androidx.ink.brush.BrushBehavior
 import androidx.ink.brush.BrushFamily
-import androidx.ink.storage.encode
-import ink.proto.BrushBehavior as ProtoBrushBehavior
-import ink.proto.BrushFamily as ProtoBrushFamily
-import ink.proto.BrushPaint as ProtoBrushPaint
-import ink.proto.BrushTip as ProtoBrushTip
-import ink.proto.ColorFunction as ProtoColorFunction
-import java.io.ByteArrayInputStream
-import java.io.ByteArrayOutputStream
+import androidx.ink.brush.BrushPaint
+import androidx.ink.brush.BrushPaint.ColorFunction
+import androidx.ink.brush.BrushPaint.TextureLayer
+import androidx.ink.brush.BrushTip
+import androidx.ink.brush.ExperimentalInkCustomBrushApi
+import androidx.ink.brush.behavior.BinaryOpNode
+import androidx.ink.brush.behavior.InterpolationNode
+import androidx.ink.brush.behavior.Node
+import androidx.ink.brush.behavior.TerminalNode
 import java.util.UUID
-import java.util.zip.GZIPInputStream
 
 /** Utility to convert a functional [BrushFamily] into a [BrushGraph] data model. */
 object BrushGraphConverter {
 
   /** Converts a [BrushFamily] into a [BrushGraph]. */
+  @OptIn(ExperimentalInkCustomBrushApi::class)
   fun fromBrushFamily(family: BrushFamily): BrushGraph {
-    val baos = ByteArrayOutputStream()
-    family.encode(baos)
-    val compressedBytes = baos.toByteArray()
-    val bais = ByteArrayInputStream(compressedBytes)
-    val proto = GZIPInputStream(bais).use { ProtoBrushFamily.parseFrom(it) }
-    return fromProtoBrushFamily(proto)
-  }
-
-  /** Converts a [ProtoBrushFamily] into a [BrushGraph]. */
-  fun fromProtoBrushFamily(family: ProtoBrushFamily): BrushGraph {
     val nodes = mutableListOf<GraphNode>()
     val edges = mutableListOf<GraphEdge>()
 
     val familyNodeId = UUID.randomUUID().toString()
-    val coatPortIds = (0 until family.coatsCount).map { UUID.randomUUID().toString() }
+    val coatPortIds = family.coats.indices.map { UUID.randomUUID().toString() }
     val familyData =
       NodeData.Family(
         clientBrushFamilyId = family.clientBrushFamilyId,
@@ -57,15 +50,14 @@ object BrushGraphConverter {
     nodes.add(GraphNode(id = familyNodeId, data = familyData))
 
     val behaviorDeduplicationMap =
-      mutableMapOf<Triple<ProtoBrushBehavior.Node, String, List<String>>, InternalNodeInfo>()
+      mutableMapOf<Triple<Node, String, List<String>>, InternalNodeInfo>()
     val assignedNodeIds = mutableSetOf<String>()
-    val textureDeduplicationMap = mutableMapOf<ProtoBrushPaint.TextureLayer, String>()
-    val colorDeduplicationMap = mutableMapOf<ProtoColorFunction, String>()
+    val textureDeduplicationMap = mutableMapOf<TextureLayer, String>()
+    val colorDeduplicationMap = mutableMapOf<ColorFunction, String>()
 
-    for (index in 0 until family.coatsCount) {
-      val coat = family.getCoats(index)
+    for ((index, coat) in family.coats.withIndex()) {
       val coatId = UUID.randomUUID().toString()
-      val paintPortIds = (0 until coat.paintPreferencesCount).map { UUID.randomUUID().toString() }
+      val paintPortIds = coat.paintPreferences.indices.map { UUID.randomUUID().toString() }
       val coatData = NodeData.Coat(paintPortIds = paintPortIds)
       val coatNode = GraphNode(id = coatId, data = coatData)
       nodes.add(coatNode)
@@ -77,7 +69,7 @@ object BrushGraphConverter {
       edges.add(GraphEdge(fromNodeId = tipId, toNodeId = coatId, toPortId = coatData.tipPortId))
 
       var paintIndex = 0
-      for (paint in coat.paintPreferencesList) {
+      for (paint in coat.paintPreferences) {
         val (paintId, _) =
           convertPaint(paint, nodes, edges, textureDeduplicationMap, colorDeduplicationMap)
         edges.add(
@@ -91,17 +83,16 @@ object BrushGraphConverter {
   }
 
   private fun convertTip(
-    tip: ProtoBrushTip,
+    tip: BrushTip,
     nodes: MutableList<GraphNode>,
     edges: MutableList<GraphEdge>,
-    deduplicationMap:
-      MutableMap<Triple<ProtoBrushBehavior.Node, String, List<String>>, InternalNodeInfo>,
+    deduplicationMap: MutableMap<Triple<Node, String, List<String>>, InternalNodeInfo>,
     assignedNodeIds: MutableSet<String>,
   ): Pair<String, String> {
     val tipId = UUID.randomUUID().toString()
     val usedPortIds = mutableListOf<String>()
 
-    for (behavior in tip.behaviorsList) {
+    for (behavior in tip.behaviors) {
       val terminalNodes =
         convertBehaviorGraph(behavior, nodes, edges, deduplicationMap, assignedNodeIds)
       for ((terminalId, _) in terminalNodes) {
@@ -114,22 +105,24 @@ object BrushGraphConverter {
       }
     }
 
-    val tipData = NodeData.Tip(tip, behaviorPortIds = usedPortIds)
+    // Behaviors have been unpacked into graph nodes and edges above, so clear them here to avoid
+    // retaining stale behavior subtrees on the tip and to keep TipPreviewWidget tip-only.
+    val tipData = NodeData.Tip(tip.copy(behaviors = emptyList()), behaviorPortIds = usedPortIds)
     nodes.add(GraphNode(id = tipId, data = tipData))
 
     return Pair(tipId, "output")
   }
 
   private fun convertPaint(
-    paint: ProtoBrushPaint,
+    paint: BrushPaint,
     nodes: MutableList<GraphNode>,
     edges: MutableList<GraphEdge>,
-    textureDeduplicationMap: MutableMap<ProtoBrushPaint.TextureLayer, String>,
-    colorDeduplicationMap: MutableMap<ProtoColorFunction, String>,
+    textureDeduplicationMap: MutableMap<TextureLayer, String>,
+    colorDeduplicationMap: MutableMap<ColorFunction, String>,
   ): Pair<String, String> {
     val paintId = UUID.randomUUID().toString()
-    val texturePortIds = (0 until paint.textureLayersCount).map { UUID.randomUUID().toString() }
-    val colorPortIds = (0 until paint.colorFunctionsCount).map { UUID.randomUUID().toString() }
+    val texturePortIds = paint.textureLayers.indices.map { UUID.randomUUID().toString() }
+    val colorPortIds = paint.colorFunctions.indices.map { UUID.randomUUID().toString() }
     val paintData =
       NodeData.Paint(paint, texturePortIds = texturePortIds, colorPortIds = colorPortIds)
     nodes.add(GraphNode(id = paintId, data = paintData))
@@ -140,7 +133,7 @@ object BrushGraphConverter {
     val usedColorPortIds = mutableListOf<String>()
 
     var layerIndex = 0
-    for (layer in paint.textureLayersList) {
+    for (layer in paint.textureLayers) {
       val isNew = !textureDeduplicationMap.containsKey(layer)
       val layerId = textureDeduplicationMap.getOrPut(layer) { UUID.randomUUID().toString() }
       val layerData = NodeData.TextureLayer(layer)
@@ -159,7 +152,7 @@ object BrushGraphConverter {
     }
 
     var colorIndex = 0
-    for (cf in paint.colorFunctionsList) {
+    for (cf in paint.colorFunctions) {
       val isNew = !colorDeduplicationMap.containsKey(cf)
       val cfId = colorDeduplicationMap.getOrPut(cf) { UUID.randomUUID().toString() }
       val cfData = NodeData.ColorFunction(cf)
@@ -186,74 +179,45 @@ object BrushGraphConverter {
   }
 
   private fun convertBehaviorGraph(
-    behavior: ProtoBrushBehavior,
+    behavior: BrushBehavior,
     nodes: MutableList<GraphNode>,
     edges: MutableList<GraphEdge>,
-    deduplicationMap:
-      MutableMap<Triple<ProtoBrushBehavior.Node, String, List<String>>, InternalNodeInfo>,
+    deduplicationMap: MutableMap<Triple<Node, String, List<String>>, InternalNodeInfo>,
     assignedNodeIds: MutableSet<String>,
   ): List<Pair<String, String>> {
     val behaviorId = UUID.randomUUID().toString()
-    val nodeStack = mutableListOf<InternalNodeInfo>()
     val behaviorNodes = mutableListOf<InternalNodeInfo>()
 
-    for (protoNode in behavior.nodesList) {
-      val isTarget =
-        protoNode.nodeCase == ProtoBrushBehavior.Node.NodeCase.TARGET_NODE ||
-          protoNode.nodeCase == ProtoBrushBehavior.Node.NodeCase.POLAR_TARGET_NODE
+    fun convertNode(node: Node): InternalNodeInfo {
+      val children = node.inputs.map { convertNode(it) }
+      val detachedNode = node.withPlaceholderInputs()
+      val isTarget = node is TerminalNode
       val comment = if (isTarget) behavior.developerComment else ""
-
-      val tempNodeData =
-        NodeData.Behavior(node = protoNode, developerComment = comment, behaviorId = behaviorId)
-      val inputCount = tempNodeData.inputLabels().size
-
-      val children = mutableListOf<InternalNodeInfo>()
-      for (i in 0 until inputCount) {
-        if (nodeStack.isNotEmpty()) {
-          children.add(0, nodeStack.removeAt(nodeStack.size - 1))
-        }
-      }
-
       val childrenIds = children.map { it.id }
-      val key = Triple(protoNode, comment, childrenIds)
+      val key = Triple(detachedNode, comment, childrenIds)
 
       val existingInfo = deduplicationMap[key]
       if (existingInfo != null) {
         behaviorNodes.add(existingInfo)
-        if (
-          protoNode.nodeCase != ProtoBrushBehavior.Node.NodeCase.TARGET_NODE &&
-            protoNode.nodeCase != ProtoBrushBehavior.Node.NodeCase.POLAR_TARGET_NODE
-        ) {
-          nodeStack.add(existingInfo)
-        }
-        continue
+        return existingInfo
       }
 
       val nodeId = UUID.randomUUID().toString()
-      val inputPortIds = (0 until children.size).map { UUID.randomUUID().toString() }
+      val inputPortIds = children.indices.map { UUID.randomUUID().toString() }
       val nodeData =
         NodeData.Behavior(
-          node = protoNode,
+          node = detachedNode,
           developerComment = comment,
           behaviorId = behaviorId,
           inputPortIds = inputPortIds,
         )
-
       val info = InternalNodeInfo(nodeId, nodeData, children)
       behaviorNodes.add(info)
-
       deduplicationMap[key] = info
-
-      if (
-        protoNode.nodeCase != ProtoBrushBehavior.Node.NodeCase.TARGET_NODE &&
-          protoNode.nodeCase != ProtoBrushBehavior.Node.NodeCase.POLAR_TARGET_NODE
-      ) {
-        nodeStack.add(info)
-      }
+      return info
     }
 
-    val childIds = behaviorNodes.flatMap { it.children.map { child -> child.id } }.toSet()
-    val terminalNodeInfos = behaviorNodes.filter { it.id !in childIds }
+    val terminalNodeInfos = behavior.terminalNodes.map { convertNode(it) }
 
     fun buildGraphNode(info: InternalNodeInfo, depth: Int) {
       if (assignedNodeIds.contains(info.id)) {
@@ -303,17 +267,13 @@ object BrushGraphConverter {
     val behaviorNodes = nodes.filter { it.data is NodeData.Behavior }.reversed()
 
     val removedNodeIds = mutableSetOf<String>()
-    val processedNodes =
-      mutableMapOf<Triple<ProtoBrushBehavior.Node, String, List<String>>, GraphNode>()
+    val processedNodes = mutableMapOf<Triple<Node, String, List<String>>, GraphNode>()
 
     for (node in behaviorNodes) {
       if (removedNodeIds.contains(node.id)) continue
 
       val nodeData = node.data as NodeData.Behavior
-      val isInterpolation =
-        nodeData.node.nodeCase == ProtoBrushBehavior.Node.NodeCase.INTERPOLATION_NODE
-      val isBinaryOp = nodeData.node.nodeCase == ProtoBrushBehavior.Node.NodeCase.BINARY_OP_NODE
-      if (isInterpolation || isBinaryOp) continue
+      if (nodeData.node is InterpolationNode || nodeData.node is BinaryOpNode) continue
 
       val nodeOutputSet =
         edges.filter { it.fromNodeId == node.id && !it.isDisabled }.map { it.toNodeId }.sorted()

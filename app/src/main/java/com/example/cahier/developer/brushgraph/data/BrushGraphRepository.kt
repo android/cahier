@@ -18,8 +18,16 @@ package com.example.cahier.developer.brushgraph.data
 import android.content.Context
 import android.util.Log
 import androidx.core.net.toUri
+import androidx.ink.brush.BrushCoat
 import androidx.ink.brush.BrushFamily
+import androidx.ink.brush.BrushFamily.InputModel.SlidingWindowModel
+import androidx.ink.brush.BrushPaint
+import androidx.ink.brush.BrushTip
 import androidx.ink.brush.Version
+import androidx.ink.brush.behavior.EasingFunction.Predefined
+import androidx.ink.brush.behavior.InterpolationNode
+import androidx.ink.brush.behavior.PolarTargetNode
+import androidx.ink.brush.behavior.ResponseNode
 import androidx.ink.storage.decode
 import androidx.ink.storage.encode
 import com.example.cahier.R
@@ -29,12 +37,6 @@ import com.example.cahier.core.data.CustomBrushDao
 import com.example.cahier.core.data.CustomBrushEntity
 import com.example.cahier.core.di.ApplicationScope
 import dagger.hilt.android.qualifiers.ApplicationContext
-import ink.proto.BrushBehavior as ProtoBrushBehavior
-import ink.proto.BrushCoat as ProtoBrushCoat
-import ink.proto.BrushFamily as ProtoBrushFamily
-import ink.proto.BrushPaint as ProtoBrushPaint
-import ink.proto.BrushTip as ProtoBrushTip
-import ink.proto.PredefinedEasingFunction as ProtoPredefinedEasingFunction
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.util.UUID
@@ -365,7 +367,7 @@ constructor(
 
         is Port.AddInput -> {
           val data = toData as NodeData.Behavior
-          if (data.node.nodeCase == ProtoBrushBehavior.Node.NodeCase.POLAR_TARGET_NODE) {
+          if (data.node is PolarTargetNode) {
             val newPortId1 = UUID.randomUUID().toString()
             val newPortId2 = UUID.randomUUID().toString()
             val newData =
@@ -462,8 +464,7 @@ constructor(
         }
 
         is NodeData.Behavior -> {
-          val nodeCase = toData.node.nodeCase
-          if (nodeCase == ProtoBrushBehavior.Node.NodeCase.POLAR_TARGET_NODE) {
+          if (toData.node is PolarTargetNode) {
             val chunkedIds = toData.inputPortIds.chunked(2)
             val pair = chunkedIds.find { it.contains(edge.toPortId) }
             if (pair != null && pair.size == 2) {
@@ -481,7 +482,7 @@ constructor(
                 modifiedNodeIds.add(edge.toNodeId)
               }
             }
-          } else if (nodeCase == ProtoBrushBehavior.Node.NodeCase.INTERPOLATION_NODE) {
+          } else if (toData.node is InterpolationNode) {
             // Do nothing to inputPortIds for fixed schema nodes!
           } else {
             if (toData.inputPortIds.contains(edge.toPortId)) {
@@ -632,7 +633,7 @@ constructor(
       }
 
       is NodeData.Behavior -> {
-        if (data.node.nodeCase == ProtoBrushBehavior.Node.NodeCase.POLAR_TARGET_NODE) {
+        if (data.node is PolarTargetNode) {
           val setSize = 2
           val fromSet = fromIndex / setSize
           val toSet = toIndex / setSize
@@ -723,14 +724,10 @@ constructor(
           data =
             NodeData.Behavior(
               node =
-                ProtoBrushBehavior.Node.newBuilder()
-                  .setResponseNode(
-                    ProtoBrushBehavior.ResponseNode.newBuilder()
-                      .setPredefinedResponseCurve(
-                        ProtoPredefinedEasingFunction.PREDEFINED_EASING_LINEAR
-                      )
-                  )
-                  .build(),
+                ResponseNode(
+                  responseCurve = Predefined.LINEAR,
+                  input = BehaviorNodeDefaults.PLACEHOLDER_VALUE_NODE,
+                ),
               inputPortIds = listOf(newPortId),
             ),
         )
@@ -847,22 +844,14 @@ constructor(
   }
 
   override fun createDefaultGraph(): BrushGraph {
-    val defaultTip = ProtoBrushTip.getDefaultInstance()
-    val defaultPaint = ProtoBrushPaint.getDefaultInstance()
-    val defaultCoat =
-      ProtoBrushCoat.newBuilder().setTip(defaultTip).addPaintPreferences(defaultPaint).build()
-    val defaultProto =
-      ProtoBrushFamily.newBuilder()
-        .setInputModel(
-          ProtoBrushFamily.InputModel.newBuilder()
-            .setSlidingWindowModel(
-              ProtoBrushFamily.SlidingWindowModel.newBuilder()
-                .setWindowSizeSeconds(0.02f)
-                .setExperimentalUpsamplingPeriodSeconds(0.005f)
-            )
-        )
-        .addCoats(defaultCoat)
-        .build()
-    return BrushGraphConverter.fromProtoBrushFamily(defaultProto)
+    val defaultTip = BrushTip()
+    val defaultPaint = BrushPaint()
+    val defaultCoat = BrushCoat(tip = defaultTip, paintPreferences = listOf(defaultPaint))
+    val defaultFamily =
+      BrushFamily(
+        coats = listOf(defaultCoat),
+        inputModel = SlidingWindowModel(windowDurationMillis = 20L, upsamplingFrequencyHz = 200),
+      )
+    return BrushGraphConverter.fromBrushFamily(defaultFamily)
   }
 }

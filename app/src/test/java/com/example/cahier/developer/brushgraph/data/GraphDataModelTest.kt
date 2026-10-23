@@ -16,18 +16,26 @@
 
 package com.example.cahier.developer.brushgraph.data
 
+import androidx.ink.brush.BrushPaint
+import androidx.ink.brush.BrushPaint.TilingTexture
+import androidx.ink.brush.behavior.BinaryOpNode
+import androidx.ink.brush.behavior.BinaryOpNode.BinaryOp
+import androidx.ink.brush.behavior.ConstantNode
+import androidx.ink.brush.behavior.EasingFunction.Linear
+import androidx.ink.brush.behavior.EasingFunction.Predefined
+import androidx.ink.brush.behavior.InterpolationNode
+import androidx.ink.brush.behavior.PolarTargetNode
+import androidx.ink.brush.behavior.ResponseNode
+import androidx.ink.brush.behavior.SourceNode
+import androidx.ink.brush.behavior.TargetNode
 import com.example.cahier.R
 import com.google.common.truth.Truth.assertThat
-import ink.proto.BrushBehavior as ProtoBrushBehavior
-import ink.proto.BrushBehaviorKt
-import ink.proto.BrushPaint as ProtoBrushPaint
-import ink.proto.BrushPaintKt
-import ink.proto.ColorFunction as ProtoColorFunction
-import ink.proto.LinearEasingFunction
-import ink.proto.PredefinedEasingFunction as ProtoPredefinedEasingFunction
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 
+@RunWith(RobolectricTestRunner::class)
 class GraphDataModelTest {
 
   @Test
@@ -36,12 +44,7 @@ class GraphDataModelTest {
       GraphNode(
         id = "1",
         data =
-          NodeData.Behavior(
-            node =
-              BrushBehaviorKt.node {
-                responseNode = ProtoBrushBehavior.ResponseNode.getDefaultInstance()
-              }
-          ),
+          NodeData.Behavior(node = BehaviorNodeDefaults.defaultBehaviorNode(ResponseNode::class)),
       )
     val graph = BrushGraph(nodes = listOf(node))
     val ports = node.getVisiblePorts(graph)
@@ -58,17 +61,14 @@ class GraphDataModelTest {
         id = "1",
         data =
           NodeData.Behavior(
-            node =
-              BrushBehaviorKt.node {
-                responseNode = ProtoBrushBehavior.ResponseNode.getDefaultInstance()
-              },
+            node = BehaviorNodeDefaults.defaultBehaviorNode(ResponseNode::class),
             inputPortIds = listOf("Input"),
           ),
       )
     val sourceNode =
       GraphNode(
         id = "2",
-        data = NodeData.Behavior(node = ProtoBrushBehavior.Node.getDefaultInstance()),
+        data = NodeData.Behavior(node = BehaviorNodeDefaults.defaultBehaviorNode(SourceNode::class)),
       )
     val edge = GraphEdge(fromNodeId = "2", toNodeId = "1", toPortId = "Input")
     val graph = BrushGraph(nodes = listOf(node, sourceNode), edges = listOf(edge))
@@ -90,11 +90,11 @@ class GraphDataModelTest {
         data =
           NodeData.Behavior(
             node =
-              BrushBehaviorKt.node {
-                binaryOpNode = BrushBehaviorKt.binaryOpNode {
-                  operation = ProtoBrushBehavior.BinaryOp.BINARY_OP_SUM
-                }
-              }
+              BinaryOpNode(
+                BinaryOp.SUM,
+                BehaviorNodeDefaults.PLACEHOLDER_VALUE_NODE,
+                BehaviorNodeDefaults.PLACEHOLDER_VALUE_NODE,
+              )
           ),
       )
     val graph = BrushGraph(nodes = listOf(node))
@@ -113,18 +113,18 @@ class GraphDataModelTest {
         data =
           NodeData.Behavior(
             node =
-              BrushBehaviorKt.node {
-                binaryOpNode = BrushBehaviorKt.binaryOpNode {
-                  operation = ProtoBrushBehavior.BinaryOp.BINARY_OP_SUM
-                }
-              },
+              BinaryOpNode(
+                BinaryOp.SUM,
+                BehaviorNodeDefaults.PLACEHOLDER_VALUE_NODE,
+                BehaviorNodeDefaults.PLACEHOLDER_VALUE_NODE,
+              ),
             inputPortIds = listOf("input_0", "input_1"),
           ),
       )
     val sourceNode =
       GraphNode(
         id = "2",
-        data = NodeData.Behavior(node = ProtoBrushBehavior.Node.getDefaultInstance()),
+        data = NodeData.Behavior(node = BehaviorNodeDefaults.defaultBehaviorNode(SourceNode::class)),
       )
     val edge = GraphEdge(fromNodeId = "2", toNodeId = "1", toPortId = "input_0")
     val graph = BrushGraph(nodes = listOf(node, sourceNode), edges = listOf(edge))
@@ -145,12 +145,7 @@ class GraphDataModelTest {
       GraphNode(
         id = "1",
         data =
-          NodeData.Behavior(
-            node =
-              BrushBehaviorKt.node {
-                polarTargetNode = ProtoBrushBehavior.PolarTargetNode.getDefaultInstance()
-              }
-          ),
+          NodeData.Behavior(node = BehaviorNodeDefaults.defaultBehaviorNode(PolarTargetNode::class)),
       )
     val graph = BrushGraph(nodes = listOf(node))
     val ports = node.getVisiblePorts(graph)
@@ -167,22 +162,19 @@ class GraphDataModelTest {
         id = "1",
         data =
           NodeData.Behavior(
-            node =
-              BrushBehaviorKt.node {
-                polarTargetNode = ProtoBrushBehavior.PolarTargetNode.getDefaultInstance()
-              },
+            node = BehaviorNodeDefaults.defaultBehaviorNode(PolarTargetNode::class),
             inputPortIds = listOf("angle_0", "mag_0"),
           ),
       )
     val sourceNode1 =
       GraphNode(
         id = "2",
-        data = NodeData.Behavior(node = ProtoBrushBehavior.Node.getDefaultInstance()),
+        data = NodeData.Behavior(node = BehaviorNodeDefaults.defaultBehaviorNode(SourceNode::class)),
       )
     val sourceNode2 =
       GraphNode(
         id = "3",
-        data = NodeData.Behavior(node = ProtoBrushBehavior.Node.getDefaultInstance()),
+        data = NodeData.Behavior(node = BehaviorNodeDefaults.defaultBehaviorNode(SourceNode::class)),
       )
     val edge1 = GraphEdge(fromNodeId = "2", toNodeId = "1", toPortId = "angle_0")
     val edge2 = GraphEdge(fromNodeId = "3", toNodeId = "1", toPortId = "mag_0")
@@ -201,8 +193,7 @@ class GraphDataModelTest {
 
   @Test
   fun getVisiblePorts_paintNoConnections_returnsAddTextureAndAddColorPorts() {
-    val node =
-      GraphNode(id = "1", data = NodeData.Paint(paint = ProtoBrushPaint.getDefaultInstance()))
+    val node = GraphNode(id = "1", data = NodeData.Paint(paint = BrushPaint()))
     val graph = BrushGraph(nodes = listOf(node))
     val ports = node.getVisiblePorts(graph)
 
@@ -220,21 +211,13 @@ class GraphDataModelTest {
         id = "1",
         data =
           NodeData.Paint(
-            paint = ProtoBrushPaint.getDefaultInstance(),
+            paint = BrushPaint(),
             texturePortIds = listOf("texture_0"),
             colorPortIds = listOf("color_0"),
           ),
       )
-    val textureNode =
-      GraphNode(
-        id = "2",
-        data = NodeData.TextureLayer(layer = ProtoBrushPaint.TextureLayer.getDefaultInstance()),
-      )
-    val colorNode =
-      GraphNode(
-        id = "3",
-        data = NodeData.ColorFunction(function = ProtoColorFunction.getDefaultInstance()),
-      )
+    val textureNode = GraphNode(id = "2", data = NodeData.TextureLayer())
+    val colorNode = GraphNode(id = "3", data = NodeData.ColorFunction())
 
     val edge1 = GraphEdge(fromNodeId = "2", toNodeId = "1", toPortId = "texture_0")
     val edge2 = GraphEdge(fromNodeId = "3", toNodeId = "1", toPortId = "color_0")
@@ -255,10 +238,7 @@ class GraphDataModelTest {
     val targetNodeId = "1"
     val oldData =
       NodeData.Behavior(
-        node =
-          BrushBehaviorKt.node {
-            binaryOpNode = ProtoBrushBehavior.BinaryOpNode.getDefaultInstance()
-          },
+        node = BehaviorNodeDefaults.defaultBehaviorNode(BinaryOpNode::class),
         inputPortIds = listOf("input_0", "input_1", "input_2"),
       )
 
@@ -273,12 +253,7 @@ class GraphDataModelTest {
     val edges = listOf(edge1, edge2, edge3)
 
     val newData =
-      NodeData.Behavior(
-        node =
-          BrushBehaviorKt.node {
-            interpolationNode = ProtoBrushBehavior.InterpolationNode.getDefaultInstance()
-          }
-      )
+      NodeData.Behavior(node = BehaviorNodeDefaults.defaultBehaviorNode(InterpolationNode::class))
 
     val (finalNewData, finalEdges) =
       preserveEdgesOnTypeChange(targetNodeId, oldData, newData, edges)
@@ -302,12 +277,7 @@ class GraphDataModelTest {
   fun preserveEdgesOnTypeChange_interpolationToBinaryOp_edgesArePreserved() {
     val targetNodeId = "1"
     val oldData =
-      NodeData.Behavior(
-        node =
-          BrushBehaviorKt.node {
-            interpolationNode = ProtoBrushBehavior.InterpolationNode.getDefaultInstance()
-          }
-      )
+      NodeData.Behavior(node = BehaviorNodeDefaults.defaultBehaviorNode(InterpolationNode::class))
 
     val sourceId1 = "2"
     val sourceId2 = "3"
@@ -320,12 +290,7 @@ class GraphDataModelTest {
     val edges = listOf(edge1, edge2, edge3)
 
     val newData =
-      NodeData.Behavior(
-        node =
-          BrushBehaviorKt.node {
-            binaryOpNode = ProtoBrushBehavior.BinaryOpNode.getDefaultInstance()
-          }
-      )
+      NodeData.Behavior(node = BehaviorNodeDefaults.defaultBehaviorNode(BinaryOpNode::class))
 
     val (finalNewData, finalEdges) =
       preserveEdgesOnTypeChange(targetNodeId, oldData, newData, edges)
@@ -350,10 +315,7 @@ class GraphDataModelTest {
     val targetNodeId = "1"
     val oldData =
       NodeData.Behavior(
-        node =
-          BrushBehaviorKt.node {
-            binaryOpNode = ProtoBrushBehavior.BinaryOpNode.getDefaultInstance()
-          },
+        node = BehaviorNodeDefaults.defaultBehaviorNode(BinaryOpNode::class),
         inputPortIds = listOf("input_0", "input_1"),
       )
 
@@ -366,12 +328,7 @@ class GraphDataModelTest {
     val edges = listOf(edge1, edge2)
 
     val newData =
-      NodeData.Behavior(
-        node =
-          BrushBehaviorKt.node {
-            polarTargetNode = ProtoBrushBehavior.PolarTargetNode.getDefaultInstance()
-          }
-      )
+      NodeData.Behavior(node = BehaviorNodeDefaults.defaultBehaviorNode(PolarTargetNode::class))
 
     val (finalNewData, finalEdges) =
       preserveEdgesOnTypeChange(targetNodeId, oldData, newData, edges)
@@ -393,10 +350,7 @@ class GraphDataModelTest {
     val targetNodeId = "1"
     val oldData =
       NodeData.Behavior(
-        node =
-          BrushBehaviorKt.node {
-            binaryOpNode = ProtoBrushBehavior.BinaryOpNode.getDefaultInstance()
-          },
+        node = BehaviorNodeDefaults.defaultBehaviorNode(BinaryOpNode::class),
         inputPortIds = listOf("input_0", "input_1"),
       )
 
@@ -409,10 +363,7 @@ class GraphDataModelTest {
     val edges = listOf(edge1, edge2)
 
     val newData =
-      NodeData.Behavior(
-        node =
-          BrushBehaviorKt.node { targetNode = ProtoBrushBehavior.TargetNode.getDefaultInstance() }
-      )
+      NodeData.Behavior(node = BehaviorNodeDefaults.defaultBehaviorNode(TargetNode::class))
 
     val (finalNewData, finalEdges) =
       preserveEdgesOnTypeChange(targetNodeId, oldData, newData, edges)
@@ -431,15 +382,7 @@ class GraphDataModelTest {
 
   @Test
   fun subtitles_constantNode_formatsWithDotSeparator() {
-    val node =
-      GraphNode(
-        id = "1",
-        data =
-          NodeData.Behavior(
-            node =
-              BrushBehaviorKt.node { constantNode = BrushBehaviorKt.constantNode { value = 1.5f } }
-          ),
-      )
+    val node = GraphNode(id = "1", data = NodeData.Behavior(node = ConstantNode(value = 1.5f)))
 
     val subtitles = node.data.subtitles()
 
@@ -456,7 +399,9 @@ class GraphDataModelTest {
       GraphNode(
         id = "1",
         data =
-          NodeData.TextureLayer(layer = BrushPaintKt.textureLayer { clientTextureId = pencilA }),
+          NodeData.TextureLayer(
+            layer = TilingTexture(clientTextureId = pencilA, sizeX = 1f, sizeY = 1f)
+          ),
       )
 
     assertEquals(listOf(DisplayText.Literal("pencil")), node.data.subtitles(setOf(pencilA)))
@@ -470,7 +415,9 @@ class GraphDataModelTest {
       GraphNode(
         id = "1",
         data =
-          NodeData.TextureLayer(layer = BrushPaintKt.textureLayer { clientTextureId = pencilA }),
+          NodeData.TextureLayer(
+            layer = TilingTexture(clientTextureId = pencilA, sizeX = 1f, sizeY = 1f)
+          ),
       )
 
     assertEquals(
@@ -487,12 +434,10 @@ class GraphDataModelTest {
         data =
           NodeData.Behavior(
             node =
-              BrushBehaviorKt.node {
-                responseNode = BrushBehaviorKt.responseNode {
-                  predefinedResponseCurve =
-                    ProtoPredefinedEasingFunction.PREDEFINED_EASING_EASE_IN_OUT
-                }
-              }
+              ResponseNode(
+                responseCurve = Predefined.EASE_IN_OUT,
+                input = BehaviorNodeDefaults.PLACEHOLDER_VALUE_NODE,
+              )
           ),
       )
 
@@ -508,11 +453,10 @@ class GraphDataModelTest {
         data =
           NodeData.Behavior(
             node =
-              BrushBehaviorKt.node {
-                responseNode = BrushBehaviorKt.responseNode {
-                  predefinedResponseCurve = ProtoPredefinedEasingFunction.PREDEFINED_EASING_LINEAR
-                }
-              }
+              ResponseNode(
+                responseCurve = Predefined.LINEAR,
+                input = BehaviorNodeDefaults.PLACEHOLDER_VALUE_NODE,
+              )
           ),
       )
 
@@ -528,14 +472,19 @@ class GraphDataModelTest {
         data =
           NodeData.Behavior(
             node =
-              BrushBehaviorKt.node {
-                responseNode = BrushBehaviorKt.responseNode {
-                  linearResponseCurve = LinearEasingFunction.getDefaultInstance()
-                }
-              }
+              ResponseNode(
+                responseCurve = Linear(emptyList()),
+                input = BehaviorNodeDefaults.PLACEHOLDER_VALUE_NODE,
+              )
           ),
       )
 
     assertThat(node.data.subtitles()).containsExactly(DisplayText.Resource(R.string.bg_tab_linear))
+  }
+
+  @Test
+  fun defaultBehaviorNode_repeatedLookup_returnsSameInstance() {
+    assertThat(BehaviorNodeDefaults.defaultBehaviorNode(SourceNode::class))
+      .isSameInstanceAs(BehaviorNodeDefaults.defaultBehaviorNode(SourceNode::class))
   }
 }

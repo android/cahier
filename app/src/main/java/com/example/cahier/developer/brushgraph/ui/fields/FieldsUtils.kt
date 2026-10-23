@@ -13,164 +13,179 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+@file:OptIn(ExperimentalInkBarrelTwistApi::class, ExperimentalInkAnimationApi::class)
+
 package com.example.cahier.developer.brushgraph.ui.fields
 
+import androidx.ink.brush.ExperimentalInkAnimationApi
+import androidx.ink.brush.ExperimentalInkBarrelTwistApi
 import androidx.ink.brush.InputToolType
-import ink.proto.BrushBehavior as ProtoBrushBehavior
+import androidx.ink.brush.behavior.BinaryOpNode
+import androidx.ink.brush.behavior.BinaryOpNode.BinaryOp
+import androidx.ink.brush.behavior.ConstantNode
+import androidx.ink.brush.behavior.DampingNode
+import androidx.ink.brush.behavior.IntegralNode
+import androidx.ink.brush.behavior.InterpolationNode
+import androidx.ink.brush.behavior.InterpolationNode.Interpolation
+import androidx.ink.brush.behavior.Node
+import androidx.ink.brush.behavior.NoiseNode
+import androidx.ink.brush.behavior.OutOfRange
+import androidx.ink.brush.behavior.PolarTargetNode
+import androidx.ink.brush.behavior.PolarTargetNode.PolarTarget
+import androidx.ink.brush.behavior.ProgressDomain
+import androidx.ink.brush.behavior.ResponseNode
+import androidx.ink.brush.behavior.SourceNode
+import androidx.ink.brush.behavior.SourceNode.Source
+import androidx.ink.brush.behavior.TargetNode
+import androidx.ink.brush.behavior.TargetNode.Target
+import androidx.ink.brush.behavior.ToolTypeFilterNode
+import kotlin.reflect.KClass
 
 internal val SOURCES_INPUT =
   listOf(
-    ProtoBrushBehavior.Source.SOURCE_NORMALIZED_PRESSURE,
-    ProtoBrushBehavior.Source.SOURCE_TILT_IN_RADIANS,
-    ProtoBrushBehavior.Source.SOURCE_TILT_X_IN_RADIANS,
-    ProtoBrushBehavior.Source.SOURCE_TILT_Y_IN_RADIANS,
-    ProtoBrushBehavior.Source.SOURCE_ORIENTATION_IN_RADIANS,
-    ProtoBrushBehavior.Source.SOURCE_ORIENTATION_ABOUT_ZERO_IN_RADIANS,
-    ProtoBrushBehavior.Source.SOURCE_BARREL_TWIST_IN_RADIANS,
-    ProtoBrushBehavior.Source.SOURCE_BARREL_TWIST_ABOUT_ZERO_IN_RADIANS,
+    Source.NORMALIZED_PRESSURE,
+    Source.TILT_IN_RADIANS,
+    Source.TILT_X_IN_RADIANS,
+    Source.TILT_Y_IN_RADIANS,
+    Source.ORIENTATION_IN_RADIANS,
+    Source.ORIENTATION_ABOUT_ZERO_IN_RADIANS,
+    Source.BARREL_TWIST_IN_RADIANS,
+    Source.BARREL_TWIST_ABOUT_ZERO_IN_RADIANS,
   )
 
 internal val SOURCES_MOVEMENT =
   listOf(
-    ProtoBrushBehavior.Source.SOURCE_SPEED_IN_MULTIPLES_OF_BRUSH_SIZE_PER_SECOND,
-    ProtoBrushBehavior.Source.SOURCE_SPEED_IN_CENTIMETERS_PER_SECOND,
-    ProtoBrushBehavior.Source.SOURCE_VELOCITY_X_IN_MULTIPLES_OF_BRUSH_SIZE_PER_SECOND,
-    ProtoBrushBehavior.Source.SOURCE_VELOCITY_X_IN_CENTIMETERS_PER_SECOND,
-    ProtoBrushBehavior.Source.SOURCE_VELOCITY_Y_IN_MULTIPLES_OF_BRUSH_SIZE_PER_SECOND,
-    ProtoBrushBehavior.Source.SOURCE_VELOCITY_Y_IN_CENTIMETERS_PER_SECOND,
-    ProtoBrushBehavior.Source.SOURCE_DIRECTION_IN_RADIANS,
-    ProtoBrushBehavior.Source.SOURCE_DIRECTION_ABOUT_ZERO_IN_RADIANS,
-    ProtoBrushBehavior.Source.SOURCE_NORMALIZED_DIRECTION_X,
-    ProtoBrushBehavior.Source.SOURCE_NORMALIZED_DIRECTION_Y,
+    Source.SPEED_IN_MULTIPLES_OF_BRUSH_SIZE_PER_SECOND,
+    Source.SPEED_IN_CENTIMETERS_PER_SECOND,
+    Source.VELOCITY_X_IN_MULTIPLES_OF_BRUSH_SIZE_PER_SECOND,
+    Source.VELOCITY_X_IN_CENTIMETERS_PER_SECOND,
+    Source.VELOCITY_Y_IN_MULTIPLES_OF_BRUSH_SIZE_PER_SECOND,
+    Source.VELOCITY_Y_IN_CENTIMETERS_PER_SECOND,
+    Source.DIRECTION_IN_RADIANS,
+    Source.DIRECTION_ABOUT_ZERO_IN_RADIANS,
+    Source.NORMALIZED_DIRECTION_X,
+    Source.NORMALIZED_DIRECTION_Y,
   )
 
 internal val SOURCES_DISTANCE =
   listOf(
-    ProtoBrushBehavior.Source.SOURCE_DISTANCE_TRAVELED_IN_MULTIPLES_OF_BRUSH_SIZE,
-    ProtoBrushBehavior.Source.SOURCE_DISTANCE_TRAVELED_IN_CENTIMETERS,
-    ProtoBrushBehavior.Source.SOURCE_PREDICTED_DISTANCE_TRAVELED_IN_MULTIPLES_OF_BRUSH_SIZE,
-    ProtoBrushBehavior.Source.SOURCE_PREDICTED_DISTANCE_TRAVELED_IN_CENTIMETERS,
-    ProtoBrushBehavior.Source.SOURCE_DISTANCE_REMAINING_IN_MULTIPLES_OF_BRUSH_SIZE,
-    ProtoBrushBehavior.Source.SOURCE_DISTANCE_REMAINING_AS_FRACTION_OF_STROKE_LENGTH,
+    Source.DISTANCE_TRAVELED_IN_MULTIPLES_OF_BRUSH_SIZE,
+    Source.DISTANCE_TRAVELED_IN_CENTIMETERS,
+    Source.PREDICTED_DISTANCE_TRAVELED_IN_MULTIPLES_OF_BRUSH_SIZE,
+    Source.PREDICTED_DISTANCE_TRAVELED_IN_CENTIMETERS,
+    Source.DISTANCE_REMAINING_IN_MULTIPLES_OF_BRUSH_SIZE,
+    Source.DISTANCE_REMAINING_AS_FRACTION_OF_STROKE_LENGTH,
   )
 
 internal val SOURCES_TIME =
   listOf(
-    ProtoBrushBehavior.Source.SOURCE_TIME_OF_INPUT_IN_SECONDS,
-    ProtoBrushBehavior.Source.SOURCE_PREDICTED_TIME_ELAPSED_IN_SECONDS,
-    ProtoBrushBehavior.Source.SOURCE_TIME_SINCE_INPUT_IN_SECONDS,
-    ProtoBrushBehavior.Source.SOURCE_TIME_SINCE_STROKE_END_IN_SECONDS,
-    ProtoBrushBehavior.Source.SOURCE_TIME_FROM_INPUT_TO_STROKE_END_IN_SECONDS,
+    Source.TIME_OF_INPUT_IN_SECONDS,
+    Source.PREDICTED_TIME_ELAPSED_IN_SECONDS,
+    Source.TIME_SINCE_INPUT_IN_SECONDS,
+    Source.TIME_SINCE_STROKE_END_IN_SECONDS,
+    Source.TIME_FROM_INPUT_TO_STROKE_END_IN_SECONDS,
   )
 
 internal val SOURCES_ACCELERATION =
   listOf(
-    ProtoBrushBehavior.Source.SOURCE_ACCELERATION_IN_MULTIPLES_OF_BRUSH_SIZE_PER_SECOND_SQUARED,
-    ProtoBrushBehavior.Source.SOURCE_ACCELERATION_IN_CENTIMETERS_PER_SECOND_SQUARED,
-    ProtoBrushBehavior.Source.SOURCE_ACCELERATION_X_IN_MULTIPLES_OF_BRUSH_SIZE_PER_SECOND_SQUARED,
-    ProtoBrushBehavior.Source.SOURCE_ACCELERATION_X_IN_CENTIMETERS_PER_SECOND_SQUARED,
-    ProtoBrushBehavior.Source.SOURCE_ACCELERATION_Y_IN_MULTIPLES_OF_BRUSH_SIZE_PER_SECOND_SQUARED,
-    ProtoBrushBehavior.Source.SOURCE_ACCELERATION_Y_IN_CENTIMETERS_PER_SECOND_SQUARED,
-    ProtoBrushBehavior.Source
-      .SOURCE_ACCELERATION_FORWARD_IN_MULTIPLES_OF_BRUSH_SIZE_PER_SECOND_SQUARED,
-    ProtoBrushBehavior.Source.SOURCE_ACCELERATION_FORWARD_IN_CENTIMETERS_PER_SECOND_SQUARED,
-    ProtoBrushBehavior.Source
-      .SOURCE_ACCELERATION_LATERAL_IN_MULTIPLES_OF_BRUSH_SIZE_PER_SECOND_SQUARED,
-    ProtoBrushBehavior.Source.SOURCE_ACCELERATION_LATERAL_IN_CENTIMETERS_PER_SECOND_SQUARED,
+    Source.ACCELERATION_IN_MULTIPLES_OF_BRUSH_SIZE_PER_SECOND_SQUARED,
+    Source.ACCELERATION_IN_CENTIMETERS_PER_SECOND_SQUARED,
+    Source.ACCELERATION_X_IN_MULTIPLES_OF_BRUSH_SIZE_PER_SECOND_SQUARED,
+    Source.ACCELERATION_X_IN_CENTIMETERS_PER_SECOND_SQUARED,
+    Source.ACCELERATION_Y_IN_MULTIPLES_OF_BRUSH_SIZE_PER_SECOND_SQUARED,
+    Source.ACCELERATION_Y_IN_CENTIMETERS_PER_SECOND_SQUARED,
+    Source.ACCELERATION_FORWARD_IN_MULTIPLES_OF_BRUSH_SIZE_PER_SECOND_SQUARED,
+    Source.ACCELERATION_FORWARD_IN_CENTIMETERS_PER_SECOND_SQUARED,
+    Source.ACCELERATION_LATERAL_IN_MULTIPLES_OF_BRUSH_SIZE_PER_SECOND_SQUARED,
+    Source.ACCELERATION_LATERAL_IN_CENTIMETERS_PER_SECOND_SQUARED,
   )
 
 internal val TARGETS_SIZE_SHAPE =
   listOf(
-    ProtoBrushBehavior.Target.TARGET_WIDTH_MULTIPLIER,
-    ProtoBrushBehavior.Target.TARGET_HEIGHT_MULTIPLIER,
-    ProtoBrushBehavior.Target.TARGET_SIZE_MULTIPLIER,
-    ProtoBrushBehavior.Target.TARGET_SLANT_OFFSET_IN_RADIANS,
-    ProtoBrushBehavior.Target.TARGET_PINCH_OFFSET,
-    ProtoBrushBehavior.Target.TARGET_ROTATION_OFFSET_IN_RADIANS,
-    ProtoBrushBehavior.Target.TARGET_CORNER_ROUNDING_OFFSET,
+    Target.WIDTH_MULTIPLIER,
+    Target.HEIGHT_MULTIPLIER,
+    Target.SIZE_MULTIPLIER,
+    Target.SLANT_OFFSET_IN_RADIANS,
+    Target.PINCH_OFFSET,
+    Target.ROTATION_OFFSET_IN_RADIANS,
+    Target.CORNER_ROUNDING_OFFSET,
   )
 
 internal val TARGETS_POSITION =
   listOf(
-    ProtoBrushBehavior.Target.TARGET_POSITION_OFFSET_X_IN_MULTIPLES_OF_BRUSH_SIZE,
-    ProtoBrushBehavior.Target.TARGET_POSITION_OFFSET_Y_IN_MULTIPLES_OF_BRUSH_SIZE,
-    ProtoBrushBehavior.Target.TARGET_POSITION_OFFSET_FORWARD_IN_MULTIPLES_OF_BRUSH_SIZE,
-    ProtoBrushBehavior.Target.TARGET_POSITION_OFFSET_LATERAL_IN_MULTIPLES_OF_BRUSH_SIZE,
+    Target.POSITION_OFFSET_X_IN_MULTIPLES_OF_BRUSH_SIZE,
+    Target.POSITION_OFFSET_Y_IN_MULTIPLES_OF_BRUSH_SIZE,
+    Target.POSITION_OFFSET_FORWARD_IN_MULTIPLES_OF_BRUSH_SIZE,
+    Target.POSITION_OFFSET_LATERAL_IN_MULTIPLES_OF_BRUSH_SIZE,
   )
 
 internal val TARGETS_COLOR_OPACITY =
   listOf(
-    ProtoBrushBehavior.Target.TARGET_HUE_OFFSET_IN_RADIANS,
-    ProtoBrushBehavior.Target.TARGET_CHROMA_MULTIPLIER,
-    ProtoBrushBehavior.Target.TARGET_LIGHTNESS_OFFSET,
-    ProtoBrushBehavior.Target.TARGET_OPACITY_MULTIPLIER,
+    Target.HUE_OFFSET_IN_RADIANS,
+    Target.CHROMA_MULTIPLIER,
+    Target.LIGHTNESS_OFFSET,
+    Target.OPACITY_MULTIPLIER,
   )
 
 internal val ALL_POLAR_TARGETS =
-  ProtoBrushBehavior.PolarTarget.values()
-    .filter { it != ProtoBrushBehavior.PolarTarget.POLAR_UNSPECIFIED && it.ordinal >= 0 }
-    .toTypedArray()
+  arrayOf(
+    PolarTarget.POSITION_OFFSET_ABSOLUTE_IN_RADIANS_AND_MULTIPLES_OF_BRUSH_SIZE,
+    PolarTarget.POSITION_OFFSET_RELATIVE_IN_RADIANS_AND_MULTIPLES_OF_BRUSH_SIZE,
+  )
 
 internal val ALL_BINARY_OPS =
-  ProtoBrushBehavior.BinaryOp.values()
-    .filter { it != ProtoBrushBehavior.BinaryOp.BINARY_OP_UNSPECIFIED && it.ordinal >= 0 }
-    .toTypedArray()
+  arrayOf(
+    BinaryOp.PRODUCT,
+    BinaryOp.SUM,
+    BinaryOp.MIN,
+    BinaryOp.MAX,
+    BinaryOp.AND_THEN,
+    BinaryOp.OR_ELSE,
+    BinaryOp.XOR_ELSE,
+  )
 
-internal val ALL_OUT_OF_RANGE =
-  ProtoBrushBehavior.OutOfRange.values()
-    .filter { it != ProtoBrushBehavior.OutOfRange.OUT_OF_RANGE_UNSPECIFIED && it.ordinal >= 0 }
-    .toTypedArray()
+internal val ALL_OUT_OF_RANGE = arrayOf(OutOfRange.CLAMP, OutOfRange.REPEAT, OutOfRange.MIRROR)
 
 internal val ALL_PROGRESS_DOMAINS =
-  ProtoBrushBehavior.ProgressDomain.values()
-    .filter {
-      it != ProtoBrushBehavior.ProgressDomain.PROGRESS_DOMAIN_UNSPECIFIED && it.ordinal >= 0
-    }
-    .toTypedArray()
+  arrayOf(
+    ProgressDomain.DISTANCE_IN_CENTIMETERS,
+    ProgressDomain.DISTANCE_IN_MULTIPLES_OF_BRUSH_SIZE,
+    ProgressDomain.TIME_IN_SECONDS,
+  )
 
-internal val ALL_INTERPOLATIONS =
-  ProtoBrushBehavior.Interpolation.values()
-    .filter { it != ProtoBrushBehavior.Interpolation.INTERPOLATION_UNSPECIFIED && it.ordinal >= 0 }
-    .toTypedArray()
+internal val ALL_INTERPOLATIONS = arrayOf(Interpolation.LERP, Interpolation.INVERSE_LERP)
 
 internal val ALL_TOOL_TYPES =
   arrayOf(InputToolType.STYLUS, InputToolType.TOUCH, InputToolType.MOUSE, InputToolType.UNKNOWN)
 
-internal fun ProtoBrushBehavior.Source.isAngle(): Boolean {
-  return this == ProtoBrushBehavior.Source.SOURCE_TILT_IN_RADIANS ||
-    this == ProtoBrushBehavior.Source.SOURCE_TILT_X_IN_RADIANS ||
-    this == ProtoBrushBehavior.Source.SOURCE_TILT_Y_IN_RADIANS ||
-    this == ProtoBrushBehavior.Source.SOURCE_DIRECTION_IN_RADIANS ||
-    this == ProtoBrushBehavior.Source.SOURCE_ORIENTATION_IN_RADIANS ||
-    this == ProtoBrushBehavior.Source.SOURCE_DIRECTION_ABOUT_ZERO_IN_RADIANS ||
-    this == ProtoBrushBehavior.Source.SOURCE_ORIENTATION_ABOUT_ZERO_IN_RADIANS
+internal fun Source.isAngle(): Boolean {
+  return this == Source.TILT_IN_RADIANS ||
+    this == Source.TILT_X_IN_RADIANS ||
+    this == Source.TILT_Y_IN_RADIANS ||
+    this == Source.DIRECTION_IN_RADIANS ||
+    this == Source.ORIENTATION_IN_RADIANS ||
+    this == Source.DIRECTION_ABOUT_ZERO_IN_RADIANS ||
+    this == Source.ORIENTATION_ABOUT_ZERO_IN_RADIANS
 }
 
-internal fun ProtoBrushBehavior.Target.isAngle(): Boolean {
-  return this == ProtoBrushBehavior.Target.TARGET_ROTATION_OFFSET_IN_RADIANS ||
-    this == ProtoBrushBehavior.Target.TARGET_HUE_OFFSET_IN_RADIANS ||
-    this == ProtoBrushBehavior.Target.TARGET_SLANT_OFFSET_IN_RADIANS
+internal fun Target.isAngle(): Boolean {
+  return this == Target.ROTATION_OFFSET_IN_RADIANS ||
+    this == Target.HUE_OFFSET_IN_RADIANS ||
+    this == Target.SLANT_OFFSET_IN_RADIANS
 }
 
-internal val NODE_TYPES_START =
+internal val NODE_TYPES_START: List<KClass<out Node>> =
+  listOf(SourceNode::class, ConstantNode::class, NoiseNode::class)
+
+internal val NODE_TYPES_OPERATOR: List<KClass<out Node>> =
   listOf(
-    ProtoBrushBehavior.Node.NodeCase.SOURCE_NODE,
-    ProtoBrushBehavior.Node.NodeCase.CONSTANT_NODE,
-    ProtoBrushBehavior.Node.NodeCase.NOISE_NODE,
+    ToolTypeFilterNode::class,
+    DampingNode::class,
+    ResponseNode::class,
+    IntegralNode::class,
+    BinaryOpNode::class,
+    InterpolationNode::class,
   )
 
-internal val NODE_TYPES_OPERATOR =
-  listOf(
-    ProtoBrushBehavior.Node.NodeCase.TOOL_TYPE_FILTER_NODE,
-    ProtoBrushBehavior.Node.NodeCase.DAMPING_NODE,
-    ProtoBrushBehavior.Node.NodeCase.RESPONSE_NODE,
-    ProtoBrushBehavior.Node.NodeCase.INTEGRAL_NODE,
-    ProtoBrushBehavior.Node.NodeCase.BINARY_OP_NODE,
-    ProtoBrushBehavior.Node.NodeCase.INTERPOLATION_NODE,
-  )
-
-internal val NODE_TYPES_TERMINAL =
-  listOf(
-    ProtoBrushBehavior.Node.NodeCase.TARGET_NODE,
-    ProtoBrushBehavior.Node.NodeCase.POLAR_TARGET_NODE,
-  )
+internal val NODE_TYPES_TERMINAL: List<KClass<out Node>> =
+  listOf(TargetNode::class, PolarTargetNode::class)

@@ -21,7 +21,14 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.ui.graphics.Color
 import androidx.ink.brush.Brush
 import androidx.ink.brush.BrushFamily
+import androidx.ink.brush.BrushPaint
+import androidx.ink.brush.BrushPaint.ColorFunction.OpacityMultiplier
+import androidx.ink.brush.BrushPaint.TilingTexture
+import androidx.ink.brush.BrushTip
 import androidx.ink.brush.StockBrushes
+import androidx.ink.brush.behavior.BinaryOpNode
+import androidx.ink.brush.behavior.SourceNode
+import androidx.ink.brush.behavior.TargetNode
 import androidx.ink.brush.compose.composeColor
 import androidx.ink.brush.compose.createWithComposeColor
 import androidx.ink.storage.encode
@@ -35,6 +42,7 @@ import com.example.cahier.core.data.CustomBrush
 import com.example.cahier.core.data.CustomBrushDao
 import com.example.cahier.core.data.CustomBrushEntity
 import com.example.cahier.core.di.IoDispatcher
+import com.example.cahier.developer.brushgraph.data.BehaviorNodeDefaults
 import com.example.cahier.developer.brushgraph.data.BrushGraphRepository
 import com.example.cahier.developer.brushgraph.data.DisplayText
 import com.example.cahier.developer.brushgraph.data.GraphEdge
@@ -44,11 +52,6 @@ import com.example.cahier.developer.brushgraph.data.NodeData
 import com.example.cahier.developer.brushgraph.data.TutorialAction
 import com.example.cahier.developer.brushgraph.data.TutorialStep
 import dagger.hilt.android.lifecycle.HiltViewModel
-import ink.proto.BrushBehavior as ProtoBrushBehavior
-import ink.proto.BrushBehavior.Node.NodeCase as ProtoNodeCase
-import ink.proto.BrushPaint as ProtoBrushPaint
-import ink.proto.BrushTip as ProtoBrushTip
-import ink.proto.ColorFunction as ProtoColorFunction
 import java.io.ByteArrayOutputStream
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineDispatcher
@@ -241,36 +244,25 @@ constructor(
   }
 
   fun addPaintNode(): String {
-    return addNode(NodeData.Paint(ProtoBrushPaint.getDefaultInstance()))
+    return addNode(NodeData.Paint(BrushPaint()))
   }
 
   fun addTipNode(): String {
-    return addNode(NodeData.Tip(ProtoBrushTip.getDefaultInstance()))
+    return addNode(NodeData.Tip(BrushTip()))
   }
 
   fun addColorFunctionNode(): String {
-    return addNode(
-      NodeData.ColorFunction(ProtoColorFunction.newBuilder().setOpacityMultiplier(1f).build())
-    )
+    return addNode(NodeData.ColorFunction(OpacityMultiplier(1f)))
   }
 
   fun addTextureLayerNode(): String {
-    return addNode(NodeData.TextureLayer(ProtoBrushPaint.TextureLayer.getDefaultInstance()))
+    return addNode(
+      NodeData.TextureLayer(TilingTexture(clientTextureId = "", sizeX = 20f, sizeY = 20f))
+    )
   }
 
   fun addBehaviorNode(): String {
-    return addNode(
-      NodeData.Behavior(
-        ProtoBrushBehavior.Node.newBuilder()
-          .setTargetNode(
-            ProtoBrushBehavior.TargetNode.newBuilder()
-              .setTarget(ProtoBrushBehavior.Target.TARGET_WIDTH_MULTIPLIER)
-              .setTargetModifierRangeStart(0f)
-              .setTargetModifierRangeEnd(1f)
-          )
-          .build()
-      )
-    )
+    return addNode(NodeData.Behavior(BehaviorNodeDefaults.defaultBehaviorNode(TargetNode::class)))
   }
 
   fun enterSelectionMode(initialNodeId: String? = null) {
@@ -370,9 +362,7 @@ constructor(
           when (val data = node.data) {
             is NodeData.Tip -> true
             is NodeData.Behavior ->
-              data.node.nodeCase == ProtoNodeCase.SOURCE_NODE ||
-                data.node.nodeCase == ProtoNodeCase.BINARY_OP_NODE ||
-                data.node.nodeCase == ProtoNodeCase.TARGET_NODE
+              data.node is SourceNode || data.node is BinaryOpNode || data.node is TargetNode
             else -> false
           } || tutorialStep?.getTargetNode(uiState.value.graph)?.id == nodeId
         if (shouldAdvance) {
@@ -475,9 +465,7 @@ constructor(
         is NodeData.Behavior ->
           when (val toData = toNode.data) {
             is NodeData.Tip -> true
-            is NodeData.Behavior ->
-              fromData.node.nodeCase == ProtoNodeCase.SOURCE_NODE &&
-                toData.node.nodeCase == ProtoNodeCase.TARGET_NODE
+            is NodeData.Behavior -> fromData.node is SourceNode && toData.node is TargetNode
             else -> false
           }
         is NodeData.Coat -> toNode.data is NodeData.Family

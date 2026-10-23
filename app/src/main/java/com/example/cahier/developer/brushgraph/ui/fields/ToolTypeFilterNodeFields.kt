@@ -25,16 +25,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.ink.brush.InputToolType
+import androidx.ink.brush.behavior.ToolTypeFilterNode
 import com.example.cahier.R
 import com.example.cahier.developer.brushgraph.data.NodeData
 import com.example.cahier.developer.brushgraph.data.displayStringRId
-import ink.proto.BrushBehavior as ProtoBrushBehavior
 
 @Composable
 fun ToolTypeFilterNodeFields(
-  filterNode: ProtoBrushBehavior.ToolTypeFilterNode,
-  behaviorNode: ProtoBrushBehavior.Node,
+  filterNode: ToolTypeFilterNode,
   onUpdate: (NodeData) -> Unit,
   modifier: Modifier = Modifier,
 ) {
@@ -42,26 +40,16 @@ fun ToolTypeFilterNodeFields(
     Text(stringResource(R.string.bg_enabled_tool_types), style = MaterialTheme.typography.bodySmall)
     for (toolType in ALL_TOOL_TYPES) {
       Row(verticalAlignment = Alignment.CenterVertically) {
-        val bitIndex = toolTypeBitIndex(toolType)
         Checkbox(
-          checked = (filterNode.enabledToolTypes and (1 shl bitIndex)) != 0,
+          checked = filterNode.enabledToolTypes.contains(toolType),
           onCheckedChange = { checked ->
-            val newMask =
+            val newSet =
               if (checked) {
-                filterNode.enabledToolTypes or (1 shl bitIndex)
+                filterNode.enabledToolTypes + toolType
               } else {
-                filterNode.enabledToolTypes and (1 shl bitIndex).inv()
+                filterNode.enabledToolTypes - toolType
               }
-            onUpdate(
-              NodeData.Behavior(
-                behaviorNode
-                  .toBuilder()
-                  .setToolTypeFilterNode(
-                    filterNode.toBuilder().setEnabledToolTypes(newMask).build()
-                  )
-                  .build()
-              )
-            )
+            onUpdate(NodeData.Behavior(filterNode.safeCopy(enabledToolTypes = newSet)))
           },
         )
         Text(stringResource(toolType.displayStringRId()))
@@ -69,12 +57,3 @@ fun ToolTypeFilterNodeFields(
     }
   }
 }
-
-private fun toolTypeBitIndex(toolType: InputToolType): Int =
-  when (toolType) {
-    InputToolType.UNKNOWN -> 0
-    InputToolType.MOUSE -> 1
-    InputToolType.TOUCH -> 2
-    InputToolType.STYLUS -> 3
-    else -> 0
-  }

@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.ink.brush.behavior.DampingNode
 import com.example.cahier.R
 import com.example.cahier.developer.brushgraph.data.NodeData
 import com.example.cahier.developer.brushgraph.data.ProgressDomainContext
@@ -29,12 +30,10 @@ import com.example.cahier.developer.brushgraph.ui.EnumDropdown
 import com.example.cahier.developer.brushgraph.ui.FieldWithTooltip
 import com.example.cahier.developer.brushgraph.ui.NumericField
 import com.example.cahier.developer.brushgraph.ui.getTooltip
-import ink.proto.BrushBehavior as ProtoBrushBehavior
 
 @Composable
 fun DampingNodeFields(
-  dampingNode: ProtoBrushBehavior.DampingNode,
-  behaviorNode: ProtoBrushBehavior.Node,
+  dampingNode: DampingNode,
   onUpdate: (NodeData) -> Unit,
   onFieldEditComplete: () -> Unit,
   onDropdownEditComplete: () -> Unit,
@@ -60,14 +59,7 @@ fun DampingNodeFields(
           val clampedGap = dampingNode.strength.coerceIn(newLimits.min, newLimits.max)
 
           onUpdate(
-            NodeData.Behavior(
-              behaviorNode
-                .toBuilder()
-                .setDampingNode(
-                  dampingNode.toBuilder().setDampOver(domain).setStrength(clampedGap).build()
-                )
-                .build()
-            )
+            NodeData.Behavior(dampingNode.safeCopy(dampOver = domain, strength = clampedGap))
           )
           onDropdownEditComplete()
         },
@@ -78,16 +70,7 @@ fun DampingNodeFields(
       title = stringResource(R.string.bg_label_strength),
       value = dampingNode.strength,
       limits = limits,
-      onValueChanged = {
-        onUpdate(
-          NodeData.Behavior(
-            behaviorNode
-              .toBuilder()
-              .setDampingNode(dampingNode.toBuilder().setStrength(it).build())
-              .build()
-          )
-        )
-      },
+      onValueChanged = { onUpdate(NodeData.Behavior(dampingNode.safeCopy(strength = it))) },
       onValueChangeFinished = onFieldEditComplete,
     )
   }

@@ -28,6 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.ink.brush.behavior.PolarTargetNode
 import com.example.cahier.developer.brushgraph.data.BrushGraph
 import com.example.cahier.developer.brushgraph.data.GraphNode
 import com.example.cahier.developer.brushgraph.data.NodeData
@@ -37,7 +38,6 @@ import com.example.cahier.developer.brushgraph.data.isPortReorderable
 import com.example.cahier.developer.brushgraph.ui.INPUT_ROW_HEIGHT
 import com.example.cahier.developer.brushgraph.ui.NODE_PADDING_VERTICAL
 import com.example.cahier.developer.brushgraph.ui.titleHeight
-import ink.proto.BrushBehavior.Node.NodeCase as ProtoNodeCase
 import kotlin.math.roundToInt
 
 @Composable
@@ -96,10 +96,7 @@ fun BoxScope.NodePortDots(
         canvasCoordinates = canvasCoordinates,
         portPosition = getPortPosition(port.id, true) - position,
         isReorderable = data.isPortReorderable(port, index, hasAddPort),
-        isLargeHandle =
-          data is NodeData.Behavior &&
-            data.node.nodeCase == ProtoNodeCase.POLAR_TARGET_NODE &&
-            index % 2 == 0,
+        isLargeHandle = data is NodeData.Behavior && data.node is PolarTargetNode && index % 2 == 0,
         onReorderUpdate = { deltaY ->
           if (activeReorderPortIndex != index) {
             activeReorderPortIndex = index
@@ -129,8 +126,7 @@ fun BoxScope.NodePortDots(
 
           val requestedY = originalY + cumulativeDeltaY
 
-          val isPolarTarget =
-            data is NodeData.Behavior && data.node.nodeCase == ProtoNodeCase.POLAR_TARGET_NODE
+          val isPolarTarget = data is NodeData.Behavior && data.node is PolarTargetNode
 
           val targetIndex =
             if (isPolarTarget) {

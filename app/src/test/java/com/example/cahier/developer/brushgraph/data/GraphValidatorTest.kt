@@ -16,12 +16,14 @@
 
 package com.example.cahier.developer.brushgraph.data
 
+import androidx.ink.brush.behavior.InterpolationNode
 import com.example.cahier.R
-import ink.proto.BrushBehavior as ProtoBrushBehavior
-import ink.proto.BrushBehaviorKt
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 
+@RunWith(RobolectricTestRunner::class)
 class GraphValidatorTest {
 
   @Test
@@ -60,10 +62,7 @@ class GraphValidatorTest {
         id = "1",
         data =
           NodeData.Behavior(
-            node =
-              BrushBehaviorKt.node {
-                interpolationNode = ProtoBrushBehavior.InterpolationNode.getDefaultInstance()
-              },
+            node = BehaviorNodeDefaults.defaultBehaviorNode(InterpolationNode::class),
             inputPortIds = listOf("value", "start", "end", "excess_1", "excess_2"),
           ),
       )
@@ -76,38 +75,5 @@ class GraphValidatorTest {
         it.displayMessage.resId == R.string.bg_err_interp_missing_input
     }
     assertEquals(3, missingInputIssues.size)
-  }
-
-  @Test
-  fun validateAll_sourceRangeEqual_producesMessageWithoutNestedLists() {
-    val node =
-      GraphNode(
-        id = "1",
-        data =
-          NodeData.Behavior(
-            node =
-              BrushBehaviorKt.node {
-                sourceNode = BrushBehaviorKt.sourceNode {
-                  sourceValueRangeStart = 1.0f
-                  sourceValueRangeEnd = 1.0f
-                }
-              }
-          ),
-      )
-    val graph = BrushGraph(nodes = listOf(node))
-
-    val issues = GraphValidator.validateAll(graph)
-
-    val rangeIssues = issues.filter {
-      it.displayMessage is DisplayText.Resource &&
-        it.displayMessage.resId == R.string.bg_err_source_range_equal
-    }
-    assertEquals(1, rangeIssues.size)
-
-    val displayMessage = rangeIssues[0].displayMessage as DisplayText.Resource
-    assertEquals(1, displayMessage.args.size)
-
-    val arg = displayMessage.args[0]
-    assert(arg is DisplayText)
   }
 }

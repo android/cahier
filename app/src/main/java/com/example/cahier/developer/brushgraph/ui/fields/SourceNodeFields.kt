@@ -43,6 +43,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.ink.brush.behavior.OutOfRange
+import androidx.ink.brush.behavior.SourceNode
+import androidx.ink.brush.behavior.SourceNode.Source
 import com.example.cahier.R
 import com.example.cahier.developer.brushgraph.data.NodeData
 import com.example.cahier.developer.brushgraph.data.displayStringRId
@@ -52,13 +55,11 @@ import com.example.cahier.developer.brushgraph.ui.FieldWithTooltip
 import com.example.cahier.developer.brushgraph.ui.NumericField
 import com.example.cahier.developer.brushgraph.ui.TooltipDialog
 import com.example.cahier.developer.brushgraph.ui.getTooltip
-import ink.proto.BrushBehavior as ProtoBrushBehavior
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SourceNodeFields(
-  sourceNode: ProtoBrushBehavior.SourceNode,
-  behaviorNode: ProtoBrushBehavior.Node,
+  sourceNode: SourceNode,
   onUpdate: (NodeData) -> Unit,
   onDropdownEditComplete: () -> Unit,
   onFieldEditComplete: () -> Unit,
@@ -91,11 +92,7 @@ fun SourceNodeFields(
           onDismissRequest = { expandedSource = false },
         ) {
           @Composable
-          fun SourceSection(
-            label: String,
-            sources: List<ProtoBrushBehavior.Source>,
-            modifier: Modifier = Modifier,
-          ) {
+          fun SourceSection(label: String, sources: List<Source>, modifier: Modifier = Modifier) {
             Row(
               verticalAlignment = Alignment.CenterVertically,
               modifier = modifier.padding(vertical = 4.dp, horizontal = 8.dp),
@@ -131,13 +128,13 @@ fun SourceNodeFields(
                     currentDisplayStart.coerceIn(newLimits.min, newLimits.max)
                   val clampedDisplayEnd = currentDisplayEnd.coerceIn(newLimits.min, newLimits.max)
 
-                  val newProtoStart =
+                  val newStart =
                     if (source.isAngle()) {
                       Math.toRadians(clampedDisplayStart.toDouble()).toFloat()
                     } else {
                       clampedDisplayStart
                     }
-                  val newProtoEnd =
+                  val newEnd =
                     if (source.isAngle()) {
                       Math.toRadians(clampedDisplayEnd.toDouble()).toFloat()
                     } else {
@@ -147,25 +144,19 @@ fun SourceNodeFields(
                   val needsClamp = source.isTimeSince()
                   val newOor =
                     if (needsClamp) {
-                      ProtoBrushBehavior.OutOfRange.OUT_OF_RANGE_CLAMP
+                      OutOfRange.CLAMP
                     } else {
                       sourceNode.sourceOutOfRangeBehavior
                     }
 
                   onUpdate(
                     NodeData.Behavior(
-                      behaviorNode
-                        .toBuilder()
-                        .setSourceNode(
-                          sourceNode
-                            .toBuilder()
-                            .setSource(source)
-                            .setSourceOutOfRangeBehavior(newOor)
-                            .setSourceValueRangeStart(newProtoStart)
-                            .setSourceValueRangeEnd(newProtoEnd)
-                            .build()
-                        )
-                        .build()
+                      sourceNode.safeCopy(
+                        source = source,
+                        sourceOutOfRangeBehavior = newOor,
+                        sourceValueRangeStart = newStart,
+                        sourceValueRangeEnd = newEnd,
+                      )
                     )
                   )
                   onDropdownEditComplete()
@@ -206,14 +197,7 @@ fun SourceNodeFields(
       value = sourceNode.sourceValueRangeStart,
       limits = limits,
       onValueChanged = {
-        onUpdate(
-          NodeData.Behavior(
-            behaviorNode
-              .toBuilder()
-              .setSourceNode(sourceNode.toBuilder().setSourceValueRangeStart(it).build())
-              .build()
-          )
-        )
+        onUpdate(NodeData.Behavior(sourceNode.safeCopy(sourceValueRangeStart = it)))
       },
       onValueChangeFinished = onFieldEditComplete,
     )
@@ -222,14 +206,7 @@ fun SourceNodeFields(
       value = sourceNode.sourceValueRangeEnd,
       limits = limits,
       onValueChanged = {
-        onUpdate(
-          NodeData.Behavior(
-            behaviorNode
-              .toBuilder()
-              .setSourceNode(sourceNode.toBuilder().setSourceValueRangeEnd(it).build())
-              .build()
-          )
-        )
+        onUpdate(NodeData.Behavior(sourceNode.safeCopy(sourceValueRangeEnd = it)))
       },
       onValueChangeFinished = onFieldEditComplete,
     )
@@ -247,20 +224,13 @@ fun SourceNodeFields(
         currentValue = sourceNode.sourceOutOfRangeBehavior,
         values =
           if (isTimeSinceSource) {
-            listOf(ProtoBrushBehavior.OutOfRange.OUT_OF_RANGE_CLAMP)
+            listOf(OutOfRange.CLAMP)
           } else {
             ALL_OUT_OF_RANGE.toList()
           },
         displayName = { stringResource(it.displayStringRId()) },
         onSelected = { oor ->
-          onUpdate(
-            NodeData.Behavior(
-              behaviorNode
-                .toBuilder()
-                .setSourceNode(sourceNode.toBuilder().setSourceOutOfRangeBehavior(oor).build())
-                .build()
-            )
-          )
+          onUpdate(NodeData.Behavior(sourceNode.safeCopy(sourceOutOfRangeBehavior = oor)))
           onDropdownEditComplete()
         },
       )
@@ -276,7 +246,7 @@ fun SourceNodeFields(
   }
 }
 
-private fun ProtoBrushBehavior.Source.isTimeSince(): Boolean {
-  return this == ProtoBrushBehavior.Source.SOURCE_TIME_SINCE_INPUT_IN_SECONDS ||
-    this == ProtoBrushBehavior.Source.SOURCE_TIME_SINCE_STROKE_END_IN_SECONDS
+private fun Source.isTimeSince(): Boolean {
+  return this == Source.TIME_SINCE_INPUT_IN_SECONDS ||
+    this == Source.TIME_SINCE_STROKE_END_IN_SECONDS
 }

@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.ink.brush.behavior.PolarTargetNode
 import com.example.cahier.R
 import com.example.cahier.developer.brushgraph.data.NodeData
 import com.example.cahier.developer.brushgraph.data.NumericLimits
@@ -28,12 +29,10 @@ import com.example.cahier.developer.brushgraph.ui.EnumDropdown
 import com.example.cahier.developer.brushgraph.ui.FieldWithTooltip
 import com.example.cahier.developer.brushgraph.ui.NumericField
 import com.example.cahier.developer.brushgraph.ui.getTooltip
-import ink.proto.BrushBehavior as ProtoBrushBehavior
 
 @Composable
 fun PolarTargetNodeFields(
-  polarNode: ProtoBrushBehavior.PolarTargetNode,
-  behaviorNode: ProtoBrushBehavior.Node,
+  polarNode: PolarTargetNode,
   onUpdate: (NodeData) -> Unit,
   onFieldEditComplete: () -> Unit,
   onDropdownEditComplete: () -> Unit,
@@ -62,17 +61,11 @@ fun PolarTargetNodeFields(
 
           onUpdate(
             NodeData.Behavior(
-              behaviorNode
-                .toBuilder()
-                .setPolarTargetNode(
-                  polarNode
-                    .toBuilder()
-                    .setTarget(target)
-                    .setMagnitudeRangeStart(clampedMagStart)
-                    .setMagnitudeRangeEnd(clampedMagEnd)
-                    .build()
-                )
-                .build()
+              polarNode.safeCopy(
+                target = target,
+                magnitudeRangeStart = clampedMagStart,
+                magnitudeRangeEnd = clampedMagEnd,
+              )
             )
           )
           onDropdownEditComplete()
@@ -84,16 +77,7 @@ fun PolarTargetNodeFields(
       title = stringResource(R.string.bg_label_angle_start),
       value = polarNode.angleRangeStart,
       limits = NumericLimits.radiansShownAsDegrees(-360f, 360f),
-      onValueChanged = {
-        onUpdate(
-          NodeData.Behavior(
-            behaviorNode
-              .toBuilder()
-              .setPolarTargetNode(polarNode.toBuilder().setAngleRangeStart(it).build())
-              .build()
-          )
-        )
-      },
+      onValueChanged = { onUpdate(NodeData.Behavior(polarNode.safeCopy(angleRangeStart = it))) },
       onValueChangeFinished = onFieldEditComplete,
     )
 
@@ -101,16 +85,7 @@ fun PolarTargetNodeFields(
       title = stringResource(R.string.bg_label_angle_end),
       value = polarNode.angleRangeEnd,
       limits = NumericLimits.radiansShownAsDegrees(-360f, 360f),
-      onValueChanged = {
-        onUpdate(
-          NodeData.Behavior(
-            behaviorNode
-              .toBuilder()
-              .setPolarTargetNode(polarNode.toBuilder().setAngleRangeEnd(it).build())
-              .build()
-          )
-        )
-      },
+      onValueChanged = { onUpdate(NodeData.Behavior(polarNode.safeCopy(angleRangeEnd = it))) },
       onValueChangeFinished = onFieldEditComplete,
     )
 
@@ -121,14 +96,7 @@ fun PolarTargetNodeFields(
       value = polarNode.magnitudeRangeStart,
       limits = magLimits,
       onValueChanged = {
-        onUpdate(
-          NodeData.Behavior(
-            behaviorNode
-              .toBuilder()
-              .setPolarTargetNode(polarNode.toBuilder().setMagnitudeRangeStart(it).build())
-              .build()
-          )
-        )
+        onUpdate(NodeData.Behavior(polarNode.safeCopy(magnitudeRangeStart = it)))
       },
       onValueChangeFinished = onFieldEditComplete,
     )
@@ -137,16 +105,7 @@ fun PolarTargetNodeFields(
       title = stringResource(R.string.bg_label_mag_end),
       value = polarNode.magnitudeRangeEnd,
       limits = magLimits,
-      onValueChanged = {
-        onUpdate(
-          NodeData.Behavior(
-            behaviorNode
-              .toBuilder()
-              .setPolarTargetNode(polarNode.toBuilder().setMagnitudeRangeEnd(it).build())
-              .build()
-          )
-        )
-      },
+      onValueChanged = { onUpdate(NodeData.Behavior(polarNode.safeCopy(magnitudeRangeEnd = it))) },
       onValueChangeFinished = onFieldEditComplete,
     )
   }
