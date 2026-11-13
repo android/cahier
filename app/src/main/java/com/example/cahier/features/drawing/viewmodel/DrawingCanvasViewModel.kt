@@ -111,11 +111,20 @@ constructor(
   private val currentNightMode = AppCompatDelegate.getDefaultNightMode()
 
   private val heartHighlighter =
-    StockBrushes.emojiHighlighter("emoji-heart", showMiniEmojiTrail = true)
+    StockBrushes.emojiHighlighter(
+      textureStore.builtInTextureId("emoji-heart"),
+      showMiniEmojiTrail = true,
+    )
   private val poopHighlighter =
-    StockBrushes.emojiHighlighter("emoji-poop", showMiniEmojiTrail = true)
+    StockBrushes.emojiHighlighter(
+      textureStore.builtInTextureId("emoji-poop"),
+      showMiniEmojiTrail = true,
+    )
   private val starHighlighter =
-    StockBrushes.emojiHighlighter("emoji-star", showMiniEmojiTrail = true)
+    StockBrushes.emojiHighlighter(
+      textureStore.builtInTextureId("emoji-star"),
+      showMiniEmojiTrail = true,
+    )
   private val highlighter = StockBrushes.highlighter()
 
   private val _defaultBrush =

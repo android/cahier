@@ -174,14 +174,15 @@ class BrushRegistryTest {
   fun customBrushes_userBrushHasEmbeddedTexture_addsTextureToTextureStore() = runTest {
     // The texture is in another store, so only decoding the brush can add it to textureStore.
     val storeWithTexture = CahierTextureBitmapStore(context)
-    storeWithTexture.loadTexture(TEXTURE_ID, Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888))
+    val textureId =
+      storeWithTexture.loadTexture(TEXTURE_NAME, Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888))
     customBrushDao.saveCustomBrush(
-      userBrush(StockBrushes.emojiHighlighter(TEXTURE_ID), storeWithTexture)
+      userBrush(StockBrushes.emojiHighlighter(textureId), storeWithTexture)
     )
 
     brushRegistry.customBrushes.first()
 
-    assertThat(textureStore[TEXTURE_ID]).isNotNull()
+    assertThat(textureStore.getAllIds().map(TextureIds::withoutHash)).contains(TEXTURE_NAME)
   }
 
   /** Returns a user brush with the content of [brushFamily], encoded with [textureStore]. */
@@ -201,6 +202,6 @@ class BrushRegistryTest {
   companion object {
     private const val USER_BRUSH_ID = "user-brush-id"
     private const val USER_BRUSH_NAME = "User brush"
-    private const val TEXTURE_ID = "test-texture"
+    private const val TEXTURE_NAME = "test-texture"
   }
 }

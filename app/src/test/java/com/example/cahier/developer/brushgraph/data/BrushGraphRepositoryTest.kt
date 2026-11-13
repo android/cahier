@@ -17,13 +17,26 @@
 package com.example.cahier.developer.brushgraph.data
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Color
+import android.net.Uri
+import androidx.ink.brush.BrushFamily
+import androidx.ink.brush.BrushPaint
+import androidx.ink.brush.BrushPaint.TilingTexture
+import androidx.ink.brush.Version
+import androidx.ink.storage.BrushFamilyDecodeCallback
+import androidx.ink.storage.decode
+import androidx.ink.storage.encode
 import androidx.test.core.app.ApplicationProvider
+import com.example.cahier.R
 import com.example.cahier.core.data.CahierTextureBitmapStore
+import com.example.cahier.core.data.TextureIds
 import com.example.cahier.developer.brushdesigner.data.FakeCustomBrushDao
 import ink.proto.BrushBehavior as ProtoBrushBehavior
 import ink.proto.BrushBehaviorKt
 import ink.proto.BrushTip as ProtoBrushTip
 import ink.proto.brushTip
+import java.io.ByteArrayInputStream
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -41,13 +54,17 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 @RunWith(RobolectricTestRunner::class)
 @OptIn(ExperimentalCoroutinesApi::class)
 class BrushGraphRepositoryTest {
+
+  @get:Rule val tempFolder = TemporaryFolder()
 
   private val testDispatcher = StandardTestDispatcher()
   private val testScope = TestScope(testDispatcher)
@@ -172,6 +189,19 @@ class BrushGraphRepositoryTest {
 
     val issues = repository.graphIssues.first()
     assertTrue(issues.any { it.displayMessage == text && it.severity == ValidationSeverity.DEBUG })
+  }
+
+  @Test
+  fun postWarning_addsWarningIssue() = testScope.runTest {
+    assertTrue(repository.graphIssues.first().isEmpty())
+
+    val text = DisplayText.Literal("warning message")
+    repository.postWarning(text)
+
+    val issues = repository.graphIssues.first()
+    assertTrue(
+      issues.any { it.displayMessage == text && it.severity == ValidationSeverity.WARNING }
+    )
   }
 
   @Test
@@ -330,4 +360,84 @@ class BrushGraphRepositoryTest {
     assertEquals(portIds[1], reorderedData.coatPortIds[0])
     assertEquals(portIds[0], reorderedData.coatPortIds[1])
   }
+
+  @Test
+  fun importBrushFromUri_brushWithStoredTexture_autosavesTextureNameWithoutHash() =
+    testScope.runTest {
+      val context = ApplicationProvider.getApplicationContext<Context>()
+      val senderStore = CahierTextureBitmapStore(context)
+      val brushFamily =
+        BrushFamily(
+          paint =
+            BrushPaint(
+              textureLayers =
+                listOf(
+                  TilingTexture(
+                    clientTextureId = senderStore.builtInTextureId("pencil"),
+                    sizeX = 1f,
+                    sizeY = 4f,
+                  )
+                )
+            )
+        )
+      val brushFile = tempFolder.newFile("brush.brushfamily")
+      brushFile.outputStream().use { brushFamily.encode(it, senderStore) }
+
+      val imported = repository.importBrushFromUri(Uri.fromFile(brushFile).toString())
+
+      assertTrue(imported)
+      val autosaved = fakeDao.getAutoSaveBrush().first()!!
+      val autosavedTextureIds = mutableListOf<String>()
+      ByteArrayInputStream(autosaved.brushBytes).use {
+        val unused =
+          BrushFamily.decode(
+            it,
+            maxVersion = Version.DEVELOPMENT,
+            getClientTextureId =
+              BrushFamilyDecodeCallback { id, _ ->
+                autosavedTextureIds.add(id)
+                id
+              },
+          )
+      }
+      assertEquals(listOf("pencil"), autosavedTextureIds)
+    }
+
+  @Test
+  fun importBrushFromUri_bitmaplessTextureMatchingSeveralStoredTextures_postsAmbiguityWarning() =
+    testScope.runTest {
+      textureStore.loadTexture(
+        "pencil",
+        Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.MAGENTA) },
+      )
+      val brushFamily =
+        BrushFamily(
+          paint =
+            BrushPaint(
+              textureLayers =
+                listOf(TilingTexture(clientTextureId = "pencil", sizeX = 1f, sizeY = 4f))
+            )
+        )
+      val brushFile = tempFolder.newFile("brush.brushfamily")
+      // Encoding without a texture store writes the texture reference without a bitmap.
+      brushFile.outputStream().use { brushFamily.encode(it) }
+
+      val imported = repository.importBrushFromUri(Uri.fromFile(brushFile).toString())
+
+      assertTrue(imported)
+      val expectedMessage =
+        DisplayText.Resource(
+          R.string.bg_warn_ambiguous_texture_resolved,
+          listOf(
+            "pencil",
+            TextureIds.displayName(
+              textureStore.builtInTextureId("pencil"),
+              textureStore.getAllIds(),
+            ),
+          ),
+        )
+      val warnings =
+        repository.graphIssues.value.filter { it.severity == ValidationSeverity.WARNING }
+      assertEquals(listOf(expectedMessage), warnings.map { it.displayMessage })
+    }
 }

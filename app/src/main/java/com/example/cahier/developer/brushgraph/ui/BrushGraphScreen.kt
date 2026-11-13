@@ -76,11 +76,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.window.core.layout.WindowHeightSizeClass
 import androidx.window.core.layout.WindowWidthSizeClass
 import com.example.cahier.R
+import com.example.cahier.core.data.AmbiguousTextureResolution
 import com.example.cahier.core.ui.CustomColorPickerDialog
 import com.example.cahier.core.ui.LocalTextureStore
 import com.example.cahier.core.ui.theme.CahierAppTheme
 import com.example.cahier.developer.brushgraph.data.DisplayText
 import com.example.cahier.developer.brushgraph.data.GraphPoint
+import com.example.cahier.developer.brushgraph.data.NodeData
 import com.example.cahier.developer.brushgraph.data.TutorialAction
 import com.example.cahier.developer.brushgraph.data.ValidationSeverity
 import com.example.cahier.developer.brushgraph.data.getVisiblePorts
@@ -164,7 +166,19 @@ fun BrushGraphScreen(onNavigateUp: () -> Unit, modifier: Modifier = Modifier) {
               context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) }
             }
           if (bitmap != null) {
-            viewModel.loadTexture(name, bitmap)
+            // Hashing the picked image's pixels can be slow for large images.
+            val loadedId = withContext(Dispatchers.Default) { viewModel.loadTexture(name, bitmap) }
+            val selectedId = uiState.selectedNodeId
+            val selectedNode = uiState.graph.nodes.find { it.id == selectedId }
+            val selectedData = selectedNode?.data
+            if (selectedNode != null && selectedData is NodeData.TextureLayer) {
+              viewModel.updateNodeData(
+                selectedNode.id,
+                NodeData.TextureLayer(
+                  selectedData.layer.toBuilder().setClientTextureId(loadedId).build()
+                ),
+              )
+            }
           }
           showTextureNameDialog = false
           textureNameInput = ""
@@ -179,6 +193,7 @@ fun BrushGraphScreen(onNavigateUp: () -> Unit, modifier: Modifier = Modifier) {
       uri?.let {
         scope.launch {
           try {
+            val warnings = mutableListOf<AmbiguousTextureResolution>()
             val family =
               withContext(Dispatchers.IO) {
                 context.contentResolver.openInputStream(it)?.use { stream ->
@@ -186,7 +201,7 @@ fun BrushGraphScreen(onNavigateUp: () -> Unit, modifier: Modifier = Modifier) {
                     BrushFamily.decode(
                       stream,
                       maxVersion = Version.DEVELOPMENT,
-                      getClientTextureId = textureStore.decodeCallback(),
+                      getClientTextureId = textureStore.decodeCallback { warnings.add(it) },
                     )
                   } catch (e: Exception) {
                     Log.d("BrushGraphWidget", "Failed to load brush.")
@@ -199,6 +214,7 @@ fun BrushGraphScreen(onNavigateUp: () -> Unit, modifier: Modifier = Modifier) {
               viewModel.postDebug(DisplayText.Resource(R.string.bg_err_load_brush))
             } else {
               viewModel.loadBrushFamily(family)
+              warnings.forEach(viewModel::postAmbiguousTextureWarning)
             }
           } catch (e: Exception) {
             Log.e("BrushGraphWidget", "Failed to load brush", e)
