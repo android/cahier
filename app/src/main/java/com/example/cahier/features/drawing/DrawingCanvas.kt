@@ -49,7 +49,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -73,7 +72,6 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.ink.brush.compose.composeColor
 import androidx.ink.rendering.android.canvas.CanvasStrokeRenderer
-import androidx.ink.strokes.Stroke
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.cahier.R
 import com.example.cahier.core.ui.ConfirmationDialog
@@ -267,8 +265,6 @@ private fun DrawingSurfaceWithTarget(
 ) {
   val uiState by drawingCanvasViewModel.uiState.collectAsStateWithLifecycle()
   val currentBrush by drawingCanvasViewModel.currentBrush.collectAsStateWithLifecycle()
-  val isEraserMode by drawingCanvasViewModel.isEraserMode.collectAsStateWithLifecycle()
-  val strokes = remember { mutableStateListOf<Stroke>() }
   val textureStore = LocalTextureStore.current
   val cacheGen by textureStore.generation.collectAsState()
   val canvasStrokeRenderer =
@@ -285,13 +281,6 @@ private fun DrawingSurfaceWithTarget(
     }
   }
 
-  LaunchedEffect(uiState.strokes) {
-    if (strokes != uiState.strokes) {
-      strokes.clear()
-      strokes.addAll(uiState.strokes)
-    }
-  }
-
   Box(
     modifier =
       modifier
@@ -303,15 +292,9 @@ private fun DrawingSurfaceWithTarget(
         )
   ) {
     DrawingSurface(
-      strokes = strokes,
+      strokes = { drawingCanvasViewModel.renderedStrokes },
       canvasStrokeRenderer = canvasStrokeRenderer,
-      onStrokesFinished = { newStrokes ->
-        strokes.addAll(newStrokes)
-        drawingCanvasViewModel.onStrokesFinished(newStrokes)
-      },
-      onErase = drawingCanvasViewModel::erase,
-      onEraseStart = drawingCanvasViewModel::startErase,
-      onEraseEnd = drawingCanvasViewModel::endErase,
+      onStrokesFinished = drawingCanvasViewModel::onStrokesFinished,
       onStartDrag = onStartDrag@{
           if (canvasSize == IntSize.Zero) return@onStartDrag
           dragExportJob?.cancel()
@@ -341,7 +324,6 @@ private fun DrawingSurfaceWithTarget(
       onEndDrag = { dragExportJob?.cancel() },
       currentBrush = currentBrush,
       onGetNextBrush = drawingCanvasViewModel::getCurrentBrush,
-      isEraserMode = isEraserMode,
       backgroundImageUri = uiState.note.imageUriList?.firstOrNull(),
       modifier = Modifier.fillMaxSize(),
     )
