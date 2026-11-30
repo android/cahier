@@ -70,6 +70,7 @@ import kotlinx.coroutines.launch
 fun DrawingToolbox(
   drawingCanvasViewModel: DrawingCanvasViewModel,
   imagePickerLauncher: ActivityResultLauncher<PickVisualMediaRequest>,
+  onShowCameraDialog: ()->Unit,
   canUndo: Boolean,
   canRedo: Boolean,
   onUndo: () -> Unit,
@@ -85,25 +86,27 @@ fun DrawingToolbox(
       VerticalToolbox(
         drawingCanvasViewModel = drawingCanvasViewModel,
         imagePickerLauncher = imagePickerLauncher,
+        onShowCameraDialog = onShowCameraDialog,
         canUndo = canUndo,
         canRedo = canRedo,
         onUndo = onUndo,
         onRedo = onRedo,
         onExit = onExit,
         onEditActiveBrush = onEditActiveBrush,
-        onColorPickerClick = onColorPickerClick,
+        onColorPickerClick = onColorPickerClick
       )
     } else {
       HorizontalToolbox(
         drawingCanvasViewModel = drawingCanvasViewModel,
         imagePickerLauncher = imagePickerLauncher,
+        onShowCameraDialog = onShowCameraDialog,
         canUndo = canUndo,
         canRedo = canRedo,
         onUndo = onUndo,
         onRedo = onRedo,
         onExit = onExit,
         onEditActiveBrush = onEditActiveBrush,
-        onColorPickerClick = onColorPickerClick,
+        onColorPickerClick = onColorPickerClick
       )
     }
   }
@@ -311,6 +314,7 @@ private fun ToolboxHistoryControlsContent(
 internal fun ToolboxNoteActions(
   drawingCanvasViewModel: DrawingCanvasViewModel,
   imagePickerLauncher: ActivityResultLauncher<PickVisualMediaRequest>,
+  onShowCameraDialog: () -> Unit,
   onExit: () -> Unit,
   onEditActiveBrush: () -> Unit,
   isVertical: Boolean,
@@ -321,8 +325,9 @@ internal fun ToolboxNoteActions(
       ToolboxNoteActionsContent(
         drawingCanvasViewModel = drawingCanvasViewModel,
         imagePickerLauncher = imagePickerLauncher,
+        onShowCameraDialog = onShowCameraDialog,
         onExit = onExit,
-        onEditActiveBrush = onEditActiveBrush,
+        onEditActiveBrush = onEditActiveBrush
       )
     }
   } else {
@@ -330,8 +335,9 @@ internal fun ToolboxNoteActions(
       ToolboxNoteActionsContent(
         drawingCanvasViewModel = drawingCanvasViewModel,
         imagePickerLauncher = imagePickerLauncher,
+        onShowCameraDialog = onShowCameraDialog,
         onExit = onExit,
-        onEditActiveBrush = onEditActiveBrush,
+        onEditActiveBrush = onEditActiveBrush
       )
     }
   }
@@ -341,8 +347,9 @@ internal fun ToolboxNoteActions(
 private fun ToolboxNoteActionsContent(
   drawingCanvasViewModel: DrawingCanvasViewModel,
   imagePickerLauncher: ActivityResultLauncher<PickVisualMediaRequest>,
+  onShowCameraDialog: () -> Unit,
   onExit: () -> Unit,
-  onEditActiveBrush: () -> Unit,
+  onEditActiveBrush: () -> Unit
 ) {
   val uiState by drawingCanvasViewModel.uiState.collectAsStateWithLifecycle()
   var optionsMenuExpanded by rememberSaveable { mutableStateOf(false) }
@@ -374,6 +381,16 @@ private fun ToolboxNoteActionsContent(
   ) {
     Icon(
       painter = painterResource(R.drawable.image_24px),
+      contentDescription = stringResource(R.string.add_image),
+    )
+  }
+  Spacer(modifier = Modifier.size(4.dp))
+  IconButton(
+    onClick = { onShowCameraDialog() },
+    modifier = Modifier.size(48.dp),
+  ) {
+    Icon(
+      painter = painterResource(R.drawable.ic_add_photo_24),
       contentDescription = stringResource(R.string.add_image),
     )
   }

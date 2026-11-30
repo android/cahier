@@ -35,6 +35,7 @@ import com.example.cahier.features.drawing.viewmodel.DrawingCanvasViewModel
 internal fun VerticalToolbox(
   drawingCanvasViewModel: DrawingCanvasViewModel,
   imagePickerLauncher: ActivityResultLauncher<PickVisualMediaRequest>,
+  onShowCameraDialog: () -> Unit,
   canUndo: Boolean,
   canRedo: Boolean,
   onUndo: () -> Unit,
@@ -76,9 +77,10 @@ internal fun VerticalToolbox(
       ToolboxNoteActions(
         drawingCanvasViewModel = drawingCanvasViewModel,
         imagePickerLauncher = imagePickerLauncher,
+        onShowCameraDialog = onShowCameraDialog,
         onExit = onExit,
         onEditActiveBrush = onEditActiveBrush,
-        isVertical = true,
+        isVertical = true
       )
     }
   }

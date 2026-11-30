@@ -83,6 +83,7 @@ import com.example.cahier.core.data.Note
 import com.example.cahier.core.ui.CahierUiState
 import com.example.cahier.core.ui.FocusedFieldEnum
 import com.example.cahier.core.ui.theme.CahierAppTheme
+import com.example.cahier.core.utils.CameraDialog
 import com.example.cahier.core.utils.createDropTarget
 import com.example.cahier.features.home.NotePreviewParameterProvider
 import com.example.cahier.features.text.viewmodel.CanvasScreenViewModel
@@ -90,351 +91,428 @@ import com.example.cahier.features.text.viewmodel.CanvasScreenViewModel
 @Composable
 @OptIn(ExperimentalFoundationApi::class)
 fun TextNoteCanvasScreen(
-  onExit: () -> Unit,
-  modifier: Modifier = Modifier,
-  canvasScreenViewModel: CanvasScreenViewModel = hiltViewModel(),
+    onExit: () -> Unit,
+    modifier: Modifier = Modifier,
+    canvasScreenViewModel: CanvasScreenViewModel = hiltViewModel(),
 ) {
-  val uiState by canvasScreenViewModel.uiState.collectAsStateWithLifecycle()
+    val uiState by canvasScreenViewModel.uiState.collectAsStateWithLifecycle()
 
-  var titleState by
+    var titleState by
     rememberSaveable(stateSaver = TextFieldValue.Saver) {
-      mutableStateOf(TextFieldValue(uiState.note.title))
+        mutableStateOf(TextFieldValue(uiState.note.title))
     }
 
-  var bodyState by
+    var bodyState by
     rememberSaveable(stateSaver = TextFieldValue.Saver) {
-      mutableStateOf(TextFieldValue(uiState.note.text ?: ""))
+        mutableStateOf(TextFieldValue(uiState.note.text ?: ""))
     }
 
-  LaunchedEffect(uiState.note.id) {
-    if (titleState.text != uiState.note.title) {
-      titleState = TextFieldValue(uiState.note.title)
-    }
-    if (bodyState.text != (uiState.note.text ?: "")) {
-      bodyState = TextFieldValue(uiState.note.text ?: "")
-    }
-  }
-
-  val imagePickerLauncher =
-    rememberLauncherForActivityResult(contract = ActivityResultContracts.PickVisualMedia()) {
-      uri: Uri? ->
-      uri?.let { canvasScreenViewModel.handlePickedImageUri(it) }
+    LaunchedEffect(uiState.note.id) {
+        if (titleState.text != uiState.note.title) {
+            titleState = TextFieldValue(uiState.note.title)
+        }
+        if (bodyState.text != (uiState.note.text ?: "")) {
+            bodyState = TextFieldValue(uiState.note.text ?: "")
+        }
     }
 
-  NoteCanvasContent(
-    uiState = uiState,
-    titleState = titleState,
-    onTitleChange = {
-      titleState = it
-      canvasScreenViewModel.updateNoteTitle(it.text)
-    },
-    bodyState = bodyState,
-    onBodyChange = {
-      bodyState = it
-      canvasScreenViewModel.updateNoteText(it.text)
-    },
-    onExit = onExit,
-    imagePickerLauncher = imagePickerLauncher,
-    onToggleFavorite = { canvasScreenViewModel.toggleFavorite() },
-    onDroppedUri = { uri, permissions -> canvasScreenViewModel.handleDroppedUri(uri, permissions) },
-    onCreateShareableUri = { uriString -> canvasScreenViewModel.createShareableUri(uriString) },
-    modifier = modifier,
-  )
+    val imagePickerLauncher =
+        rememberLauncherForActivityResult(contract = ActivityResultContracts.PickVisualMedia()) { uri: Uri? ->
+            uri?.let { canvasScreenViewModel.handlePickedImageUri(it) }
+        }
+
+    NoteCanvasContent(
+        uiState = uiState,
+        titleState = titleState,
+        onTitleChange = {
+            titleState = it
+            canvasScreenViewModel.updateNoteTitle(it.text)
+        },
+        bodyState = bodyState,
+        onBodyChange = {
+            bodyState = it
+            canvasScreenViewModel.updateNoteText(it.text)
+        },
+        onExit = onExit,
+        imagePickerLauncher = imagePickerLauncher,
+        onImageCaptured = { imageUri -> canvasScreenViewModel.handlePickedImageUri(imageUri) },
+        onDiscardImages = { imageList ->
+            canvasScreenViewModel.deleteImageFiles(imageList)
+        },
+        onToggleFavorite = { canvasScreenViewModel.toggleFavorite() },
+        onDroppedUri = { uri, permissions ->
+            canvasScreenViewModel.handleDroppedUri(
+                uri,
+                permissions
+            )
+        },
+        onCreateShareableUri = { uriString -> canvasScreenViewModel.createShareableUri(uriString) },
+        modifier = modifier
+    )
 }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun NoteCanvasContent(
-  uiState: CahierUiState,
-  titleState: TextFieldValue,
-  onTitleChange: (TextFieldValue) -> Unit,
-  bodyState: TextFieldValue,
-  onBodyChange: (TextFieldValue) -> Unit,
-  onExit: () -> Unit,
-  imagePickerLauncher: ActivityResultLauncher<PickVisualMediaRequest>,
-  onToggleFavorite: () -> Unit,
-  onDroppedUri: (Uri, DragAndDropPermissions?) -> Unit,
-  onCreateShareableUri: suspend (String) -> Unit,
-  modifier: Modifier = Modifier,
+    uiState: CahierUiState,
+    titleState: TextFieldValue,
+    onTitleChange: (TextFieldValue) -> Unit,
+    bodyState: TextFieldValue,
+    onBodyChange: (TextFieldValue) -> Unit,
+    onExit: () -> Unit,
+    imagePickerLauncher: ActivityResultLauncher<PickVisualMediaRequest>,
+    onImageCaptured: (Uri) -> Unit,
+    onDiscardImages: (List<Uri>) -> Unit,
+    onToggleFavorite: () -> Unit,
+    onDroppedUri: (Uri, DragAndDropPermissions?) -> Unit,
+    onCreateShareableUri: suspend (String) -> Unit,
+    modifier: Modifier = Modifier
 ) {
-  var focusedFieldEnum by rememberSaveable { mutableStateOf(FocusedFieldEnum.None) }
-  val titleFocusRequester = remember { FocusRequester() }
-  val bodyFocusRequester = remember { FocusRequester() }
-  val activity = LocalActivity.current as? ComponentActivity
+    var focusedFieldEnum by rememberSaveable { mutableStateOf(FocusedFieldEnum.None) }
+    val titleFocusRequester = remember { FocusRequester() }
+    val bodyFocusRequester = remember { FocusRequester() }
+    val activity = LocalActivity.current as? ComponentActivity
 
-  LaunchedEffect(focusedFieldEnum) {
-    when (focusedFieldEnum) {
-      FocusedFieldEnum.Title -> titleFocusRequester.requestFocus()
-      FocusedFieldEnum.Body -> {
-        if (uiState.note.text != null) {
-          bodyFocusRequester.requestFocus()
-        } else {
-          focusedFieldEnum = FocusedFieldEnum.None
+    LaunchedEffect(focusedFieldEnum) {
+        when (focusedFieldEnum) {
+            FocusedFieldEnum.Title -> titleFocusRequester.requestFocus()
+            FocusedFieldEnum.Body -> {
+                if (uiState.note.text != null) {
+                    bodyFocusRequester.requestFocus()
+                } else {
+                    focusedFieldEnum = FocusedFieldEnum.None
+                }
+            }
+
+            FocusedFieldEnum.None -> {
+                /* Do nothing. */
+            }
         }
-      }
-
-      FocusedFieldEnum.None -> {
-        /* Do nothing. */
-      }
     }
-  }
 
-  val dropTarget: DragAndDropTarget = remember { createDropTarget(activity, onDroppedUri) }
+    val dropTarget: DragAndDropTarget = remember { createDropTarget(activity, onDroppedUri) }
 
-  Surface(
-    modifier =
-      modifier
-        .fillMaxSize()
-        .dragAndDropTarget(
-          shouldStartDragAndDrop = { event -> event.mimeTypes().any { it.startsWith("image/") } },
-          target = dropTarget,
-        ),
-    color = MaterialTheme.colorScheme.background,
-  ) {
-    Column(
-      modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()
+    var showCameraDialog by remember { mutableStateOf(false) }
+
+    if (showCameraDialog) {
+        CameraDialog(
+            onImageCaptured = { imageUri ->
+                onImageCaptured(imageUri)
+            },
+            onDismissRequest = { imageList ->
+                onDiscardImages(imageList)
+                showCameraDialog = false
+            }
+        )
+    }
+
+    Surface(
+        modifier =
+            modifier
+                .fillMaxSize()
+                .dragAndDropTarget(
+                    shouldStartDragAndDrop = { event ->
+                        event.mimeTypes().any { it.startsWith("image/") }
+                    },
+                    target = dropTarget,
+                ),
+        color = MaterialTheme.colorScheme.background,
     ) {
-      NoteCanvasTopBar(
-        titleState = titleState,
-        onTitleChange = onTitleChange,
-        titleFocusRequester = titleFocusRequester,
-        onTitleFocusChanged = { if (it.isFocused) focusedFieldEnum = FocusedFieldEnum.Title },
-        imagePickerLauncher = imagePickerLauncher,
-        isFavorite = uiState.note.isFavorite,
-        onToggleFavorite = onToggleFavorite,
-        onExit = onExit,
-      )
+        Box(
+            modifier = Modifier.fillMaxSize()
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
+                    .imePadding()
+            ) {
+                NoteCanvasTopBar(
+                    titleState = titleState,
+                    onTitleChange = onTitleChange,
+                    titleFocusRequester = titleFocusRequester,
+                    onTitleFocusChanged = {
+                        if (it.isFocused)
+                            focusedFieldEnum = FocusedFieldEnum.Title
+                    },
+                    imagePickerLauncher = imagePickerLauncher,
+                    onShowCameraDialog = { showCameraDialog = true },
+                    isFavorite = uiState.note.isFavorite,
+                    onToggleFavorite = onToggleFavorite,
+                    onExit = onExit
+                )
 
-      NoteCanvasBody(
-        note = uiState.note,
-        bodyState = bodyState,
-        onBodyChange = onBodyChange,
-        bodyFocusRequester = bodyFocusRequester,
-        onBodyFocusChanged = { if (it.isFocused) focusedFieldEnum = FocusedFieldEnum.Body },
-        onCreateShareableUri = onCreateShareableUri,
-      )
+                NoteCanvasBody(
+                    note = uiState.note,
+                    bodyState = bodyState,
+                    onBodyChange = onBodyChange,
+                    bodyFocusRequester = bodyFocusRequester,
+                    onBodyFocusChanged = {
+                        if (it.isFocused) focusedFieldEnum = FocusedFieldEnum.Body
+                    },
+                    onCreateShareableUri = onCreateShareableUri,
+                )
+            }
+
+
+
+        }
+
     }
-  }
 }
 
 @Composable
 private fun NoteCanvasTopBar(
-  titleState: TextFieldValue,
-  onTitleChange: (TextFieldValue) -> Unit,
-  titleFocusRequester: FocusRequester,
-  onTitleFocusChanged: (FocusState) -> Unit,
-  imagePickerLauncher: ActivityResultLauncher<PickVisualMediaRequest>,
-  isFavorite: Boolean,
-  onToggleFavorite: () -> Unit,
-  onExit: () -> Unit,
-  modifier: Modifier = Modifier,
+    titleState: TextFieldValue,
+    onTitleChange: (TextFieldValue) -> Unit,
+    titleFocusRequester: FocusRequester,
+    onTitleFocusChanged: (FocusState) -> Unit,
+    imagePickerLauncher: ActivityResultLauncher<PickVisualMediaRequest>,
+    onShowCameraDialog: () -> Unit,
+    isFavorite: Boolean,
+    onToggleFavorite: () -> Unit,
+    onExit: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
-  var optionsMenuExpanded by rememberSaveable { mutableStateOf(false) }
+    var optionsMenuExpanded by rememberSaveable { mutableStateOf(false) }
 
-  Row(
-    modifier = modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
-    verticalAlignment = Alignment.CenterVertically,
-  ) {
-    // TODO(b/573149579)
-    @Suppress("DEPRECATION")
-    TextField(
-      value = titleState,
-      onValueChange = onTitleChange,
-      placeholder = { Text(stringResource(R.string.title)) },
-      modifier =
-        Modifier.weight(1f).focusRequester(titleFocusRequester).onFocusChanged(onTitleFocusChanged),
-      keyboardOptions =
-        KeyboardOptions(
-          autoCorrectEnabled = true,
-          capitalization = KeyboardCapitalization.Sentences,
-        ),
-      textStyle = MaterialTheme.typography.titleLarge,
-    )
-
-    Box {
-      IconButton(onClick = { optionsMenuExpanded = true }) {
-        Icon(
-          painter = painterResource(R.drawable.menu_24px),
-          contentDescription = stringResource(R.string.more_options),
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        // TODO(b/573149579)
+        @Suppress("DEPRECATION")
+        TextField(
+            value = titleState,
+            onValueChange = onTitleChange,
+            placeholder = { Text(stringResource(R.string.title)) },
+            modifier =
+                Modifier
+                    .weight(1f)
+                    .focusRequester(titleFocusRequester)
+                    .onFocusChanged(onTitleFocusChanged),
+            keyboardOptions =
+                KeyboardOptions(
+                    autoCorrectEnabled = true,
+                    capitalization = KeyboardCapitalization.Sentences,
+                ),
+            textStyle = MaterialTheme.typography.titleLarge,
         )
-      }
-      NoteCanvasDropdownMenu(
-        expanded = optionsMenuExpanded,
-        onDismissRequest = { optionsMenuExpanded = false },
-        onUploadImage = {
-          imagePickerLauncher.launch(
-            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-          )
-        },
-        isFavorite = isFavorite,
-        onToggleFavorite = onToggleFavorite,
-        onExit = onExit,
-      )
+
+        Box {
+            IconButton(onClick = { optionsMenuExpanded = true }) {
+                Icon(
+                    painter = painterResource(R.drawable.menu_24px),
+                    contentDescription = stringResource(R.string.more_options),
+                )
+            }
+            NoteCanvasDropdownMenu(
+                expanded = optionsMenuExpanded,
+                onDismissRequest = { optionsMenuExpanded = false },
+                onUploadImage = {
+                    imagePickerLauncher.launch(
+                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                    )
+                },
+                onCaptureImage = onShowCameraDialog,
+                isFavorite = isFavorite,
+                onToggleFavorite = onToggleFavorite,
+                onExit = onExit
+            )
+        }
     }
-  }
 }
 
 @Composable
 private fun NoteCanvasDropdownMenu(
-  expanded: Boolean,
-  onDismissRequest: () -> Unit,
-  onUploadImage: () -> Unit,
-  isFavorite: Boolean,
-  onToggleFavorite: () -> Unit,
-  onExit: () -> Unit,
-  modifier: Modifier = Modifier,
+    expanded: Boolean,
+    onDismissRequest: () -> Unit,
+    onUploadImage: () -> Unit,
+    onCaptureImage: () -> Unit,
+    isFavorite: Boolean,
+    onToggleFavorite: () -> Unit,
+    onExit: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-  DropdownMenu(expanded = expanded, onDismissRequest = onDismissRequest, modifier = modifier) {
-    DropdownMenuItem(
-      text = { Text(stringResource(R.string.upload_image)) },
-      onClick = {
-        onDismissRequest()
-        onUploadImage()
-      },
-      leadingIcon = {
-        Icon(
-          painter = painterResource(R.drawable.image_24px),
-          contentDescription = stringResource(R.string.add_image),
+    DropdownMenu(expanded = expanded, onDismissRequest = onDismissRequest, modifier = modifier) {
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.upload_image)) },
+            onClick = {
+                onDismissRequest()
+                onUploadImage()
+            },
+            leadingIcon = {
+                Icon(
+                    painter = painterResource(R.drawable.image_24px),
+                    contentDescription = stringResource(R.string.add_image),
+                )
+            },
         )
-      },
-    )
 
-    DropdownMenuItem(
-      text = {
-        Text(
-          if (isFavorite) stringResource(R.string.unfavorite) else stringResource(R.string.favorite)
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.capture_image)) },
+            onClick = {
+                onDismissRequest()
+                onCaptureImage()
+            },
+            leadingIcon = {
+                Icon(
+                    painter = painterResource(R.drawable.ic_add_photo_24),
+                    contentDescription = stringResource(R.string.add_image),
+                )
+            },
         )
-      },
-      onClick = {
-        onDismissRequest()
-        onToggleFavorite()
-      },
-      leadingIcon = {
-        Icon(
-          painter =
-            painterResource(
-              if (isFavorite) R.drawable.favorite_24px_filled else R.drawable.favorite_24px
-            ),
-          contentDescription =
-            if (isFavorite) stringResource(R.string.unfavorite)
-            else stringResource(R.string.favorite),
-          tint = if (isFavorite) MaterialTheme.colorScheme.primary else LocalContentColor.current,
-        )
-      },
-    )
 
-    DropdownMenuItem(
-      text = { Text(stringResource(R.string.exit)) },
-      onClick = {
-        onDismissRequest()
-        onExit()
-      },
-      leadingIcon = {
-        Icon(painter = painterResource(R.drawable.exit_to_app_24px), contentDescription = null)
-      },
-    )
-  }
+        DropdownMenuItem(
+            text = {
+                Text(
+                    if (isFavorite) stringResource(R.string.unfavorite) else stringResource(R.string.favorite)
+                )
+            },
+            onClick = {
+                onDismissRequest()
+                onToggleFavorite()
+            },
+            leadingIcon = {
+                Icon(
+                    painter =
+                        painterResource(
+                            if (isFavorite) R.drawable.favorite_24px_filled else R.drawable.favorite_24px
+                        ),
+                    contentDescription =
+                        if (isFavorite) stringResource(R.string.unfavorite)
+                        else stringResource(R.string.favorite),
+                    tint = if (isFavorite) MaterialTheme.colorScheme.primary else LocalContentColor.current,
+                )
+            },
+        )
+
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.exit)) },
+            onClick = {
+                onDismissRequest()
+                onExit()
+            },
+            leadingIcon = {
+                Icon(
+                    painter = painterResource(R.drawable.exit_to_app_24px),
+                    contentDescription = null
+                )
+            },
+        )
+    }
 }
 
 @Composable
 private fun NoteCanvasBody(
-  note: Note,
-  bodyState: TextFieldValue,
-  onBodyChange: (TextFieldValue) -> Unit,
-  bodyFocusRequester: FocusRequester,
-  onBodyFocusChanged: (FocusState) -> Unit,
-  onCreateShareableUri: suspend (String) -> Unit,
-  modifier: Modifier = Modifier,
+    note: Note,
+    bodyState: TextFieldValue,
+    onBodyChange: (TextFieldValue) -> Unit,
+    bodyFocusRequester: FocusRequester,
+    onBodyFocusChanged: (FocusState) -> Unit,
+    onCreateShareableUri: suspend (String) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-  LazyColumn(modifier = modifier.fillMaxSize()) {
-    item {
-      note.text?.let {
-        // TODO(b/573149579)
-        @Suppress("DEPRECATION")
-        TextField(
-          value = bodyState,
-          placeholder = { Text(stringResource(R.string.note)) },
-          onValueChange = onBodyChange,
-          keyboardOptions =
-            KeyboardOptions(
-              autoCorrectEnabled = true,
-              capitalization = KeyboardCapitalization.Sentences,
-            ),
-          modifier =
-            Modifier.fillMaxWidth()
-              .padding(horizontal = 8.dp, vertical = 4.dp)
-              .focusRequester(bodyFocusRequester)
-              .onFocusChanged(onBodyFocusChanged),
-          textStyle = MaterialTheme.typography.bodyLarge,
-        )
-      }
-    }
+    LazyColumn(modifier = modifier.fillMaxSize()) {
+        item {
+            note.text?.let {
+                // TODO(b/573149579)
+                @Suppress("DEPRECATION")
+                TextField(
+                    value = bodyState,
+                    placeholder = { Text(stringResource(R.string.note)) },
+                    onValueChange = onBodyChange,
+                    keyboardOptions =
+                        KeyboardOptions(
+                            autoCorrectEnabled = true,
+                            capitalization = KeyboardCapitalization.Sentences,
+                        ),
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                            .focusRequester(bodyFocusRequester)
+                            .onFocusChanged(onBodyFocusChanged),
+                    textStyle = MaterialTheme.typography.bodyLarge,
+                )
+            }
+        }
 
-    items(items = note.imageUriList ?: emptyList(), key = { it }) { imageUriString ->
-      NoteImage(imageUriString = imageUriString, onCreateShareableUri = onCreateShareableUri)
+        items(items = note.imageUriList ?: emptyList(), key = { it }) { imageUriString ->
+            NoteImage(imageUriString = imageUriString, onCreateShareableUri = onCreateShareableUri)
+        }
     }
-  }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun NoteImage(
-  imageUriString: String,
-  onCreateShareableUri: suspend (String) -> Unit,
-  modifier: Modifier = Modifier,
+    imageUriString: String,
+    onCreateShareableUri: suspend (String) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-  var clipData by remember { mutableStateOf<ClipData?>(null) }
+    var clipData by remember { mutableStateOf<ClipData?>(null) }
 
-  LaunchedEffect(imageUriString) {
-    val shareableUri = onCreateShareableUri(imageUriString)
-    shareableUri.let {
-      clipData =
-        ClipData(
-          ClipDescription("Image", arrayOf("image/*")),
-          ClipData.Item(shareableUri.toString()),
+    LaunchedEffect(imageUriString) {
+        val shareableUri = onCreateShareableUri(imageUriString)
+        shareableUri.let {
+            clipData =
+                ClipData(
+                    ClipDescription("Image", arrayOf("image/*")),
+                    ClipData.Item(shareableUri.toString()),
+                )
+        }
+    }
+
+    Box(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp)
+                .dragAndDropSource { _ ->
+                    clipData?.let {
+                        DragAndDropTransferData(
+                            clipData = it,
+                            flags = View.DRAG_FLAG_GLOBAL or View.DRAG_FLAG_GLOBAL_URI_READ,
+                        )
+                    }
+                }
+    ) {
+        AsyncImage(
+            model = imageUriString,
+            contentDescription = stringResource(R.string.uploaded_image),
+            contentScale = ContentScale.FillWidth,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
         )
     }
-  }
-
-  Box(
-    modifier =
-      modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).dragAndDropSource { _ ->
-        clipData?.let {
-          DragAndDropTransferData(
-            clipData = it,
-            flags = View.DRAG_FLAG_GLOBAL or View.DRAG_FLAG_GLOBAL_URI_READ,
-          )
-        }
-      }
-  ) {
-    AsyncImage(
-      model = imageUriString,
-      contentDescription = stringResource(R.string.uploaded_image),
-      contentScale = ContentScale.FillWidth,
-      modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-    )
-  }
 }
 
 @Preview(showBackground = true)
 @Composable
 fun NoteCanvasScreenPreview(@PreviewParameter(NotePreviewParameterProvider::class) note: Note) {
-  CahierAppTheme {
-    NoteCanvasContent(
-      uiState = CahierUiState(note = note),
-      titleState = TextFieldValue(note.title),
-      onTitleChange = {},
-      bodyState = TextFieldValue(note.text ?: ""),
-      onBodyChange = {},
-      onExit = {},
-      imagePickerLauncher =
-        rememberLauncherForActivityResult(
-          contract = ActivityResultContracts.PickVisualMedia(),
-          onResult = {},
-        ),
-      onToggleFavorite = {},
-      onDroppedUri = { _, _ -> },
-      onCreateShareableUri = { _ -> },
-    )
-  }
+    CahierAppTheme {
+        NoteCanvasContent(
+            uiState = CahierUiState(note = note),
+            titleState = TextFieldValue(note.title),
+            onTitleChange = {},
+            bodyState = TextFieldValue(note.text ?: ""),
+            onBodyChange = {},
+            onExit = {},
+            imagePickerLauncher =
+                rememberLauncherForActivityResult(
+                    contract = ActivityResultContracts.PickVisualMedia(),
+                    onResult = {},
+                ),
+            onToggleFavorite = {},
+            onDroppedUri = { _, _ -> },
+            onCreateShareableUri = { _ -> },
+            onImageCaptured = {},
+            onDiscardImages = {}
+        )
+    }
 }

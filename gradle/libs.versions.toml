@@ -31,6 +31,7 @@ roomCompiler = "2.8.5"
 material3AdaptiveNavigationSuiteAndroidVersion = "1.4.0"
 inputMotionprediction = "1.0.1"
 protobufPlugin = "0.10.1"
+camerax = "1.7.0"
 
 # AI Brush Designer CLI
 
@@ -100,6 +101,11 @@ androidx-input-motionprediction = { group = "androidx.input", name = "input-moti
 androidx-ink-authoring-compose = { group = "androidx.ink", name = "ink-authoring-compose", version.ref = "ink" }
 androidx-ink-brush-compose = { group = "androidx.ink", name = "ink-brush-compose", version.ref = "ink" }
 androidx-ink-geometry-compose = { group = "androidx.ink", name = "ink-geometry-compose", version.ref = "ink" }
+# CameraX
+androidx-camerax-core = { group = "androidx.camera", name = "camera-core", version.ref = "camerax" }
+androidx-camerax-camera2 = { group = "androidx.camera", name = "camera-camera2", version.ref = "camerax" }
+androidx-camerax-lifecycle = { group = "androidx.camera", name = "camera-lifecycle", version.ref = "camerax" }
+androidx-camerax-view = { group = "androidx.camera", name = "camera-view", version.ref = "camerax" }
 
 # AI Brush Designer CLI
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "kotlinxCoroutines" }
