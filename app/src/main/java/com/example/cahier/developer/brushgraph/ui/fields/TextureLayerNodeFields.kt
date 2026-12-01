@@ -35,6 +35,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.ink.rendering.android.canvas.CanvasStrokeRenderer
 import com.example.cahier.R
+import com.example.cahier.core.data.TextureIds
 import com.example.cahier.developer.brushgraph.data.NodeData
 import com.example.cahier.developer.brushgraph.data.NumericLimits
 import com.example.cahier.developer.brushgraph.data.displayStringRId
@@ -63,7 +64,7 @@ fun TextureLayerNodeFields(
         currentValue = layer.clientTextureId,
         values = allTextureIds.toList(),
         modifier = Modifier.weight(1f),
-        displayName = { it },
+        displayName = { TextureIds.displayName(it, allTextureIds) },
         onSelected = { id ->
           onUpdate(NodeData.TextureLayer(layer.toBuilder().setClientTextureId(id).build()))
         },

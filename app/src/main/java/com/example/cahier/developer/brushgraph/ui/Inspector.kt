@@ -78,6 +78,7 @@ fun EdgeInspector(
   onAddNodeBetween: () -> Unit,
   modifier: Modifier = Modifier,
   inputLabel: DisplayText? = null,
+  allTextureIds: Set<String>,
 ) {
   var showDeleteConfirmation by remember { mutableStateOf(false) }
 
@@ -109,6 +110,7 @@ fun EdgeInspector(
     EdgeNodeInfo(
       label = DisplayText.Resource(R.string.bg_label_from),
       node = fromNode,
+      allTextureIds = allTextureIds,
       onClick = { onNodeFocus(fromNode.id) },
     )
     if (fromNode.data is NodeData.Behavior && toNode.data is NodeData.Behavior) {
@@ -129,6 +131,7 @@ fun EdgeInspector(
       label = DisplayText.Resource(R.string.bg_label_to),
       node = toNode,
       inputLabel = inputLabel,
+      allTextureIds = allTextureIds,
       onClick = { onNodeFocus(toNode.id) },
     )
 
@@ -164,10 +167,11 @@ private fun EdgeNodeInfo(
   node: GraphNode,
   modifier: Modifier = Modifier,
   inputLabel: DisplayText? = null,
+  allTextureIds: Set<String>,
   onClick: () -> Unit,
 ) {
   val title = node.data.title()
-  val subtitles = node.data.subtitles()
+  val subtitles = node.data.subtitles(allTextureIds)
 
   Column(modifier = modifier.fillMaxWidth().clickable { onClick() }.padding(8.dp)) {
     Text(

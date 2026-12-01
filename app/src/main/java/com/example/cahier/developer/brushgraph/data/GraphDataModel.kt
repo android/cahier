@@ -19,6 +19,7 @@ import androidx.ink.brush.BrushFamily
 import androidx.ink.brush.Version
 import androidx.ink.storage.decode
 import com.example.cahier.R
+import com.example.cahier.core.data.TextureIds
 import ink.proto.BrushBehavior as ProtoBrushBehavior
 import ink.proto.BrushFamily as ProtoBrushFamily
 import ink.proto.BrushPaint as ProtoBrushPaint
@@ -74,6 +75,11 @@ sealed interface NodeData {
 
   /** Subtitle for additional context, if any. */
   fun subtitles(): List<DisplayText> = emptyList()
+
+  /**
+   * Subtitle formatted with knowledge of [allTextureIds] so colliding texture names disambiguate.
+   */
+  fun subtitles(allTextureIds: Set<String>): List<DisplayText> = subtitles()
 
   /** Wraps a [ProtoBrushTip]. */
   data class Tip(val tip: ProtoBrushTip, val behaviorPortIds: List<String> = emptyList()) :
@@ -150,7 +156,10 @@ sealed interface NodeData {
   data class TextureLayer(val layer: ProtoBrushPaint.TextureLayer) : NodeData {
     override fun title() = R.string.bg_texture_layer
 
-    override fun subtitles() = listOf(DisplayText.Literal(layer.clientTextureId))
+    override fun subtitles(): List<DisplayText> = subtitles(emptySet())
+
+    override fun subtitles(allTextureIds: Set<String>): List<DisplayText> =
+      listOf(DisplayText.Literal(TextureIds.displayName(layer.clientTextureId, allTextureIds)))
   }
 
   /** Wraps a [ProtoColorFunction]. */

@@ -371,6 +371,7 @@ fun BrushGraphScreen(onNavigateUp: () -> Unit, modifier: Modifier = Modifier) {
               brush = viewModel.brush.collectAsStateWithLifecycle().value,
               bottomPadding = padding,
               rightPadding = if (isSidePaneOpen) INSPECTOR_WIDTH_LANDSCAPE.dp else 0.dp,
+              allTextureIds = uiState.allTextureIds,
             )
           },
           inspectorSlot = {
@@ -447,6 +448,7 @@ fun BrushGraphScreen(onNavigateUp: () -> Unit, modifier: Modifier = Modifier) {
                     fromNode = fromNode,
                     toNode = toNode,
                     inputLabel = inputLabel,
+                    allTextureIds = uiState.allTextureIds,
                     onNodeFocus = { nodeId: String -> viewModel.centerNode(nodeId) },
                     onDisableChange = { viewModel.setEdgeDisabled(selectedEdge, it) },
                     onDelete = { viewModel.deleteEdge(selectedEdge) },

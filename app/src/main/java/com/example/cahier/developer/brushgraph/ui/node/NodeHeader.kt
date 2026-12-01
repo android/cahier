@@ -56,6 +56,7 @@ fun NodeHeader(
   strokeRenderer: CanvasStrokeRenderer,
   textColor: Color,
   modifier: Modifier = Modifier,
+  allTextureIds: Set<String>,
 ) {
   val data = node.data
   Column(modifier = modifier) {
@@ -76,7 +77,7 @@ fun NodeHeader(
           maxLines = 1,
           overflow = TextOverflow.Ellipsis,
         )
-        for (subtitle in data.subtitles()) {
+        for (subtitle in data.subtitles(allTextureIds)) {
           val subtitleText = subtitle.asString()
           Text(
             text = subtitleText,

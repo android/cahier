@@ -115,6 +115,7 @@ fun GraphCanvas(
   onDuplicateSelected: () -> Unit = {},
   onDeleteSelected: () -> Unit = {},
   onDoneSelection: () -> Unit = {},
+  allTextureIds: Set<String>,
 ) {
   var pointerPos by remember { mutableStateOf<Offset?>(null) }
   var draggingNodeId by remember { mutableStateOf<String?>(null) }
@@ -242,6 +243,7 @@ fun GraphCanvas(
                 isSelectionMode = isSelectionMode,
                 isInSelectedSet = selectedNodeIds.contains(node.id),
                 onLongPress = { onNodeLongPress(node.id) },
+                allTextureIds = allTextureIds,
                 onDrag = { change ->
                   val nodePos = nodeRegistry.getNodePosition(node.id) ?: Offset.Zero
                   val nodePosInParent = Offset(nodePos.x * zoom, nodePos.y * zoom) + offset

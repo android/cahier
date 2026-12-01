@@ -134,6 +134,7 @@ dependencies {
     testImplementation(platform(libs.androidx.compose.bom))
     testImplementation(libs.androidx.ui.test.junit4)
     testImplementation(libs.testparameterinjector)
+    testImplementation(libs.truth)
 
     // Android Testing - For instrumented tests
     androidTestImplementation(libs.androidx.junit)

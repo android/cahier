@@ -99,6 +99,7 @@ fun NodeWidget(
   onPortPositioned: (String, Offset) -> Unit,
   onClearNodeCache: () -> Unit,
   onLongPress: () -> Unit = {},
+  allTextureIds: Set<String>,
 ) {
   var isPressed by remember { mutableStateOf(false) }
   val density = LocalDensity.current
@@ -278,6 +279,7 @@ fun NodeWidget(
               graph = graph,
               strokeRenderer = strokeRenderer,
               textColor = textColor,
+              allTextureIds = allTextureIds,
             )
 
             NodePortLabels(

@@ -20,6 +20,7 @@ import com.example.cahier.R
 import ink.proto.BrushBehavior as ProtoBrushBehavior
 import ink.proto.BrushBehaviorKt
 import ink.proto.BrushPaint as ProtoBrushPaint
+import ink.proto.BrushPaintKt
 import ink.proto.ColorFunction as ProtoColorFunction
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -443,5 +444,35 @@ class GraphDataModelTest {
     val subtitle = subtitles[0]
     assert(subtitle is DisplayText.Literal)
     assertEquals("1.50", (subtitle as DisplayText.Literal).text)
+  }
+
+  @Test
+  fun subtitles_textureLayerNodeWithUniqueTextureName_showsNameWithoutHash() {
+    val pencilA = "pencil__CAHIER_TUID__085f5d1ec8042e62"
+    val node =
+      GraphNode(
+        id = "1",
+        data =
+          NodeData.TextureLayer(layer = BrushPaintKt.textureLayer { clientTextureId = pencilA }),
+      )
+
+    assertEquals(listOf(DisplayText.Literal("pencil")), node.data.subtitles(setOf(pencilA)))
+  }
+
+  @Test
+  fun subtitles_textureLayerNodeWithSharedTextureName_appendsShortHash() {
+    val pencilA = "pencil__CAHIER_TUID__085f5d1ec8042e62"
+    val pencilB = "pencil__CAHIER_TUID__e4b43f426c4bce06"
+    val node =
+      GraphNode(
+        id = "1",
+        data =
+          NodeData.TextureLayer(layer = BrushPaintKt.textureLayer { clientTextureId = pencilA }),
+      )
+
+    assertEquals(
+      listOf(DisplayText.Literal("pencil (085f)")),
+      node.data.subtitles(setOf(pencilA, pencilB)),
+    )
   }
 }
