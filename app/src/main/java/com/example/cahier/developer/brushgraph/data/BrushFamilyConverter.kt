@@ -110,7 +110,11 @@ object BrushFamilyConverter {
         )
 
     val paintEdges =
-      coatData.paintPortIds.mapNotNull { portId -> inputs.find { it.toPortId == portId } }
+      coatData.paintPortIds.mapNotNull { portId ->
+        inputs.find {
+          it.toPortId == portId && context.nodesById[it.fromNodeId]?.isDisabled != true
+        }
+      }
     if (paintEdges.isEmpty()) {
       throw GraphValidationException(
         displayMessage =

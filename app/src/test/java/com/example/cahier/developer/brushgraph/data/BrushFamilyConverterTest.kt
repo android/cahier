@@ -663,6 +663,39 @@ class BrushFamilyConverterTest {
   }
 
   @Test
+  fun convertIntoProto_coatWithDisabledPaint_leavesOutDisabledPaint() {
+    val graph =
+      BrushGraph(
+        nodes =
+          listOf(
+            GraphNode(id = "family", data = NodeData.Family(coatPortIds = listOf("coat_0"))),
+            GraphNode(
+              id = "coat",
+              data = NodeData.Coat(paintPortIds = listOf("paint_0", "paint_1")),
+            ),
+            GraphNode(id = "tip", data = NodeData.Tip(tip = BrushTip.getDefaultInstance())),
+            GraphNode(id = "paint1", data = NodeData.Paint(BrushPaint.getDefaultInstance())),
+            GraphNode(
+              id = "paint2",
+              data = NodeData.Paint(BrushPaint.getDefaultInstance()),
+              isDisabled = true,
+            ),
+          ),
+        edges =
+          listOf(
+            GraphEdge(fromNodeId = "tip", toNodeId = "coat", toPortId = "tip"),
+            GraphEdge(fromNodeId = "paint1", toNodeId = "coat", toPortId = "paint_0"),
+            GraphEdge(fromNodeId = "paint2", toNodeId = "coat", toPortId = "paint_1"),
+            GraphEdge(fromNodeId = "coat", toNodeId = "family", toPortId = "coat_0"),
+          ),
+      )
+
+    val brushFamily = BrushFamilyConverter.convertIntoProto(graph)
+
+    assertEquals(1, brushFamily.getCoats(0).paintPreferencesCount)
+  }
+
+  @Test
   fun convertIntoProto_tipWithMultipleBehaviors_createsMultipleBehaviors() {
     val valueNode1 =
       GraphNode(
