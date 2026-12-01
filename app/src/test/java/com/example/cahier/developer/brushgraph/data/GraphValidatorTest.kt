@@ -395,4 +395,224 @@ class GraphValidatorTest {
 
     assertThat(issues).isEmpty()
   }
+
+  @Test
+  fun validateAll_layersUseDifferentTexturesWithSameName_reportsErrorOnEachLayer() {
+    val graph =
+      graphWithTextureLayers(
+        "pencil__CAHIER_TUID__085f5d1ec8042e62",
+        "pencil__CAHIER_TUID__e4b43f426c4bce06",
+      )
+
+    val issues = GraphValidator.validateAll(graph)
+
+    val textureLayerNodeIds = graph.nodes.filter { it.data is NodeData.TextureLayer }.map { it.id }
+    assertThat(textureLayerNodeIds).hasSize(2)
+    assertThat(
+        issues
+          .filter {
+            it.displayMessage is DisplayText.Resource &&
+              it.displayMessage.resId == R.string.bg_err_texture_name_conflict
+          }
+          .toSet()
+      )
+      .isEqualTo(
+        textureLayerNodeIds
+          .map {
+            GraphValidationException(
+              displayMessage =
+                DisplayText.Resource(
+                  R.string.bg_err_texture_name_conflict,
+                  listOf("pencil", DisplayText.Resource(R.string.bg_copy_texture_as)),
+                ),
+              nodeId = it,
+              severity = ValidationSeverity.ERROR,
+            )
+          }
+          .toSet()
+      )
+  }
+
+  @Test
+  fun validateAll_someLayersUseDifferentTexturesWithSameName_reportsErrorOnlyOnThoseLayers() {
+    val graph =
+      graphWithTextureLayers(
+        "pencil__CAHIER_TUID__085f5d1ec8042e62",
+        "pencil__CAHIER_TUID__e4b43f426c4bce06",
+        "emoji-heart__CAHIER_TUID__1111222233334444",
+      )
+
+    val issues = GraphValidator.validateAll(graph)
+
+    val firstPencilNodeId =
+      graph.nodes
+        .single {
+          (it.data as? NodeData.TextureLayer)?.layer?.clientTextureId ==
+            "pencil__CAHIER_TUID__085f5d1ec8042e62"
+        }
+        .id
+    val secondPencilNodeId =
+      graph.nodes
+        .single {
+          (it.data as? NodeData.TextureLayer)?.layer?.clientTextureId ==
+            "pencil__CAHIER_TUID__e4b43f426c4bce06"
+        }
+        .id
+    val conflictNodeIds =
+      issues
+        .filter {
+          it.displayMessage is DisplayText.Resource &&
+            it.displayMessage.resId == R.string.bg_err_texture_name_conflict
+        }
+        .map { it.nodeId }
+    assertThat(conflictNodeIds).containsExactly(firstPencilNodeId, secondPencilNodeId)
+  }
+
+  @Test
+  fun validateAll_layersUseIdWithoutHashAndIdWithHashOfSameName_reportsErrorOnEachLayer() {
+    val graph = graphWithTextureLayers("pencil", "pencil__CAHIER_TUID__085f5d1ec8042e62")
+
+    val issues = GraphValidator.validateAll(graph)
+
+    assertThat(
+        issues.filter {
+          it.displayMessage is DisplayText.Resource &&
+            it.displayMessage.resId == R.string.bg_err_texture_name_conflict
+        }
+      )
+      .hasSize(2)
+  }
+
+  @Test
+  fun validateAll_conflictingLayerUsesTextureThatIsNotStored_reportsErrorAndWarningOnLayer() {
+    val graph =
+      graphWithTextureLayers(
+        "pencil__CAHIER_TUID__085f5d1ec8042e62",
+        "pencil__CAHIER_TUID__e4b43f426c4bce06",
+      )
+
+    val issues = GraphValidator.validateAll(graph) { it == "pencil__CAHIER_TUID__e4b43f426c4bce06" }
+
+    val missingTextureLayerNodeId =
+      graph.nodes
+        .single {
+          (it.data as? NodeData.TextureLayer)?.layer?.clientTextureId ==
+            "pencil__CAHIER_TUID__085f5d1ec8042e62"
+        }
+        .id
+    assertThat(issues.filter { it.nodeId == missingTextureLayerNodeId })
+      .containsExactly(
+        GraphValidationException(
+          displayMessage =
+            DisplayText.Resource(R.string.bg_warn_texture_not_loaded, listOf("pencil")),
+          nodeId = missingTextureLayerNodeId,
+          severity = ValidationSeverity.WARNING,
+        ),
+        GraphValidationException(
+          displayMessage =
+            DisplayText.Resource(
+              R.string.bg_err_texture_name_conflict,
+              listOf("pencil", DisplayText.Resource(R.string.bg_copy_texture_as)),
+            ),
+          nodeId = missingTextureLayerNodeId,
+          severity = ValidationSeverity.ERROR,
+        ),
+      )
+  }
+
+  @Test
+  fun validateAll_layersUseSameTexture_reportsNoTextureNameConflict() {
+    val graph =
+      graphWithTextureLayers(
+        "pencil__CAHIER_TUID__085f5d1ec8042e62",
+        "pencil__CAHIER_TUID__085f5d1ec8042e62",
+      )
+
+    val issues = GraphValidator.validateAll(graph)
+
+    assertThat(graph.nodes.filter { it.data is NodeData.TextureLayer }).hasSize(2)
+    assertThat(
+        issues.filter {
+          it.displayMessage is DisplayText.Resource &&
+            it.displayMessage.resId == R.string.bg_err_texture_name_conflict
+        }
+      )
+      .isEmpty()
+  }
+
+  @Test
+  fun validateAll_layersUseTexturesWithDifferentNames_reportsNoTextureNameConflict() {
+    val graph =
+      graphWithTextureLayers(
+        "pencil__CAHIER_TUID__085f5d1ec8042e62",
+        "emoji-heart__CAHIER_TUID__1111222233334444",
+      )
+
+    val issues = GraphValidator.validateAll(graph)
+
+    assertThat(
+        issues.filter {
+          it.displayMessage is DisplayText.Resource &&
+            it.displayMessage.resId == R.string.bg_err_texture_name_conflict
+        }
+      )
+      .isEmpty()
+  }
+
+  @Test
+  fun validateAll_unconnectedLayerUsesDifferentTextureWithSameName_reportsNoTextureNameConflict() {
+    val connectedGraph = graphWithTextureLayers("pencil__CAHIER_TUID__085f5d1ec8042e62")
+    val unconnectedLayer =
+      GraphNode(
+        id = "unconnected",
+        data =
+          NodeData.TextureLayer(
+            TilingTexture(
+              clientTextureId = "pencil__CAHIER_TUID__e4b43f426c4bce06",
+              sizeX = 1f,
+              sizeY = 1f,
+            )
+          ),
+      )
+    val graph = connectedGraph.copy(nodes = connectedGraph.nodes + unconnectedLayer)
+
+    val issues = GraphValidator.validateAll(graph)
+
+    assertThat(
+        issues.filter {
+          it.displayMessage is DisplayText.Resource &&
+            it.displayMessage.resId == R.string.bg_err_texture_name_conflict
+        }
+      )
+      .isEmpty()
+  }
+
+  @Test
+  fun validateAll_disabledLayerUsesDifferentTextureWithSameName_reportsNoTextureNameConflict() {
+    val enabledGraph =
+      graphWithTextureLayers(
+        "pencil__CAHIER_TUID__085f5d1ec8042e62",
+        "pencil__CAHIER_TUID__e4b43f426c4bce06",
+      )
+    val graph =
+      enabledGraph.copy(
+        nodes =
+          enabledGraph.nodes.map { node ->
+            val isSecondLayer =
+              (node.data as? NodeData.TextureLayer)?.layer?.clientTextureId ==
+                "pencil__CAHIER_TUID__e4b43f426c4bce06"
+            if (isSecondLayer) node.copy(isDisabled = true) else node
+          }
+      )
+
+    val issues = GraphValidator.validateAll(graph)
+
+    assertThat(
+        issues.filter {
+          it.displayMessage is DisplayText.Resource &&
+            it.displayMessage.resId == R.string.bg_err_texture_name_conflict
+        }
+      )
+      .isEmpty()
+  }
 }

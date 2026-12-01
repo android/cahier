@@ -28,7 +28,7 @@ object TextureIds {
    * Reserved marker separating a texture's name from its content hash in internal texture IDs. It
    * keeps internal IDs distinguishable from client texture IDs that happen to end in hex digits.
    */
-  private const val TUID_MARKER = "__CAHIER_TUID__"
+  const val TUID_MARKER = "__CAHIER_TUID__"
   private const val HASH_HEX_LENGTH = 16
   private const val SHORT_HASH_HEX_LENGTH = 4
 
@@ -104,6 +104,20 @@ object TextureIds {
    */
   fun withoutHash(clientTextureId: String): String =
     TUID_SUFFIX_REGEX.matchEntire(clientTextureId)?.groupValues?.get(1) ?: clientTextureId
+
+  /**
+   * Returns the internal texture ID that has the content hash of [textureId] and the name
+   * [newName], or null if [textureId] has no content hash.
+   */
+  fun withName(textureId: String, newName: String): String? {
+    val match = TUID_SUFFIX_REGEX.matchEntire(textureId) ?: return null
+    return "$newName$TUID_MARKER${match.groupValues[2]}"
+  }
+
+  /** Returns whether any of [allTextureIds] is a texture named [name]. */
+  fun isNameInUse(name: String, allTextureIds: Iterable<String>): Boolean = allTextureIds.any {
+    withoutHash(it) == name
+  }
 
   /**
    * Formats [clientTextureId] for display in the UI.

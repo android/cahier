@@ -17,7 +17,9 @@
 package com.example.cahier.developer.brushgraph.data
 
 import androidx.ink.brush.BrushBehavior
+import androidx.ink.brush.BrushFamily
 import androidx.ink.brush.BrushPaint
+import androidx.ink.brush.BrushPaint.TilingTexture
 import androidx.ink.brush.BrushTip
 import androidx.ink.brush.behavior.BinaryOpNode
 import androidx.ink.brush.behavior.ConstantNode
@@ -47,6 +49,42 @@ class BrushFamilyConverterTest {
     for (terminal in terminalNodes) {
       visit(terminal)
     }
+  }
+
+  @Test
+  fun convert_layersUseDifferentTexturesWithSameName_throwsTextureNameConflict() {
+    val graph =
+      BrushGraphConverter.fromBrushFamily(
+        BrushFamily(
+          paint =
+            BrushPaint(
+              textureLayers =
+                listOf(
+                  TilingTexture(
+                    clientTextureId = "pencil__CAHIER_TUID__085f5d1ec8042e62",
+                    sizeX = 1f,
+                    sizeY = 1f,
+                  ),
+                  TilingTexture(
+                    clientTextureId = "pencil__CAHIER_TUID__e4b43f426c4bce06",
+                    sizeX = 1f,
+                    sizeY = 1f,
+                  ),
+                )
+            )
+        )
+      )
+
+    val exception =
+      assertFailsWith<GraphValidationException> { BrushFamilyConverter.convert(graph) }
+
+    assertThat(exception.displayMessage)
+      .isEqualTo(
+        DisplayText.Resource(
+          R.string.bg_err_texture_name_conflict,
+          listOf("pencil", DisplayText.Resource(R.string.bg_copy_texture_as)),
+        )
+      )
   }
 
   @Test
