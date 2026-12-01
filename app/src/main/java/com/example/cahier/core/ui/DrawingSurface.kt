@@ -19,7 +19,6 @@ package com.example.cahier.core.ui
 import android.annotation.SuppressLint
 import android.graphics.Matrix
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -34,7 +33,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.nativeCanvas
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.ink.authoring.compose.InProgressStrokes
@@ -48,18 +46,19 @@ import com.example.cahier.core.utils.pointerInputWithSiblingFallthrough
 
 val BRUSH_SIZES: List<Int> = (2..4 step 1) + (6..10 step 2) + (20..40 step 10) + (50..100 step 25)
 
+/**
+ * @param strokes Returns the finished strokes to draw. It is a function so that it's only called
+ *   while drawing: a state read there only re-runs the draw step, so new strokes appear in the same
+ *   frame that [InProgressStrokes] stops drawing them.
+ */
 @SuppressLint("RestrictedApi", "VisibleForTests")
 @Composable
 fun DrawingSurface(
-  strokes: List<Stroke>,
+  strokes: () -> List<Stroke>,
   canvasStrokeRenderer: CanvasStrokeRenderer,
   onStrokesFinished: (List<Stroke>) -> Unit,
-  onErase: (offsetX: Float, offsetY: Float) -> Unit,
-  onEraseStart: () -> Unit,
-  onEraseEnd: () -> Unit,
   currentBrush: Brush,
   onGetNextBrush: () -> Brush,
-  isEraserMode: Boolean,
   backgroundImageUri: String?,
   onStartDrag: () -> Unit,
   modifier: Modifier = Modifier,
@@ -80,7 +79,7 @@ fun DrawingSurface(
     val strokeToScreenTransform = remember { Matrix() }
     Canvas(modifier = Modifier.fillMaxSize()) {
       val canvas = drawContext.canvas.nativeCanvas
-      for (stroke in strokes) {
+      for (stroke in strokes()) {
         canvasStrokeRenderer.draw(
           stroke = stroke,
           canvas = canvas,
@@ -101,29 +100,15 @@ fun DrawingSurface(
         }
     )
 
-    if (isEraserMode) {
-      Box(
-        modifier =
-          Modifier.fillMaxSize().pointerInput(Unit) {
-            detectDragGestures(onDragStart = { onEraseStart() }, onDragEnd = { onEraseEnd() }) {
-              change,
-              _ ->
-              onErase(change.position.x, change.position.y)
-              change.consume()
-            }
-          }
+    val cacheGen by textureStore.generation.collectAsState()
+    key(cacheGen) {
+      InProgressStrokes(
+        defaultBrush = currentBrush,
+        nextBrush = onGetNextBrush,
+        onStrokesFinished = onStrokesFinished,
+        textureBitmapStore = textureStore,
+        maskPath = maskPath,
       )
-    } else {
-      val cacheGen by textureStore.generation.collectAsState()
-      key(cacheGen) {
-        InProgressStrokes(
-          defaultBrush = currentBrush,
-          nextBrush = onGetNextBrush,
-          onStrokesFinished = onStrokesFinished,
-          textureBitmapStore = textureStore,
-          maskPath = maskPath,
-        )
-      }
     }
   }
 }
@@ -146,15 +131,11 @@ fun DrawingSurfacePreview() {
   }
 
   DrawingSurface(
-    strokes = emptyList(),
+    strokes = { emptyList() },
     canvasStrokeRenderer = canvasStrokeRenderer,
     onStrokesFinished = {},
-    onErase = { _, _ -> },
-    onEraseStart = {},
-    onEraseEnd = {},
     currentBrush = currentBrush,
     onGetNextBrush = { currentBrush },
-    isEraserMode = false,
     backgroundImageUri = null,
     onStartDrag = {},
   )

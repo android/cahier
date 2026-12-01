@@ -58,6 +58,12 @@ object AppModule {
   }
 
   @Provides
+  @DefaultDispatcher
+  fun provideDefaultDispatcher(): CoroutineDispatcher {
+    return Dispatchers.Default
+  }
+
+  @Provides
   @Singleton
   fun provideNoteDatabase(@ApplicationContext context: Context): NoteDatabase {
     return Room.databaseBuilder(context, NoteDatabase::class.java, NoteDatabase.DATABASE_NAME)
