@@ -158,6 +158,8 @@ fun ProtoBrushBehavior.Target.getTooltip(): Int =
       R.string.bg_tooltip_target_position_offset_forward
     ProtoBrushBehavior.Target.TARGET_POSITION_OFFSET_LATERAL_IN_MULTIPLES_OF_BRUSH_SIZE ->
       R.string.bg_tooltip_target_position_offset_lateral
+    ProtoBrushBehavior.Target.TARGET_PAINT_ANIMATION_PROGRESS_OFFSET ->
+      R.string.bg_tooltip_target_paint_animation_progress_offset
     ProtoBrushBehavior.Target.TARGET_UNSPECIFIED -> R.string.bg_tooltip_target_unspecified
   }
 

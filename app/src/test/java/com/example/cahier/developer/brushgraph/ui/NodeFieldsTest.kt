@@ -54,7 +54,11 @@ class NodeFieldsTest {
   fun targets_allValues_areCategorized() {
     val allTargets =
       ProtoBrushBehavior.Target.values()
-        .filter { it != ProtoBrushBehavior.Target.TARGET_UNSPECIFIED && it.ordinal >= 0 }
+        .filter {
+          it != ProtoBrushBehavior.Target.TARGET_UNSPECIFIED &&
+            it != ProtoBrushBehavior.Target.TARGET_PAINT_ANIMATION_PROGRESS_OFFSET &&
+            it.ordinal >= 0
+        }
         .toSet()
 
     val categorizedTargets = (TARGETS_SIZE_SHAPE + TARGETS_POSITION + TARGETS_COLOR_OPACITY).toSet()

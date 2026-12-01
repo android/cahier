@@ -595,6 +595,7 @@
     <string name="bg_tooltip_target_position_offset_y">Adds an offset to the brush tip position along the vertical axis. The offset is measured in multiples of the brush size.</string>
     <string name="bg_tooltip_target_position_offset_forward">Moves the brush tip forward or backward along the direction of travel. The distance is measured in multiples of the brush size.</string>
     <string name="bg_tooltip_target_position_offset_lateral">Moves the brush tip sideways relative to the direction of travel. The distance is measured in multiples of the brush size.</string>
+    <string name="bg_tooltip_target_paint_animation_progress_offset">Modifies the animation progress, which is only relevant for coats with an animated `BrushPaint`. The final value is normalized (mod 1). If multiple behaviors have this target, they stack additively.</string>
     <string name="bg_tooltip_target_unspecified">Unspecified target.</string>
 
     <!-- Wrap Tooltips -->
