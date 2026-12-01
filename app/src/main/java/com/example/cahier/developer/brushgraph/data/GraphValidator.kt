@@ -16,6 +16,7 @@
 package com.example.cahier.developer.brushgraph.data
 
 import com.example.cahier.R
+import com.example.cahier.core.data.TextureIds
 import ink.proto.BrushBehavior as ProtoBrushBehavior
 import ink.proto.BrushPaint as ProtoBrushPaint
 
@@ -393,6 +394,31 @@ object GraphValidator {
               )
             )
           }
+        }
+      }
+    }
+
+    // A brush is encoded with one bitmap per texture name, so the textures it uses must have
+    // different names. Only active nodes count, which leaves out disabled and unconnected ones.
+    val textureIdByLayerNodeId: Map<String, String> =
+      graph.nodes
+        .filter { it.id in activeNodeIds }
+        .mapNotNull { node ->
+          (node.data as? NodeData.TextureLayer)?.let { node.id to it.layer.clientTextureId }
+        }
+        .toMap()
+    val layersByTextureName =
+      textureIdByLayerNodeId.entries.groupBy { (_, textureId) -> TextureIds.withoutHash(textureId) }
+    for ((textureName, layers) in layersByTextureName) {
+      if (layers.map { (_, textureId) -> textureId }.toSet().size > 1) {
+        for ((nodeId, _) in layers) {
+          issues.add(
+            GraphValidationException(
+              displayMessage =
+                DisplayText.Resource(R.string.bg_err_texture_name_conflict, listOf(textureName)),
+              nodeId = nodeId,
+            )
+          )
         }
       }
     }

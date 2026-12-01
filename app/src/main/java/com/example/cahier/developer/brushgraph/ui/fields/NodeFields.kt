@@ -41,6 +41,7 @@ fun NodeFields(
   onChooseColor: (Color, (Color) -> Unit) -> Unit,
   onUpdate: (NodeData) -> Unit,
   onLoadTexture: () -> Unit,
+  onCopyTextureAs: (textureId: String, newName: String) -> Unit,
   modifier: Modifier = Modifier,
   onFieldEditComplete: () -> Unit = {},
   onDropdownEditComplete: () -> Unit = {},
@@ -105,6 +106,7 @@ fun NodeFields(
           layer = data.layer,
           allTextureIds = allTextureIds,
           onLoadTexture = onLoadTexture,
+          onCopyTextureAs = onCopyTextureAs,
           onUpdate = { onUpdate(it) },
           strokeRenderer = strokeRenderer,
         )

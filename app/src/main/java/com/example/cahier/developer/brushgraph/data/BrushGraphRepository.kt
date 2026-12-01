@@ -24,9 +24,11 @@ import androidx.ink.storage.decode
 import androidx.ink.storage.encode
 import com.example.cahier.R
 import com.example.cahier.core.data.AUTOSAVE_KEY
+import com.example.cahier.core.data.AmbiguousTextureResolution
 import com.example.cahier.core.data.CahierTextureBitmapStore
 import com.example.cahier.core.data.CustomBrushDao
 import com.example.cahier.core.data.CustomBrushEntity
+import com.example.cahier.core.data.TextureIds
 import com.example.cahier.core.di.ApplicationScope
 import dagger.hilt.android.qualifiers.ApplicationContext
 import ink.proto.BrushBehavior as ProtoBrushBehavior
@@ -35,6 +37,7 @@ import ink.proto.BrushFamily as ProtoBrushFamily
 import ink.proto.BrushPaint as ProtoBrushPaint
 import ink.proto.BrushTip as ProtoBrushTip
 import ink.proto.PredefinedEasingFunction as ProtoPredefinedEasingFunction
+import ink.proto.copy
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.util.UUID
@@ -68,6 +71,11 @@ interface BrushGraphRepository {
 
   fun postDebug(displayText: DisplayText)
 
+  fun postWarning(displayText: DisplayText)
+
+  /** Posts a warning that a bitmapless texture reference matched multiple stored textures. */
+  fun postAmbiguousTextureWarning(resolution: AmbiguousTextureResolution)
+
   fun validate(): Boolean
 
   fun clearIssues()
@@ -83,6 +91,17 @@ interface BrushGraphRepository {
   fun addNode(data: NodeData): String
 
   fun updateNodeData(nodeId: String, newData: NodeData)
+
+  /**
+   * Stores a copy of the texture [textureId] under [newName], and makes every Texture Layer node
+   * that uses [textureId] use the copy instead, including disabled and unconnected nodes. Returns
+   * the ID of the copy.
+   *
+   * If an identical texture is already stored under [newName], that texture is used as the copy.
+   *
+   * @throws IllegalArgumentException if no texture is stored under [textureId].
+   */
+  suspend fun copyTextureAs(textureId: String, newName: String): String
 
   fun setNodeDisabled(nodeId: String, isDisabled: Boolean)
 
@@ -151,8 +170,15 @@ constructor(
   }
 
   override fun postDebug(displayText: DisplayText) {
-    val newIssue =
-      GraphValidationException(displayMessage = displayText, severity = ValidationSeverity.DEBUG)
+    postIssue(displayText, ValidationSeverity.DEBUG)
+  }
+
+  override fun postWarning(displayText: DisplayText) {
+    postIssue(displayText, ValidationSeverity.WARNING)
+  }
+
+  private fun postIssue(displayText: DisplayText, severity: ValidationSeverity) {
+    val newIssue = GraphValidationException(displayMessage = displayText, severity = severity)
     _graphIssues.update {
       (it + newIssue).distinctBy { issue ->
         Triple(issue.displayMessage, issue.nodeId, issue.severity)
@@ -192,15 +218,17 @@ constructor(
     val entity = customBrushDao.getAutoSaveBrush().firstOrNull() ?: return false
     val decodedBytes = entity.brushBytes
     return try {
+      val warnings = mutableListOf<AmbiguousTextureResolution>()
       val bais = ByteArrayInputStream(decodedBytes)
       val family =
         BrushFamily.decode(
           bais,
           maxVersion = Version.DEVELOPMENT,
-          getClientTextureId = textureStore.decodeCallback(),
+          getClientTextureId = textureStore.decodeCallback { warnings.add(it) },
         )
 
       loadBrushFamily(family)
+      warnings.forEach(::postAmbiguousTextureWarning)
       true
     } catch (e: Exception) {
       Log.e("DefaultBrushGraphRepository", "Failed to decode auto saved brush family", e)
@@ -233,13 +261,14 @@ constructor(
             if (exceeded) null else output.toByteArray()
           } ?: return@withContext false
 
+        val warnings = mutableListOf<AmbiguousTextureResolution>()
         val bais = ByteArrayInputStream(bytes)
         val family =
           try {
             BrushFamily.decode(
               bais,
               maxVersion = Version.DEVELOPMENT,
-              getClientTextureId = textureStore.decodeCallback(),
+              getClientTextureId = textureStore.decodeCallback { warnings.add(it) },
             )
           } catch (e: Exception) {
             Log.e(
@@ -250,8 +279,13 @@ constructor(
             return@withContext false
           }
 
-        customBrushDao.saveCustomBrush(CustomBrushEntity(AUTOSAVE_KEY, bytes, id = AUTOSAVE_KEY))
-        loadBrushFamily(family)
+        val reencoded = ByteArrayOutputStream().also { family.encode(it, textureStore) }
+        customBrushDao.saveCustomBrush(
+          CustomBrushEntity(AUTOSAVE_KEY, reencoded.toByteArray(), id = AUTOSAVE_KEY)
+        )
+        val loaded = loadBrushFamily(family)
+        warnings.forEach(::postAmbiguousTextureWarning)
+        loaded
       } catch (e: Exception) {
         Log.e("DefaultBrushGraphRepository", "Failed to import brush from URI: $uriString", e)
         false
@@ -609,6 +643,27 @@ constructor(
     validate()
   }
 
+  override suspend fun copyTextureAs(textureId: String, newName: String): String {
+    val bitmap = requireNotNull(textureStore[textureId]) { "No stored texture with ID $textureId" }
+    // Hashing the texture's pixels can be slow for large images.
+    val copyId = withContext(Dispatchers.Default) { textureStore.loadTexture(newName, bitmap) }
+    _graph.update { currentGraph ->
+      currentGraph.copy(
+        nodes =
+          currentGraph.nodes.map { node ->
+            val data = node.data
+            if (data is NodeData.TextureLayer && data.layer.clientTextureId == textureId) {
+              node.copy(data = NodeData.TextureLayer(data.layer.copy { clientTextureId = copyId }))
+            } else {
+              node
+            }
+          }
+      )
+    }
+    validate()
+    return copyId
+  }
+
   override fun setNodeDisabled(nodeId: String, isDisabled: Boolean) {
     _graph.update { currentGraph ->
       currentGraph.copy(
@@ -785,6 +840,18 @@ constructor(
       postDebug(DisplayText.Resource(R.string.bg_err_load_brush_failed))
       false
     }
+  }
+
+  override fun postAmbiguousTextureWarning(resolution: AmbiguousTextureResolution) {
+    postWarning(
+      DisplayText.Resource(
+        R.string.bg_warn_ambiguous_texture_resolved,
+        listOf(
+          resolution.requestedShortName,
+          TextureIds.displayName(resolution.chosenTextureId, textureStore.getAllIds()),
+        ),
+      )
+    )
   }
 
   override fun duplicateSelectedNodes(selectedNodeIds: Set<String>): Map<String, String> {

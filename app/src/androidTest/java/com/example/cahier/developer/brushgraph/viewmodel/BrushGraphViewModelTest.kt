@@ -29,6 +29,7 @@ import com.example.cahier.R
 import com.example.cahier.core.data.BrushRegistry
 import com.example.cahier.core.data.CahierTextureBitmapStore
 import com.example.cahier.core.data.CustomBrushEntity
+import com.example.cahier.core.data.TextureIds
 import com.example.cahier.developer.brushdesigner.data.FakeCustomBrushDao
 import com.example.cahier.developer.brushgraph.data.BrushGraph
 import com.example.cahier.developer.brushgraph.data.DefaultBrushGraphRepository
@@ -461,9 +462,13 @@ class BrushGraphViewModelTest {
     // The texture is in another store, so only loading the brush can add it to the view model.
     val context = InstrumentationRegistry.getInstrumentation().targetContext
     val storeWithTexture = CahierTextureBitmapStore(context)
-    storeWithTexture.loadTexture("test-texture", Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888))
+    val textureId =
+      storeWithTexture.loadTexture(
+        "test-texture",
+        Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888),
+      )
     val baos = ByteArrayOutputStream()
-    StockBrushes.emojiHighlighter("test-texture").encode(baos, storeWithTexture)
+    StockBrushes.emojiHighlighter(textureId).encode(baos, storeWithTexture)
     val entity = CustomBrushEntity(name = "testBrush", brushBytes = baos.toByteArray(), id = "id")
     fakeDao.saveCustomBrush(entity)
 
@@ -471,16 +476,17 @@ class BrushGraphViewModelTest {
 
     testScope.advanceUntilIdle()
 
-    assertTrue("test-texture" in viewModel.uiState.value.allTextureIds)
+    assertTrue("test-texture" in viewModel.uiState.value.allTextureIds.map(TextureIds::withoutHash))
   }
 
   @Test
   fun loadTexture_newTexture_addsTextureToAllTextureIds() = testScope.runTest {
-    viewModel.loadTexture("uploaded-texture", Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888))
+    val textureId =
+      viewModel.loadTexture("uploaded-texture", Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888))
 
     testScope.advanceUntilIdle()
 
-    assertTrue("uploaded-texture" in viewModel.uiState.value.allTextureIds)
+    assertTrue(textureId in viewModel.uiState.value.allTextureIds)
   }
 
   @Test

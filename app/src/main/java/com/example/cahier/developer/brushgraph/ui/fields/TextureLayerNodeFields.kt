@@ -19,15 +19,24 @@ package com.example.cahier.developer.brushgraph.ui.fields
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Upload
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -42,6 +51,7 @@ import com.example.cahier.developer.brushgraph.data.displayStringRId
 import com.example.cahier.developer.brushgraph.ui.BlendModePreviewWidget
 import com.example.cahier.developer.brushgraph.ui.EnumDropdown
 import com.example.cahier.developer.brushgraph.ui.FieldWithTooltip
+import com.example.cahier.developer.brushgraph.ui.NameTextureDialog
 import com.example.cahier.developer.brushgraph.ui.NumericField
 import com.example.cahier.developer.brushgraph.ui.TextureLayerPreviewWidget
 import com.example.cahier.developer.brushgraph.ui.TextureWrapPreviewWidget
@@ -53,12 +63,38 @@ fun TextureLayerNodeFields(
   layer: ProtoBrushPaint.TextureLayer,
   allTextureIds: Set<String>,
   onLoadTexture: () -> Unit,
+  onCopyTextureAs: (textureId: String, newName: String) -> Unit,
   onUpdate: (NodeData.TextureLayer) -> Unit,
   strokeRenderer: CanvasStrokeRenderer,
   modifier: Modifier = Modifier,
 ) {
+  var showCopyTextureDialog by remember { mutableStateOf(false) }
+  var copyNameInput by remember { mutableStateOf("") }
+  // The name that the copy is stored under: the store ignores a typed content-hash suffix.
+  val copyName = TextureIds.withoutHash(copyNameInput)
+
+  NameTextureDialog(
+    show = showCopyTextureDialog,
+    title = stringResource(R.string.bg_copy_texture_as),
+    textureNameInput = copyNameInput,
+    isNameInUse = TextureIds.isNameInUse(copyName, allTextureIds),
+    onTextureNameInputChange = { copyNameInput = it },
+    onConfirm = {
+      onCopyTextureAs(layer.clientTextureId, copyName)
+      showCopyTextureDialog = false
+      copyNameInput = ""
+    },
+    onDismiss = {
+      showCopyTextureDialog = false
+      copyNameInput = ""
+    },
+    // Copying a texture under its own name would not create a copy.
+    confirmEnabled =
+      copyName.isNotBlank() && copyName != TextureIds.withoutHash(layer.clientTextureId),
+  )
+
   Column(modifier = modifier) {
-    Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.padding(bottom = 8.dp)) {
+    Row(verticalAlignment = Alignment.Bottom) {
       EnumDropdown(
         label = stringResource(R.string.bg_texture_id),
         currentValue = layer.clientTextureId,
@@ -75,6 +111,19 @@ fun TextureLayerNodeFields(
           contentDescription = stringResource(R.string.bg_cd_upload_texture),
         )
       }
+    }
+    TextButton(
+      onClick = { showCopyTextureDialog = true },
+      enabled = layer.clientTextureId in allTextureIds,
+      modifier = Modifier.padding(bottom = 8.dp),
+    ) {
+      Icon(
+        Icons.Default.ContentCopy,
+        contentDescription = null,
+        modifier = Modifier.size(ButtonDefaults.IconSize),
+      )
+      Spacer(Modifier.size(ButtonDefaults.IconSpacing))
+      Text(stringResource(R.string.bg_copy_texture_as))
     }
 
     TextureLayerPreviewWidget(textureLayer = layer, renderer = strokeRenderer)
