@@ -7,6 +7,7 @@ import androidx.ink.brush.StockBrushes
 import androidx.ink.strokes.ImmutableStrokeInputBatch
 import androidx.ink.strokes.Stroke
 import androidx.test.core.app.ApplicationProvider
+import com.example.cahier.developer.brushdesigner.data.FakeCustomBrushDao
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -34,12 +35,11 @@ class OfflineNotesRepositoryTest {
   private val testDispatcher = UnconfinedTestDispatcher()
   private lateinit var repository: OfflineNotesRepository
   private val noteDao: NoteDao = mock()
-  private val customBrushDao: CustomBrushDao = mock()
+  private val customBrushDao = FakeCustomBrushDao()
 
   @Before
   fun setup() = runTest {
     Dispatchers.setMain(testDispatcher)
-    whenever(customBrushDao.getAllCustomBrushesSync(any())).thenReturn(emptyList())
     val context = ApplicationProvider.getApplicationContext<Context>()
     repository =
       OfflineNotesRepository(noteDao, context, customBrushDao, CahierTextureBitmapStore(context))
