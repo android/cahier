@@ -13,6 +13,8 @@
  * limitations under the License.
  */
 
+import org.gradle.api.tasks.testing.logging.TestExceptionFormat
+
 plugins {
     alias(libs.plugins.androidApplication)
     alias(libs.plugins.ksp)
@@ -75,6 +77,13 @@ android {
 
 roborazzi {
     outputDir.set(file("../screenshots"))
+}
+
+// Prints each failed unit test's full stack trace, so it shows up in the CI log.
+tasks.withType<Test>().configureEach {
+    testLogging {
+        exceptionFormat = TestExceptionFormat.FULL
+    }
 }
 
 ksp {
