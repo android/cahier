@@ -19,6 +19,7 @@ package com.example.cahier.features.home.viewmodel
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.cahier.core.data.CahierStroke
 import com.example.cahier.core.data.Note
 import com.example.cahier.core.data.NoteType
 import com.example.cahier.core.data.NotesRepository
@@ -97,7 +98,7 @@ class HomeScreenViewModel @Inject constructor(private val noteRepository: NotesR
               if (index > 0) _uiState.subscriptionCount.first { it > 0 }
               val strokes =
                 if (updated.type == NoteType.Drawing) {
-                  noteRepository.getNoteStrokes(noteId)
+                  noteRepository.getNoteStrokes(noteId).map(CahierStroke::stroke)
                 } else {
                   emptyList()
                 }

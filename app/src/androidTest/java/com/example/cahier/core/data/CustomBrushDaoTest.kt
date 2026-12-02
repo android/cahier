@@ -21,8 +21,12 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Expect
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
@@ -48,12 +52,23 @@ class CustomBrushDaoTest {
   }
 
   @Test
-  fun saveCustomBrushByName_newName_savesBrush() = runTest {
-    customBrushDao.saveCustomBrushByName("Brush", byteArrayOf(1))
+  fun saveCustomBrushByName_newName_givesBrushAnIdThatIsNotItsName() = runTest {
+    customBrushDao.saveCustomBrushByName("Calligraphy", byteArrayOf(1))
 
     val savedBrush = customBrushDao.getAllCustomBrushesSync().single()
-    expect.that(savedBrush.name).isEqualTo("Brush")
+    expect.that(savedBrush.name).isEqualTo("Calligraphy")
+    expect.that(savedBrush.id).isNotEqualTo("Calligraphy")
     expect.that(savedBrush.brushBytes).isEqualTo(byteArrayOf(1))
+  }
+
+  @Test
+  fun saveCustomBrushByName_twoNewNames_givesBrushesDifferentIds() = runTest {
+    customBrushDao.saveCustomBrushByName("First", byteArrayOf(1))
+    customBrushDao.saveCustomBrushByName("Second", byteArrayOf(2))
+
+    val savedBrushes = customBrushDao.getAllCustomBrushesSync()
+    expect.that(savedBrushes.map { it.name }).containsExactly("First", "Second")
+    expect.that(savedBrushes.map { it.id }).containsNoDuplicates()
   }
 
   @Test
@@ -84,6 +99,20 @@ class CustomBrushDaoTest {
   }
 
   @Test
+  fun saveCustomBrushByName_nameIsAutosaveKey_savesNewBrushAndKeepsAutosaveRow() = runTest {
+    val autosaveRow =
+      CustomBrushEntity(name = AUTOSAVE_KEY, brushBytes = byteArrayOf(1), id = AUTOSAVE_KEY)
+    customBrushDao.saveCustomBrush(autosaveRow)
+
+    customBrushDao.saveCustomBrushByName(AUTOSAVE_KEY, byteArrayOf(2))
+
+    expect.that(customBrushDao.getAutoSaveBrush().first()).isEqualTo(autosaveRow)
+    val savedBrush = customBrushDao.getAllCustomBrushesSync().single()
+    expect.that(savedBrush.name).isEqualTo(AUTOSAVE_KEY)
+    expect.that(savedBrush.brushBytes).isEqualTo(byteArrayOf(2))
+  }
+
+  @Test
   fun autosaveRow_isFoundByIdAndNotByName() = runTest {
     val autosaveRow =
       CustomBrushEntity(name = "Draft", brushBytes = byteArrayOf(1), id = AUTOSAVE_KEY)
@@ -105,5 +134,21 @@ class CustomBrushDaoTest {
     customBrushDao.deleteCustomBrush("deleted-id")
 
     assertThat(customBrushDao.getAllCustomBrushesSync().map { it.id }).containsExactly("kept-id")
+  }
+
+  @Test
+  fun saveCustomBrushByName_sameNewNameSavedConcurrently_savesOneBrush() = runTest {
+    withContext(Dispatchers.IO) {
+      List(CONCURRENT_SAVES) {
+          async { customBrushDao.saveCustomBrushByName("Brush", byteArrayOf(1)) }
+        }
+        .awaitAll()
+    }
+
+    assertThat(customBrushDao.getAllCustomBrushesSync()).hasSize(1)
+  }
+
+  companion object {
+    private const val CONCURRENT_SAVES = 50
   }
 }

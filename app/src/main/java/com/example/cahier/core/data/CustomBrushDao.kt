@@ -21,6 +21,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
+import java.util.UUID
 import kotlinx.coroutines.flow.Flow
 
 /** The ID of the row that holds the Brush Graph's unsaved brush. It is not a saved brush. */
@@ -51,12 +52,11 @@ interface CustomBrushDao {
 
   /**
    * Saves a brush under [name]. If a saved brush already has that name, it is replaced and keeps
-   * its ID, so notes that use it get the new brush. Otherwise the brush gets its name as its ID.
+   * its ID, so notes that use it get the new brush. Otherwise the brush gets a new ID.
    */
   @Transaction
   suspend fun saveCustomBrushByName(name: String, brushBytes: ByteArray) {
-    // TODO(b/514378862): Give new brushes a generated ID instead of their name.
-    val id = getCustomBrushId(name) ?: name
+    val id = getCustomBrushId(name) ?: UUID.randomUUID().toString()
     saveCustomBrush(CustomBrushEntity(name = name, brushBytes = brushBytes, id = id))
   }
 
