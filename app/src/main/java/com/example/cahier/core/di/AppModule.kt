@@ -23,6 +23,7 @@ import com.example.cahier.core.data.CahierTextureBitmapStore
 import com.example.cahier.core.data.CustomBrushDao
 import com.example.cahier.core.data.MIGRATION_7_8
 import com.example.cahier.core.data.MIGRATION_8_9
+import com.example.cahier.core.data.MIGRATION_9_10
 import com.example.cahier.core.data.NoteDatabase
 import com.example.cahier.core.data.NotesRepository
 import com.example.cahier.core.data.OfflineNotesRepository
@@ -61,7 +62,7 @@ object AppModule {
   @Singleton
   fun provideNoteDatabase(@ApplicationContext context: Context): NoteDatabase {
     return Room.databaseBuilder(context, NoteDatabase::class.java, NoteDatabase.DATABASE_NAME)
-      .addMigrations(MIGRATION_7_8, MIGRATION_8_9)
+      .addMigrations(MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10)
       .build()
   }
 

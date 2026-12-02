@@ -20,7 +20,7 @@ import androidx.room.Database
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 
-@Database(entities = [Note::class, CustomBrushEntity::class], version = 9)
+@Database(entities = [Note::class, CustomBrushEntity::class], version = 10)
 @TypeConverters(Converters::class)
 abstract class NoteDatabase : RoomDatabase() {
   abstract fun noteDao(): NoteDao

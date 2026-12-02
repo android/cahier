@@ -34,3 +34,63 @@ val MIGRATION_8_9: Migration =
       )
     }
   }
+
+/**
+ * The names that notes used up to version 9 to refer to the brushes that ship with the app.
+ *
+ * This is a record of the names in use at version 9. Do not update it when a brush is renamed.
+ */
+private val VERSION_9_PRESET_BRUSH_NAMES =
+  listOf(
+    "Calligraphy",
+    "Flag Banner",
+    "Graffiti",
+    "Groovy",
+    "Holiday Lights",
+    "Jelly Wobble",
+    "Lace",
+    "Music",
+    "Pressure Wave",
+    "Shading Pencil",
+    "Shadow",
+    "Twisted Yarn",
+    "Wet Paint",
+  )
+
+/**
+ * Gives each saved brush an ID that does not change when the brush is renamed.
+ *
+ * Up to version 9, a brush was identified by its name, and notes store that name. Each brush keeps
+ * that name as its ID, so notes keep referring to the same brush and do not need to change.
+ *
+ * The one exception is a saved brush with the name of a brush that ships with the app. Notes that
+ * use that name get the brush that ships with the app, so the saved brush gets a new ID.
+ */
+val MIGRATION_9_10: Migration =
+  object : Migration(9, 10) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+      db.execSQL(
+        "CREATE TABLE `custom_brushes_new` (`name` TEXT NOT NULL, `brushBytes` BLOB NOT NULL, `id` TEXT NOT NULL, `last_modified` INTEGER NOT NULL, PRIMARY KEY(`id`))"
+      )
+      val presetNamePlaceholders = VERSION_9_PRESET_BRUSH_NAMES.joinToString { "?" }
+      val bindArgs: List<Any> = VERSION_9_PRESET_BRUSH_NAMES + System.currentTimeMillis()
+      db.execSQL(
+        """
+        INSERT INTO `custom_brushes_new` (`id`, `name`, `brushBytes`, `last_modified`)
+        SELECT
+          CASE
+            WHEN `name` IN ($presetNamePlaceholders) THEN lower(hex(randomblob(16)))
+            ELSE `name`
+          END,
+          `name`,
+          `brushBytes`,
+          ?
+        FROM `custom_brushes`
+        """
+          .trimIndent(),
+        bindArgs.toTypedArray(),
+      )
+      db.execSQL("DROP TABLE `custom_brushes`")
+      db.execSQL("ALTER TABLE `custom_brushes_new` RENAME TO `custom_brushes`")
+    }
+  }

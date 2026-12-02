@@ -66,6 +66,7 @@ androidx-ink-strokes = { module = "androidx.ink:ink-strokes", version.ref = "ink
 androidx-ink-storage = { module = "androidx.ink:ink-storage", version.ref = "ink" }
 androidx-room-ktx = { module = "androidx.room:room-ktx", version.ref = "roomKtx" }
 androidx-room-runtime = { module = "androidx.room:room-runtime", version.ref = "roomRuntime" }
+androidx-room-testing = { module = "androidx.room:room-testing", version.ref = "roomRuntime" }
 appcompat-v7 = { module = "androidx.appcompat:appcompat", version.ref = "appcompatV7" }
 appcompat-v7-resources = { module = "androidx.appcompat:appcompat-resources", version.ref = "appcompatV7" }
 coil-compose = { module = "io.coil-kt.coil3:coil-compose", version.ref = "coilCompose" }

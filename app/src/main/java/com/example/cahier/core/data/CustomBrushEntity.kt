@@ -20,10 +20,22 @@ import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
+/**
+ * A brush that the user saved.
+ *
+ * @property name The name that the user sees. It can change.
+ * @property id Identifies this brush for as long as it exists. Notes refer to a brush by this ID. A
+ *   brush that was saved before database version 10 keeps the name it had then as its ID.
+ * @property lastModifiedMillis When this brush was last saved, in milliseconds since the epoch.
+ */
+@Suppress("KotlinArray") // Room stores a BLOB column as a ByteArray.
 @Entity(tableName = "custom_brushes")
 data class CustomBrushEntity(
-  @PrimaryKey val name: String,
+  val name: String,
   @ColumnInfo(typeAffinity = ColumnInfo.BLOB) val brushBytes: ByteArray,
+  // TODO(b/514378862): Give new brushes a generated ID instead of defaulting to the name.
+  @PrimaryKey val id: String = name,
+  @ColumnInfo(name = "last_modified") val lastModifiedMillis: Long = System.currentTimeMillis(),
 ) {
   override fun equals(other: Any?): Boolean {
     if (this === other) return true
@@ -33,6 +45,8 @@ data class CustomBrushEntity(
 
     if (name != other.name) return false
     if (!brushBytes.contentEquals(other.brushBytes)) return false
+    if (id != other.id) return false
+    if (lastModifiedMillis != other.lastModifiedMillis) return false
 
     return true
   }
@@ -40,6 +54,8 @@ data class CustomBrushEntity(
   override fun hashCode(): Int {
     var result = name.hashCode()
     result = 31 * result + brushBytes.contentHashCode()
+    result = 31 * result + id.hashCode()
+    result = 31 * result + lastModifiedMillis.hashCode()
     return result
   }
 }

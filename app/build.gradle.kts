@@ -72,6 +72,9 @@ android {
     sourceSets {
         getByName("test").kotlin.srcDir("src/testShared/java")
         getByName("androidTest").kotlin.srcDir("src/testShared/java")
+        // The exported Room schemas, as assets for database migration tests. Local tests read
+        // the assets of the debug build, not those of the "test" source set.
+        getByName("debug").assets.srcDir("$projectDir/schemas")
     }
 }
 
@@ -125,6 +128,7 @@ dependencies {
     testImplementation(libs.mockito.core)
     testImplementation(libs.mockito.kotlin)
     testImplementation(libs.androidx.arch.core.testing)
+    testImplementation(libs.androidx.room.testing)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.turbine)
     testImplementation(libs.robolectric)
