@@ -1,5 +1,5 @@
 [versions]
-agp = "9.5.1"
+agp = "9.3.0"
 appcompatV7 = "1.8.0"
 coilCompose = "3.6.3"
 foundation = "1.12.1"
@@ -50,6 +50,8 @@ robolectric = "4.18"
 roborazzi = "1.79.0"
 truth = "1.4.5"
 testParameterInjector = "1.25"
+ui = "1.10.0"
+runtimeSaveable = "1.10.0"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -135,6 +137,8 @@ testparameterinjector = { module = "com.google.testparameterinjector:test-parame
 compose-color-picker-android = { module = "com.godaddy.android.colorpicker:compose-color-picker-android", version.ref = "composeColorPickerAndroid" }
 androidx-compose-material-icons-core = { group = "androidx.compose.material", name = "material-icons-core" }
 androidx-compose-material-icons-extended = { group = "androidx.compose.material", name = "material-icons-extended" }
+androidx-compose-ui = { group = "androidx.compose.ui", name = "ui", version.ref = "ui" }
+androidx-compose-runtime-saveable = { group = "androidx.compose.runtime", name = "runtime-saveable", version.ref = "runtimeSaveable" }
 
 [plugins]
 androidApplication = { id = "com.android.application", version.ref = "agp" }
