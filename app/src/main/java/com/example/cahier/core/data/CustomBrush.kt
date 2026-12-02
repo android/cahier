@@ -18,7 +18,14 @@ package com.example.cahier.core.data
 
 import androidx.ink.brush.BrushFamily
 
+/**
+ * A preset or a user brush. A user brush is a brush that the user saved.
+ *
+ * @property id Identifies this brush for as long as it exists. Notes refer to a brush by this ID.
+ * @property name The name that the user sees. It can change.
+ */
 data class CustomBrush(
+  val id: String,
   val name: String,
   val icon: Int,
   val brushFamily: BrushFamily,

@@ -64,7 +64,8 @@ class Converters {
     )
   }
 
-  fun serializeStroke(stroke: Stroke, customBrushes: List<CustomBrush>): String {
+  fun serializeStroke(cahierStroke: CahierStroke, customBrushes: List<CustomBrush>): String {
+    val stroke = cahierStroke.stroke
     val serializedBrush = serializeBrush(stroke.brush, customBrushes)
     val encodedSerializedInputs =
       ByteArrayOutputStream().use { outputStream ->
@@ -80,13 +81,13 @@ class Converters {
   private fun deserializeStroke(
     serializedStroke: SerializedStroke,
     customBrushes: List<CustomBrush>,
-  ): Stroke? {
+  ): CahierStroke? {
     val inputs =
       ByteArrayInputStream(serializedStroke.inputs).use { inputStream ->
         StrokeInputBatch.decode(inputStream)
       }
     val brush = deserializeBrush(serializedStroke.brush, customBrushes)
-    return Stroke(brush = brush, inputs = inputs)
+    return CahierStroke(Stroke(brush = brush, inputs = inputs))
   }
 
   private fun deserializeBrush(
@@ -106,7 +107,7 @@ class Converters {
     )
   }
 
-  fun deserializeStrokeFromString(data: String, customBrushes: List<CustomBrush>): Stroke? {
+  fun deserializeStrokeFromString(data: String, customBrushes: List<CustomBrush>): CahierStroke? {
     val serializedStroke = json.decodeFromString<SerializedStroke>(data)
     return deserializeStroke(serializedStroke, customBrushes)
   }
