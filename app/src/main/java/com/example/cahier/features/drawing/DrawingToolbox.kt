@@ -180,6 +180,10 @@ private fun ToolBoxContent(
         drawingCanvasViewModel.changeBrush(newBrush)
         brushesMenuExpanded.value = false
       },
+      onCustomBrushChange = { customBrush ->
+        drawingCanvasViewModel.changeBrush(customBrush)
+        brushesMenuExpanded.value = false
+      },
       customBrushes = customBrushes,
     )
   }
@@ -442,6 +446,7 @@ fun BrushesDropdownMenu(
   expanded: Boolean,
   onDismissRequest: () -> Unit,
   onBrushChange: (BrushFamily) -> Unit,
+  onCustomBrushChange: (CustomBrush) -> Unit,
   customBrushes: List<CustomBrush>,
   modifier: Modifier = Modifier,
 ) {
@@ -583,7 +588,7 @@ fun BrushesDropdownMenu(
           leadingIcon = {
             Icon(painter = painterResource(customBrush.icon), contentDescription = customBrush.name)
           },
-          onClick = { onBrushChange(customBrush.brushFamily) },
+          onClick = { onCustomBrushChange(customBrush) },
         )
       }
     }

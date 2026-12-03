@@ -3,11 +3,14 @@ package com.example.cahier.core.data
 import android.content.Context
 import androidx.arch.core.executor.testing.InstantTaskExecutorRule
 import androidx.ink.brush.Brush
+import androidx.ink.brush.BrushFamily
 import androidx.ink.brush.StockBrushes
+import androidx.ink.storage.encode
 import androidx.ink.strokes.ImmutableStrokeInputBatch
 import androidx.ink.strokes.Stroke
 import androidx.test.core.app.ApplicationProvider
 import com.example.cahier.developer.brushdesigner.data.FakeCustomBrushDao
+import java.io.ByteArrayOutputStream
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -17,12 +20,14 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.mockito.kotlin.any
+import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
@@ -34,6 +39,8 @@ class OfflineNotesRepositoryTest {
 
   private val testDispatcher = UnconfinedTestDispatcher()
   private lateinit var repository: OfflineNotesRepository
+  private lateinit var textureStore: CahierTextureBitmapStore
+  private lateinit var brushRegistry: BrushRegistry
   private val noteDao: NoteDao = mock()
   private val customBrushDao = FakeCustomBrushDao()
 
@@ -41,8 +48,9 @@ class OfflineNotesRepositoryTest {
   fun setup() = runTest {
     Dispatchers.setMain(testDispatcher)
     val context = ApplicationProvider.getApplicationContext<Context>()
-    repository =
-      OfflineNotesRepository(noteDao, context, customBrushDao, CahierTextureBitmapStore(context))
+    textureStore = CahierTextureBitmapStore(context)
+    brushRegistry = BrushRegistry(context, customBrushDao, textureStore)
+    repository = OfflineNotesRepository(noteDao, brushRegistry)
   }
 
   @After
@@ -54,7 +62,7 @@ class OfflineNotesRepositoryTest {
   fun getNoteStrokes_deserializes_strokes_correctly() = runTest {
     val brush = Brush(StockBrushes.marker(), 1f, 1f)
     val stroke = Stroke(brush, ImmutableStrokeInputBatch.EMPTY)
-    val serializedStroke = Converters().serializeStroke(stroke, emptyList())
+    val serializedStroke = Converters().serializeStroke(CahierStroke(stroke))
     val strokesJson = Json.encodeToString(listOf(serializedStroke))
     val note = Note(id = 1, strokesData = strokesJson)
 
@@ -73,9 +81,73 @@ class OfflineNotesRepositoryTest {
     val note = Note(id = noteId, title = "Test")
     whenever(noteDao.getNoteById(noteId)).thenReturn(note)
 
-    repository.updateNoteStrokes(noteId, listOf(stroke), null)
+    repository.updateNoteStrokes(noteId, listOf(CahierStroke(stroke)), null)
 
     verify(noteDao).updateNote(any())
+  }
+
+  @Test
+  fun getNoteStrokes_readsStrokesInStoredFormat() = runTest {
+    val preset = brushRegistry.getPresets().first { it.id == "Calligraphy" }
+    val strokesJson =
+      Json.encodeToString(listOf(storedStroke(STORED_MARKER), storedStroke(STORED_CALLIGRAPHY)))
+    whenever(noteDao.getNoteById(1L)).thenReturn(Note(id = 1, strokesData = strokesJson))
+
+    val resultStrokes = repository.getNoteStrokes(1L)
+
+    assertEquals(
+      listOf(StockBrushes.marker(), preset.brushFamily),
+      resultStrokes.map { it.stroke.brush.family },
+    )
+    assertEquals(listOf(null, "Calligraphy"), resultStrokes.map { it.customBrushId })
+  }
+
+  @Test
+  fun getNoteStrokes_strokeHasIdOfUserBrush_usesThatBrush() = runTest {
+    customBrushDao.saveCustomBrush(
+      CustomBrushEntity(name = "Name", brushBytes = encode(StockBrushes.dashedLine()), id = "id")
+    )
+    val strokesJson = Json.encodeToString(listOf(storedStroke(STORED_USER_BRUSH)))
+    whenever(noteDao.getNoteById(1L)).thenReturn(Note(id = 1, strokesData = strokesJson))
+
+    val resultStroke = repository.getNoteStrokes(1L).single()
+
+    assertEquals(StockBrushes.dashedLine(), resultStroke.stroke.brush.family)
+    assertEquals("id", resultStroke.customBrushId)
+  }
+
+  @Test
+  fun getNoteStrokes_userBrushWasDeleted_usesStockBrushAndKeepsId() = runTest {
+    val strokesJson = Json.encodeToString(listOf(storedStroke(STORED_USER_BRUSH)))
+    whenever(noteDao.getNoteById(1L)).thenReturn(Note(id = 1, strokesData = strokesJson))
+
+    val resultStroke = repository.getNoteStrokes(1L).single()
+
+    assertEquals(StockBrushes.marker(), resultStroke.stroke.brush.family)
+    assertEquals("id", resultStroke.customBrushId)
+  }
+
+  @Test
+  fun updateNoteStrokes_writesBrushesInStoredFormat() = runTest {
+    val preset = brushRegistry.getPresets().first { it.id == "Calligraphy" }
+    val strokes =
+      listOf(
+        CahierStroke(Stroke(Brush(StockBrushes.marker(), 1f, 1f), ImmutableStrokeInputBatch.EMPTY)),
+        CahierStroke(
+          Stroke(Brush(preset.brushFamily, 1f, 1f), ImmutableStrokeInputBatch.EMPTY),
+          customBrushId = preset.id,
+        ),
+      )
+    whenever(noteDao.getNoteById(1L)).thenReturn(Note(id = 1))
+
+    repository.updateNoteStrokes(1L, strokes, null)
+
+    val savedNote = argumentCaptor<Note>().also { verify(noteDao).updateNote(it.capture()) }
+    val savedStrokes = Json.decodeFromString<List<String>>(savedNote.firstValue.strokesData!!)
+    assertEquals(
+      listOf(STORED_MARKER, STORED_CALLIGRAPHY).map { Json.parseToJsonElement(it) },
+      savedStrokes.map { Json.parseToJsonElement(it).jsonObject["brush"] },
+    )
   }
 
   @Test
@@ -97,5 +169,54 @@ class OfflineNotesRepositoryTest {
 
     assertEquals(2, result.size)
     verify(noteDao).getAllNotes()
+  }
+
+  private fun encode(brushFamily: BrushFamily): ByteArray =
+    ByteArrayOutputStream().use { stream ->
+      brushFamily.encode(stream, textureStore)
+      stream.toByteArray()
+    }
+
+  /** Returns a stroke as a note stores it, with no inputs and with the brush [storedBrush]. */
+  private fun storedStroke(storedBrush: String) =
+    """{"inputs":$STORED_EMPTY_INPUTS,"brush":$storedBrush}"""
+
+  companion object {
+    // What notes store, apart from the whitespace in the brushes. These must keep working,
+    // because saved notes contain them.
+    private const val STORED_EMPTY_INPUTS =
+      "[31,-117,8,0,0,0,0,0,0,0,-13,101,0,-126,80,16,1,0,-35,-92,61,120,10,0,0,0]"
+    private val STORED_MARKER =
+      """
+      {
+        "size": 1.0,
+        "color": -72057594037927936,
+        "epsilon": 1.0,
+        "stockBrush": "MarkerLatest"
+      }
+      """
+        .trimIndent()
+    private val STORED_CALLIGRAPHY =
+      """
+      {
+        "size": 1.0,
+        "color": -72057594037927936,
+        "epsilon": 1.0,
+        "stockBrush": "MarkerLatest",
+        "clientBrushFamilyId": "Calligraphy"
+      }
+      """
+        .trimIndent()
+    private val STORED_USER_BRUSH =
+      """
+      {
+        "size": 1.0,
+        "color": -72057594037927936,
+        "epsilon": 1.0,
+        "stockBrush": "MarkerLatest",
+        "clientBrushFamilyId": "id"
+      }
+      """
+        .trimIndent()
   }
 }
