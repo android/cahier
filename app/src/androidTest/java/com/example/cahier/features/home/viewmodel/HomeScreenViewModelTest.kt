@@ -23,6 +23,7 @@ import androidx.ink.strokes.ImmutableStrokeInputBatch
 import androidx.ink.strokes.Stroke
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.cash.turbine.test
+import com.example.cahier.core.data.CahierStroke
 import com.example.cahier.core.data.FakeNotesRepository
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
@@ -76,7 +77,7 @@ class HomeScreenViewModelTest {
     val savedStrokes =
       listOf(Stroke(Brush(StockBrushes.marker(), 10f, 1f), ImmutableStrokeInputBatch.EMPTY))
 
-    notesRepository.updateNoteStrokes(createdNoteId, savedStrokes, null)
+    notesRepository.updateNoteStrokes(createdNoteId, savedStrokes.map(::CahierStroke), null)
 
     viewModel.uiState.test {
       awaitItem()

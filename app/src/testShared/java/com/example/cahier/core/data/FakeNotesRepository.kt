@@ -16,7 +16,6 @@
 
 package com.example.cahier.core.data
 
-import androidx.ink.strokes.Stroke
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -26,7 +25,8 @@ import kotlinx.coroutines.flow.update
 class FakeNotesRepository : NotesRepository {
 
   private val notesFlow = MutableStateFlow<LinkedHashMap<Long, Note>>(LinkedHashMap())
-  private val strokesFlow = MutableStateFlow<LinkedHashMap<Long, List<Stroke>>>(LinkedHashMap())
+  private val strokesFlow =
+    MutableStateFlow<LinkedHashMap<Long, List<CahierStroke>>>(LinkedHashMap())
   private var nextId = 1L
   private var strokeRevision = 0
 
@@ -82,7 +82,7 @@ class FakeNotesRepository : NotesRepository {
 
   override suspend fun updateNoteStrokes(
     noteId: Long,
-    strokes: List<Stroke>,
+    strokes: List<CahierStroke>,
     clientBrushFamilyId: String?,
   ) {
     updateNoteStrokesCallCount++
@@ -99,7 +99,7 @@ class FakeNotesRepository : NotesRepository {
     }
   }
 
-  override suspend fun getNoteStrokes(noteId: Long): List<Stroke> {
+  override suspend fun getNoteStrokes(noteId: Long): List<CahierStroke> {
     getNoteStrokesCallCount++
     return strokesFlow.value[noteId] ?: emptyList()
   }
