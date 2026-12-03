@@ -16,22 +16,14 @@
 
 package com.example.cahier.core.data
 
-import android.content.Context
-import android.graphics.Bitmap
-import androidx.ink.brush.BrushFamily
-import androidx.ink.brush.Version
-import androidx.ink.storage.decode
 import androidx.ink.strokes.Stroke
-import com.example.cahier.R
-import java.io.ByteArrayInputStream
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.serialization.json.Json
 
 class OfflineNotesRepository(
   private val notesDao: NoteDao,
-  private val context: Context,
-  private val customBrushDao: CustomBrushDao,
-  private val textureStore: CahierTextureBitmapStore,
+  private val brushRegistry: BrushRegistry,
 ) : NotesRepository {
 
   private val converters = Converters()
@@ -48,35 +40,12 @@ class OfflineNotesRepository(
 
   override suspend fun updateNote(note: Note) = notesDao.updateNote(note)
 
-  private suspend fun getAllCustomBrushes(): List<CustomBrush> {
-    val builtIn = CustomBrushes.getBrushes(context, textureStore)
-    val dbEntities = customBrushDao.getAllCustomBrushesSync()
-
-    val dbBrushes = dbEntities.mapNotNull { entity ->
-      try {
-        ByteArrayInputStream(entity.brushBytes).use { inputStream ->
-          val family =
-            BrushFamily.decode(inputStream, maxVersion = Version.DEVELOPMENT) {
-              id: String,
-              bitmap: Bitmap? ->
-              bitmap?.let { if (textureStore[id] == null) textureStore.loadTexture(id, bitmap) }
-              id
-            }
-          CustomBrush(entity.name, R.drawable.edit_24px, family, true)
-        }
-      } catch (e: Exception) {
-        null
-      }
-    }
-    return builtIn + dbBrushes
-  }
-
   override suspend fun updateNoteStrokes(
     noteId: Long,
     strokes: List<Stroke>,
     clientBrushFamilyId: String?,
   ) {
-    val customBrushes = getAllCustomBrushes()
+    val customBrushes = brushRegistry.customBrushes.first()
     val strokesData = strokes.map { converters.serializeStroke(it, customBrushes) }
     val strokesJson = Json.encodeToString(strokesData)
 
@@ -91,7 +60,7 @@ class OfflineNotesRepository(
   override suspend fun getNoteStrokes(noteId: Long): List<Stroke> {
     val note = notesDao.getNoteById(noteId)
     val strokesJson = note?.strokesData ?: return emptyList()
-    val customBrushes = getAllCustomBrushes()
+    val customBrushes = brushRegistry.customBrushes.first()
 
     val strokesData = Json.decodeFromString<List<String>>(strokesJson)
     return strokesData.mapNotNull { converters.deserializeStrokeFromString(it, customBrushes) }

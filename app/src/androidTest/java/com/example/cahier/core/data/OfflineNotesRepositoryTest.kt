@@ -17,12 +17,14 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.mockito.kotlin.any
+import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
@@ -34,6 +36,7 @@ class OfflineNotesRepositoryTest {
 
   private val testDispatcher = UnconfinedTestDispatcher()
   private lateinit var repository: OfflineNotesRepository
+  private lateinit var brushRegistry: BrushRegistry
   private val noteDao: NoteDao = mock()
   private val customBrushDao = FakeCustomBrushDao()
 
@@ -41,8 +44,8 @@ class OfflineNotesRepositoryTest {
   fun setup() = runTest {
     Dispatchers.setMain(testDispatcher)
     val context = ApplicationProvider.getApplicationContext<Context>()
-    repository =
-      OfflineNotesRepository(noteDao, context, customBrushDao, CahierTextureBitmapStore(context))
+    brushRegistry = BrushRegistry(context, customBrushDao, CahierTextureBitmapStore(context))
+    repository = OfflineNotesRepository(noteDao, brushRegistry)
   }
 
   @After
@@ -79,6 +82,41 @@ class OfflineNotesRepositoryTest {
   }
 
   @Test
+  fun getNoteStrokes_readsStrokesInStoredFormat() = runTest {
+    val preset = brushRegistry.getPresets().first { it.id == "Calligraphy" }
+    val strokesJson =
+      Json.encodeToString(listOf(storedStroke(STORED_MARKER), storedStroke(STORED_CALLIGRAPHY)))
+    whenever(noteDao.getNoteById(1L)).thenReturn(Note(id = 1, strokesData = strokesJson))
+
+    val resultStrokes = repository.getNoteStrokes(1L)
+
+    assertEquals(
+      listOf(StockBrushes.marker(), preset.brushFamily),
+      resultStrokes.map { it.brush.family },
+    )
+  }
+
+  @Test
+  fun updateNoteStrokes_writesBrushesInStoredFormat() = runTest {
+    val preset = brushRegistry.getPresets().first { it.id == "Calligraphy" }
+    val strokes =
+      listOf(
+        Stroke(Brush(StockBrushes.marker(), 1f, 1f), ImmutableStrokeInputBatch.EMPTY),
+        Stroke(Brush(preset.brushFamily, 1f, 1f), ImmutableStrokeInputBatch.EMPTY),
+      )
+    whenever(noteDao.getNoteById(1L)).thenReturn(Note(id = 1))
+
+    repository.updateNoteStrokes(1L, strokes, null)
+
+    val savedNote = argumentCaptor<Note>().also { verify(noteDao).updateNote(it.capture()) }
+    val savedStrokes = Json.decodeFromString<List<String>>(savedNote.firstValue.strokesData!!)
+    assertEquals(
+      listOf(STORED_MARKER, STORED_CALLIGRAPHY).map { Json.parseToJsonElement(it) },
+      savedStrokes.map { Json.parseToJsonElement(it).jsonObject["brush"] },
+    )
+  }
+
+  @Test
   fun toggleFavorite_updates_the_note_correctly() = runTest {
     val note = Note(id = 1L, isFavorite = false)
     whenever(noteDao.getNoteById(1L)).thenReturn(note)
@@ -97,5 +135,37 @@ class OfflineNotesRepositoryTest {
 
     assertEquals(2, result.size)
     verify(noteDao).getAllNotes()
+  }
+
+  /** Returns a stroke as a note stores it, with no inputs and with the brush [storedBrush]. */
+  private fun storedStroke(storedBrush: String) =
+    """{"inputs":$STORED_EMPTY_INPUTS,"brush":$storedBrush}"""
+
+  companion object {
+    // What notes store, apart from the whitespace in the brushes. These must keep working,
+    // because saved notes contain them.
+    private const val STORED_EMPTY_INPUTS =
+      "[31,-117,8,0,0,0,0,0,0,0,-13,101,0,-126,80,16,1,0,-35,-92,61,120,10,0,0,0]"
+    private val STORED_MARKER =
+      """
+      {
+        "size": 1.0,
+        "color": -72057594037927936,
+        "epsilon": 1.0,
+        "stockBrush": "MarkerLatest"
+      }
+      """
+        .trimIndent()
+    private val STORED_CALLIGRAPHY =
+      """
+      {
+        "size": 1.0,
+        "color": -72057594037927936,
+        "epsilon": 1.0,
+        "stockBrush": "MarkerLatest",
+        "clientBrushFamilyId": "Calligraphy"
+      }
+      """
+        .trimIndent()
   }
 }

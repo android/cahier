@@ -62,7 +62,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
@@ -76,9 +75,8 @@ import androidx.compose.ui.zIndex
 import androidx.ink.brush.BrushFamily
 import androidx.ink.brush.StockBrushes
 import com.example.cahier.R
+import com.example.cahier.core.data.CustomBrush
 import com.example.cahier.core.data.CustomBrushEntity
-import com.example.cahier.core.data.CustomBrushes
-import com.example.cahier.core.ui.LocalTextureStore
 import com.example.cahier.developer.brushgraph.data.TutorialStep
 
 @Composable
@@ -347,6 +345,7 @@ fun GraphActionMenu(
   onDeleteBrush: () -> Unit,
   onTutorialExitRequested: () -> Unit,
   savedBrushes: List<CustomBrushEntity>,
+  presetBrushes: List<CustomBrush>,
   tutorialStep: TutorialStep?,
   isTutorialSandboxMode: Boolean,
   onEnterSelectionMode: () -> Unit,
@@ -358,8 +357,6 @@ fun GraphActionMenu(
   onToggleTextFieldsLocked: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
-  val textureStore = LocalTextureStore.current
-  val context = LocalContext.current
   var showMoreMenu by rememberSaveable { mutableStateOf(false) }
   var showPaletteMenu by rememberSaveable { mutableStateOf(false) }
   var showClearConfirmation by rememberSaveable { mutableStateOf(false) }
@@ -476,8 +473,7 @@ fun GraphActionMenu(
             showTemplatesMenu = false
             showMoreMenu = false
           },
-          customBrushes =
-            CustomBrushes.getBrushes(context, textureStore).map { it.name to it.brushFamily },
+          customBrushes = presetBrushes.map { it.name to it.brushFamily },
           onCustomBrushSelect = { family ->
             onLoadBrushFamily(family)
             showTemplatesMenu = false
