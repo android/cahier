@@ -594,9 +594,7 @@ constructor(
         brush.value.family.encode(baos, textureStore)
         val finalCompressedBytes = baos.toByteArray()
 
-        customBrushDao.saveCustomBrush(
-          CustomBrushEntity(name = brushName, brushBytes = finalCompressedBytes)
-        )
+        customBrushDao.saveCustomBrushByName(brushName, finalCompressedBytes)
       } catch (e: Exception) {
         postDebug(
           DisplayText.Resource(R.string.bg_err_save, listOf(e.message ?: e.javaClass.simpleName))
@@ -605,8 +603,8 @@ constructor(
     }
   }
 
-  fun deleteFromPalette(name: String) {
-    viewModelScope.launch(ioDispatcher) { customBrushDao.deleteCustomBrush(name) }
+  fun deleteFromPalette(id: String) {
+    viewModelScope.launch(ioDispatcher) { customBrushDao.deleteCustomBrush(id) }
   }
 
   fun loadTexture(id: String, bitmap: Bitmap) {

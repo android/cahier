@@ -152,6 +152,7 @@ dependencies {
     androidTestImplementation(libs.androidx.arch.core.testing)
     androidTestImplementation(libs.kotlinx.coroutines.test)
     androidTestImplementation(libs.turbine)
+    androidTestImplementation(libs.truth)
 
     // Hilt Testing
     androidTestImplementation(libs.hilt.android.testing)

@@ -33,8 +33,7 @@ import androidx.room.PrimaryKey
 data class CustomBrushEntity(
   val name: String,
   @ColumnInfo(typeAffinity = ColumnInfo.BLOB) val brushBytes: ByteArray,
-  // TODO(b/514378862): Give new brushes a generated ID instead of defaulting to the name.
-  @PrimaryKey val id: String = name,
+  @PrimaryKey val id: String,
   @ColumnInfo(name = "last_modified") val lastModifiedMillis: Long = System.currentTimeMillis(),
 ) {
   override fun equals(other: Any?): Boolean {

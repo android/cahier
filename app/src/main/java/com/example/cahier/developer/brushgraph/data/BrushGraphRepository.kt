@@ -127,7 +127,9 @@ constructor(
             val family = BrushFamilyConverter.convert(graph)
             val baos = ByteArrayOutputStream()
             family.encode(baos, textureStore)
-            customBrushDao.saveCustomBrush(CustomBrushEntity(AUTOSAVE_KEY, baos.toByteArray()))
+            customBrushDao.saveCustomBrush(
+              CustomBrushEntity(AUTOSAVE_KEY, baos.toByteArray(), id = AUTOSAVE_KEY)
+            )
           } catch (e: Exception) {
             Log.e("DefaultBrushGraphRepository", "Failed to auto-save brush", e)
           }
@@ -248,7 +250,7 @@ constructor(
             return@withContext false
           }
 
-        customBrushDao.saveCustomBrush(CustomBrushEntity(AUTOSAVE_KEY, bytes))
+        customBrushDao.saveCustomBrush(CustomBrushEntity(AUTOSAVE_KEY, bytes, id = AUTOSAVE_KEY))
         loadBrushFamily(family)
       } catch (e: Exception) {
         Log.e("DefaultBrushGraphRepository", "Failed to import brush from URI: $uriString", e)

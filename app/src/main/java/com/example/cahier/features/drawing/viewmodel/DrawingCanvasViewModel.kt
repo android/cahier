@@ -508,7 +508,9 @@ constructor(
         val stream = ByteArrayOutputStream()
         _selectedBrush.value.family.encode(stream, textureStore)
         val encodedBrushFamily = stream.toByteArray()
-        customBrushDao.saveCustomBrush(CustomBrushEntity(AUTOSAVE_KEY, encodedBrushFamily))
+        customBrushDao.saveCustomBrush(
+          CustomBrushEntity(AUTOSAVE_KEY, encodedBrushFamily, id = AUTOSAVE_KEY)
+        )
         Log.d(TAG, "Auto saved brush to database successfully")
       } catch (e: Exception) {
         Log.e(TAG, "Error auto saving brush to database", e)

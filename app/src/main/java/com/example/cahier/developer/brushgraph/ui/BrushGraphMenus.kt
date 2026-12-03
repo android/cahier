@@ -507,7 +507,7 @@ fun GraphActionMenu(
             onLoadFromPalette(entity)
             showPaletteMenu = false
           },
-          onBrushDelete = { entity -> onDeleteFromPalette(entity.name) },
+          onBrushDelete = { entity -> onDeleteFromPalette(entity.id) },
         )
       }
 

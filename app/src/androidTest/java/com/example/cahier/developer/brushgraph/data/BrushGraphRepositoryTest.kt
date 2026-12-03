@@ -78,6 +78,11 @@ class BrushGraphRepositoryTest {
   @Test
   fun importBrushFromUri_withValidBrush_savesToDao() = testScope.runTest {
     val context = ApplicationProvider.getApplicationContext<Context>()
+    // The repository also autosaves the graph a moment after it changes, on its scope. This scope
+    // is cancelled, so that only the import itself can have saved the brush.
+    val cancelledScope = CoroutineScope(Job().apply { cancel() })
+    val repositoryWithoutAutosave =
+      DefaultBrushGraphRepository(fakeDao, mockTextureStore, cancelledScope, context)
     val tempFile = File.createTempFile("test_brush", ".brushfamily", context.cacheDir)
 
     val family = StockBrushes.marker()
@@ -86,7 +91,7 @@ class BrushGraphRepositoryTest {
     outputStream.close()
 
     val uriString = Uri.fromFile(tempFile).toString()
-    val result = repository.importBrushFromUri(uriString)
+    val result = repositoryWithoutAutosave.importBrushFromUri(uriString)
 
     assertTrue(result)
     val savedEntity = fakeDao.getAutoSaveBrush().first()

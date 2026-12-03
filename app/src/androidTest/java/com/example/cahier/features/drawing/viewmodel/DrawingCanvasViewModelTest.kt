@@ -17,11 +17,15 @@
 package com.example.cahier.features.drawing.viewmodel
 
 import android.content.Context
+import android.graphics.Bitmap
 import androidx.arch.core.executor.testing.InstantTaskExecutorRule
 import androidx.compose.ui.graphics.Color
 import androidx.ink.brush.Brush
+import androidx.ink.brush.BrushFamily
 import androidx.ink.brush.StockBrushes
+import androidx.ink.brush.Version
 import androidx.ink.brush.compose.composeColor
+import androidx.ink.storage.decode
 import androidx.ink.strokes.ImmutableStrokeInputBatch
 import androidx.ink.strokes.Stroke
 import androidx.lifecycle.SavedStateHandle
@@ -36,10 +40,12 @@ import com.example.cahier.core.utils.FileHelper
 import com.example.cahier.developer.brushdesigner.data.FakeCustomBrushDao
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
+import java.io.ByteArrayInputStream
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -74,6 +80,7 @@ class DrawingCanvasViewModelTest {
 
   @Inject lateinit var imageLoader: ImageLoader
 
+  private val customBrushDao = FakeCustomBrushDao()
   private lateinit var notesRepository: FakeNotesRepository
   private lateinit var viewModel: DrawingCanvasViewModel
   private var noteId: Long = 0L
@@ -100,7 +107,7 @@ class DrawingCanvasViewModelTest {
       notesRepository,
       fileHelper,
       imageLoader,
-      customBrushDao = FakeCustomBrushDao(),
+      customBrushDao,
       CahierTextureBitmapStore(context),
       ioDispatcher = testDispatcher,
       applicationScope = applicationScope,
@@ -316,5 +323,22 @@ class DrawingCanvasViewModelTest {
 
     val savedNote = notesRepository.getNotes().single { it.id == noteId }
     assertEquals(customBrush.name, savedNote.clientBrushFamilyId)
+  }
+
+  @Test
+  fun saveCurrentBrushToAutosave_withValidBrush_savesToDao() = runTest {
+    viewModel.changeBrush(StockBrushes.marker())
+
+    viewModel.saveCurrentBrushToAutosave()
+
+    val autosaveRow = checkNotNull(customBrushDao.getAutoSaveBrush().first())
+    val savedBrushFamily =
+      BrushFamily.decode(
+        ByteArrayInputStream(autosaveRow.brushBytes),
+        maxVersion = Version.DEVELOPMENT,
+      ) { id: String, _: Bitmap? ->
+        id
+      }
+    assertEquals(StockBrushes.marker(), savedBrushFamily)
   }
 }

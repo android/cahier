@@ -403,17 +403,31 @@ class BrushGraphViewModelTest {
   }
 
   @Test
-  fun deleteFromPalette_callsDao() = testScope.runTest {
-    val brushName = "testBrush"
-    val entity = CustomBrushEntity(name = brushName, brushBytes = byteArrayOf())
-    fakeDao.saveCustomBrush(entity)
+  fun saveToPalette_existingName_replacesBrushAndKeepsItsId() = testScope.runTest {
+    fakeDao.saveCustomBrush(
+      CustomBrushEntity(name = "testBrush", brushBytes = byteArrayOf(), id = "existing-id")
+    )
 
-    viewModel.deleteFromPalette(brushName)
+    viewModel.saveToPalette("testBrush")
+
+    testScope.advanceUntilIdle()
+
+    val savedBrush = fakeDao.getAllCustomBrushes().first().single()
+    assertEquals("existing-id", savedBrush.id)
+    assertTrue(savedBrush.brushBytes.isNotEmpty())
+  }
+
+  @Test
+  fun deleteFromPalette_deletesBrushWithThatId() = testScope.runTest {
+    fakeDao.saveCustomBrush(CustomBrushEntity("testBrush", byteArrayOf(), id = "deleted-id"))
+    fakeDao.saveCustomBrush(CustomBrushEntity("testBrush", byteArrayOf(), id = "kept-id"))
+
+    viewModel.deleteFromPalette("deleted-id")
 
     testScope.advanceUntilIdle()
 
     val savedBrushes = fakeDao.getAllCustomBrushes().first()
-    assertFalse(savedBrushes.any { it.name == brushName })
+    assertEquals(listOf("kept-id"), savedBrushes.map { it.id })
   }
 
   @Test
@@ -422,7 +436,7 @@ class BrushGraphViewModelTest {
     val family = Brush.createWithColorIntArgb(StockBrushes.marker(), 0, 10f, 0.1f).family
     val baos = ByteArrayOutputStream()
     family.encode(baos, mockTextureStore)
-    val entity = CustomBrushEntity(name = brushName, brushBytes = baos.toByteArray())
+    val entity = CustomBrushEntity(name = brushName, brushBytes = baos.toByteArray(), id = "id")
 
     viewModel.loadFromPalette(entity)
 
