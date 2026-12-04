@@ -43,6 +43,7 @@ import java.io.ByteArrayOutputStream
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
@@ -80,6 +81,12 @@ interface BrushGraphRepository {
   suspend fun loadAutoSaveBrush(): Boolean
 
   suspend fun importBrushFromUri(uriString: String): Boolean
+
+  /**
+   * Replaces the brush in the editor with [family]. Saves it to the autosave row and loads it into
+   * the graph. Returns false if that fails.
+   */
+  suspend fun replaceBrushFamily(family: BrushFamily): Boolean
 
   fun loadBrushFamily(family: BrushFamily): Boolean
 
@@ -277,6 +284,21 @@ constructor(
         Log.e("DefaultBrushGraphRepository", "Failed to import brush from URI: $uriString", e)
         false
       }
+    }
+  }
+
+  override suspend fun replaceBrushFamily(family: BrushFamily): Boolean {
+    return try {
+      val baos = ByteArrayOutputStream()
+      family.encode(baos, textureStore)
+      customBrushDao.saveCustomBrush(
+        CustomBrushEntity(AUTOSAVE_KEY, baos.toByteArray(), id = AUTOSAVE_KEY)
+      )
+      loadBrushFamily(family)
+    } catch (e: Exception) {
+      if (e is CancellationException) throw e
+      Log.e("DefaultBrushGraphRepository", "Failed to replace the brush in the editor", e)
+      false
     }
   }
 
