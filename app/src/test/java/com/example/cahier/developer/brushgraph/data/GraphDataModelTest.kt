@@ -17,11 +17,14 @@
 package com.example.cahier.developer.brushgraph.data
 
 import com.example.cahier.R
+import com.google.common.truth.Truth.assertThat
 import ink.proto.BrushBehavior as ProtoBrushBehavior
 import ink.proto.BrushBehaviorKt
 import ink.proto.BrushPaint as ProtoBrushPaint
 import ink.proto.BrushPaintKt
 import ink.proto.ColorFunction as ProtoColorFunction
+import ink.proto.LinearEasingFunction
+import ink.proto.PredefinedEasingFunction as ProtoPredefinedEasingFunction
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -474,5 +477,65 @@ class GraphDataModelTest {
       listOf(DisplayText.Literal("pencil (085f)")),
       node.data.subtitles(setOf(pencilA, pencilB)),
     )
+  }
+
+  @Test
+  fun subtitles_responseNodePredefinedEaseInOut_returnsEasingName() {
+    val node =
+      GraphNode(
+        id = "1",
+        data =
+          NodeData.Behavior(
+            node =
+              BrushBehaviorKt.node {
+                responseNode = BrushBehaviorKt.responseNode {
+                  predefinedResponseCurve =
+                    ProtoPredefinedEasingFunction.PREDEFINED_EASING_EASE_IN_OUT
+                }
+              }
+          ),
+      )
+
+    assertThat(node.data.subtitles())
+      .containsExactly(DisplayText.Resource(R.string.bg_easing_ease_in_out))
+  }
+
+  @Test
+  fun subtitles_responseNodePredefinedLinear_returnsLinearLabel() {
+    val node =
+      GraphNode(
+        id = "1",
+        data =
+          NodeData.Behavior(
+            node =
+              BrushBehaviorKt.node {
+                responseNode = BrushBehaviorKt.responseNode {
+                  predefinedResponseCurve = ProtoPredefinedEasingFunction.PREDEFINED_EASING_LINEAR
+                }
+              }
+          ),
+      )
+
+    assertThat(node.data.subtitles())
+      .containsExactly(DisplayText.Resource(R.string.bg_easing_linear))
+  }
+
+  @Test
+  fun subtitles_responseNodeCustomLinear_returnsLinearLabel() {
+    val node =
+      GraphNode(
+        id = "1",
+        data =
+          NodeData.Behavior(
+            node =
+              BrushBehaviorKt.node {
+                responseNode = BrushBehaviorKt.responseNode {
+                  linearResponseCurve = LinearEasingFunction.getDefaultInstance()
+                }
+              }
+          ),
+      )
+
+    assertThat(node.data.subtitles()).containsExactly(DisplayText.Resource(R.string.bg_tab_linear))
   }
 }

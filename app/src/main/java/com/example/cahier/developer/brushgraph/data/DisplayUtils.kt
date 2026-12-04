@@ -403,7 +403,11 @@ fun ProtoBrushBehavior.ResponseNode.ResponseCurveCase.displayStringRId(): Int =
   }
 
 fun ProtoBrushBehavior.ResponseNode.displayStringRId(): Int =
-  this.responseCurveCase.displayStringRId()
+  if (hasPredefinedResponseCurve()) {
+    predefinedResponseCurve.displayStringRId()
+  } else {
+    responseCurveCase.displayStringRId()
+  }
 
 fun InputToolType.displayStringRId(): Int =
   when (this) {
