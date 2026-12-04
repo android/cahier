@@ -96,6 +96,8 @@ ksp {
 
 dependencies {
 
+    implementation(libs.androidx.compose.runtime.saveable)
+    implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.activity.compose)
@@ -112,6 +114,12 @@ dependencies {
     implementation(libs.androidx.navigation.compose)
     implementation(libs.androidx.window.core)
     implementation(libs.androidx.foundation)
+
+    // CameraX
+    implementation(libs.androidx.camerax.core)
+    implementation(libs.androidx.camerax.camera2)
+    implementation(libs.androidx.camerax.lifecycle)
+    implementation(libs.androidx.camerax.view)
 
     // Adaptive layouts dependencies
     implementation(libs.material3.adaptive.navigation.suite.android)

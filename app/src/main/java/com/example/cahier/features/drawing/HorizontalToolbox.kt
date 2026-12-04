@@ -36,6 +36,7 @@ import com.example.cahier.features.drawing.viewmodel.DrawingCanvasViewModel
 internal fun HorizontalToolbox(
   drawingCanvasViewModel: DrawingCanvasViewModel,
   imagePickerLauncher: ActivityResultLauncher<PickVisualMediaRequest>,
+  onShowCameraDialog: () -> Unit,
   canUndo: Boolean,
   canRedo: Boolean,
   onUndo: () -> Unit,
@@ -85,9 +86,10 @@ internal fun HorizontalToolbox(
       ToolboxNoteActions(
         drawingCanvasViewModel = drawingCanvasViewModel,
         imagePickerLauncher = imagePickerLauncher,
+        onShowCameraDialog = onShowCameraDialog,
         onExit = onExit,
         onEditActiveBrush = onEditActiveBrush,
-        isVertical = false,
+        isVertical = false
       )
     }
   }

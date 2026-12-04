@@ -257,6 +257,14 @@ constructor(
     addImageWithLocalUri(localFileUri)
   }
 
+  fun deleteImageFiles(uris: List<Uri>) {
+    viewModelScope.launch {
+      uris.onEach {
+        fileHelper.deleteImageFileUri(it)
+      }
+    }
+  }
+
   fun replaceImage(uri: Uri?) {
     viewModelScope.launch { processAndAddImage(uri) }
   }

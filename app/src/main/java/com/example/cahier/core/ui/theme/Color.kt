@@ -44,3 +44,7 @@ val BrushRed: Color = Color(0xFFFF0000)
 val BrushBlue: Color = Color(0xFF0000FF)
 val BrushGreen: Color = Color(0xFF00FF00)
 val BrushYellow: Color = Color(0xFFFFFF00)
+
+// Camera Dialog Colors
+val White : Color = Color(0xFFFFFFFF)
+val GreenLight : Color = Color(0xFF259D6E)

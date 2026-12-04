@@ -85,6 +85,7 @@
     <string name="uploaded_image">Uploaded image</string>
     <string name="uploaded_images">Uploaded images</string>
     <string name="upload_image">Upload image</string>
+    <string name="capture_image">Capture image</string>
 
     <!-- Settings Pane -->
     <string name="notes_role_setting_title">Default notes app</string>
@@ -892,4 +893,16 @@
     <!-- NodeFields Strings -->
     <string name="bg_label_window_size">Window Size (ms)</string>
     <string name="bg_label_upsampling_frequency">Upsampling Frequency (Hz)</string>
+
+    <!-- Camera Dialog Strings -->
+    <string name="need_camera_permission">Turn on camera access to capture photos in the app. You can change this anytime in your device settings.</string>
+    <string name="grant_camera_permission">Grant Camera Permission</string>
+    <string name="camera_close">Close camera</string>
+    <string name="camera_take_photo">Take photo</string>
+    <string name="camera_captured_image_description">Image description</string>
+    <string name="camera_accept">accept</string>
+    <string name="camera_retake">retake</string>
+    <string name="camera_switch">switch</string>
+
+
 </resources>

@@ -127,6 +127,14 @@ constructor(
     }
   }
 
+  fun deleteImageFiles(imageList: List<Uri>) {
+    viewModelScope.launch {
+      imageList.onEach {
+        fileHelper.deleteImageFileUri(it)
+      }
+    }
+  }
+
   suspend fun createShareableUri(imageUriString: String): Uri? {
     val imageFile = imageUriString.toUri().path?.let { File(it) } ?: return null
     return fileHelper.createShareableUri(imageFile)

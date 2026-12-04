@@ -1,5 +1,5 @@
 [versions]
-agp = "9.5.1"
+agp = "9.3.0"
 appcompatV7 = "1.8.0"
 coilCompose = "3.6.3"
 foundation = "1.12.1"
@@ -31,6 +31,7 @@ roomCompiler = "2.8.5"
 material3AdaptiveNavigationSuiteAndroidVersion = "1.4.0"
 inputMotionprediction = "1.0.1"
 protobufPlugin = "0.10.1"
+camerax = "1.7.0"
 
 # AI Brush Designer CLI
 
@@ -49,6 +50,8 @@ robolectric = "4.18"
 roborazzi = "1.79.0"
 truth = "1.4.5"
 testParameterInjector = "1.25"
+ui = "1.10.0"
+runtimeSaveable = "1.10.0"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -101,6 +104,11 @@ androidx-input-motionprediction = { group = "androidx.input", name = "input-moti
 androidx-ink-authoring-compose = { group = "androidx.ink", name = "ink-authoring-compose", version.ref = "ink" }
 androidx-ink-brush-compose = { group = "androidx.ink", name = "ink-brush-compose", version.ref = "ink" }
 androidx-ink-geometry-compose = { group = "androidx.ink", name = "ink-geometry-compose", version.ref = "ink" }
+# CameraX
+androidx-camerax-core = { group = "androidx.camera", name = "camera-core", version.ref = "camerax" }
+androidx-camerax-camera2 = { group = "androidx.camera", name = "camera-camera2", version.ref = "camerax" }
+androidx-camerax-lifecycle = { group = "androidx.camera", name = "camera-lifecycle", version.ref = "camerax" }
+androidx-camerax-view = { group = "androidx.camera", name = "camera-view", version.ref = "camerax" }
 
 # AI Brush Designer CLI
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "kotlinxCoroutines" }
@@ -130,6 +138,8 @@ testparameterinjector = { module = "com.google.testparameterinjector:test-parame
 compose-color-picker-android = { module = "com.godaddy.android.colorpicker:compose-color-picker-android", version.ref = "composeColorPickerAndroid" }
 androidx-compose-material-icons-core = { group = "androidx.compose.material", name = "material-icons-core" }
 androidx-compose-material-icons-extended = { group = "androidx.compose.material", name = "material-icons-extended" }
+androidx-compose-ui = { group = "androidx.compose.ui", name = "ui", version.ref = "ui" }
+androidx-compose-runtime-saveable = { group = "androidx.compose.runtime", name = "runtime-saveable", version.ref = "runtimeSaveable" }
 
 [plugins]
 androidApplication = { id = "com.android.application", version.ref = "agp" }

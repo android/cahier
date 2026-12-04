@@ -82,6 +82,7 @@ import com.example.cahier.core.ui.DrawingSurface
 import com.example.cahier.core.ui.FocusedFieldEnum
 import com.example.cahier.core.ui.LocalTextureStore
 import com.example.cahier.core.ui.theme.CahierAppTheme
+import com.example.cahier.core.utils.CameraDialog
 import com.example.cahier.core.utils.createDropTarget
 import com.example.cahier.features.drawing.viewmodel.DrawingCanvasViewModel
 import kotlinx.coroutines.Job
@@ -98,10 +99,10 @@ fun DrawingCanvas(
   val uiState by drawingCanvasViewModel.uiState.collectAsStateWithLifecycle()
   var showConfirmationDialog by rememberSaveable { mutableStateOf(false) }
   var pendingImageUri by remember { mutableStateOf<Uri?>(null) }
+  var showCameraDialog by rememberSaveable { mutableStateOf(false) }
 
   val imagePickerLauncher =
-    rememberLauncherForActivityResult(contract = ActivityResultContracts.PickVisualMedia()) {
-      uri: Uri? ->
+    rememberLauncherForActivityResult(contract = ActivityResultContracts.PickVisualMedia()) { uri: Uri? ->
       uri?.let {
         if (uiState.note.imageUriList?.isNotEmpty() == true) {
           pendingImageUri = it
@@ -128,6 +129,23 @@ fun DrawingCanvas(
     )
   }
 
+  if (showCameraDialog) {
+    CameraDialog(
+      onImageCaptured = { imgUri ->
+        if (uiState.note.imageUriList?.isNotEmpty() == true) {
+          pendingImageUri = imgUri
+          showConfirmationDialog = true
+        } else {
+          drawingCanvasViewModel.processAndAddImageFromPicker(imgUri)
+        }
+      },
+      onDismissRequest = { imageList ->
+        drawingCanvasViewModel.deleteImageFiles(imageList)
+        showCameraDialog = false
+      }
+    )
+  }
+
   Column(
     modifier = modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()
   ) {
@@ -135,8 +153,9 @@ fun DrawingCanvas(
     DrawingCanvasContent(
       drawingCanvasViewModel = drawingCanvasViewModel,
       imagePickerLauncher = imagePickerLauncher,
+      onShowCameraDialog = { showCameraDialog = true },
       onNavigateUp = navigateUp,
-      navigateToBrushGraph = navigateToBrushGraph,
+      navigateToBrushGraph = navigateToBrushGraph
     )
   }
 }
@@ -188,6 +207,7 @@ private fun DrawingCanvasTopBar(
 private fun DrawingCanvasContent(
   drawingCanvasViewModel: DrawingCanvasViewModel,
   imagePickerLauncher: ActivityResultLauncher<PickVisualMediaRequest>,
+  onShowCameraDialog: () -> Unit,
   onNavigateUp: () -> Unit,
   navigateToBrushGraph: () -> Unit,
   modifier: Modifier = Modifier,
@@ -219,13 +239,14 @@ private fun DrawingCanvasContent(
       modifier = toolboxModifier,
       drawingCanvasViewModel = drawingCanvasViewModel,
       imagePickerLauncher = imagePickerLauncher,
+      onShowCameraDialog = onShowCameraDialog,
       canUndo = canUndo,
       canRedo = canRedo,
       onUndo = drawingCanvasViewModel::undo,
       onRedo = drawingCanvasViewModel::redo,
       onExit = onNavigateUp,
       onEditActiveBrush = navigateToBrushGraph,
-      onColorPickerClick = { showColorPicker = true },
+      onColorPickerClick = { showColorPicker = true }
     )
 
     BrushesDropdownMenu(
