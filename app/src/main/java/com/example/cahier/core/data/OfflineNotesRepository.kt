@@ -24,7 +24,8 @@ class OfflineNotesRepository(
   private val notesDao: NoteDao,
   private val brushRegistry: BrushRegistry,
   textureStore: CahierTextureBitmapStore,
-) : NotesRepository {
+  private val fileHelper: FileHelper,
+  ) : NotesRepository {
 
   private val converters = Converters(textureStore)
 
@@ -36,7 +37,12 @@ class OfflineNotesRepository(
     return notesDao.addNote(note)
   }
 
-  override suspend fun deleteNote(note: Note) = notesDao.deleteNote(note)
+  override suspend fun deleteNote(note: Note) {
+    notesDao.deleteNote(note)
+    note.imageUriList?.onEach { img ->
+      fileHelper.deleteImageFileUri(img.toUri())
+    }
+  }
 
   override suspend fun updateNote(note: Note) = notesDao.updateNote(note)
 
