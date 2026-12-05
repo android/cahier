@@ -79,8 +79,15 @@ object AppModule {
     @ApplicationContext context: Context,
     customBrushDao: CustomBrushDao,
     textureStore: CahierTextureBitmapStore,
+    fileHelper: FileHelper,
   ): NotesRepository {
-    return OfflineNotesRepository(database.noteDao(), context, customBrushDao, textureStore)
+    return OfflineNotesRepository(
+      database.noteDao(),
+      context,
+      customBrushDao,
+      textureStore,
+      fileHelper
+    )
   }
 
   @Provides

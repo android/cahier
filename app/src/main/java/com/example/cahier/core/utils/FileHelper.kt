@@ -16,6 +16,7 @@
 
 package com.example.cahier.core.utils
 
+import android.content.ContentResolver
 import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri
@@ -98,4 +99,39 @@ class FileHelper(private val context: Context) {
       FileProvider.getUriForFile(context, authority, tempFile)
     }
   }
+
+  /**
+   * Deletes an image referenced by a `file://` or `content://` URI.
+   *
+   * @param imageUri The URI of the image file or content entry to delete.
+   * @return `true` if the target was deleted (or already absent for a file URI), or `false` if
+   * deletion failed or the URI scheme is unsupported.
+   */
+  suspend fun deleteImageFileUri(imageUri: Uri): Boolean {
+    return withContext(Dispatchers.IO) {
+      try {
+        when (imageUri.scheme) {
+          ContentResolver.SCHEME_CONTENT -> {
+            context.contentResolver.delete(imageUri, null, null) > 0
+          }
+
+          ContentResolver.SCHEME_FILE -> {
+            val path = imageUri.path ?: return@withContext false
+            val file = File(path)
+            !file.exists() || file.delete()
+          }
+
+          else -> false
+        }
+      } catch (e: SecurityException) {
+        Log.e("FileHelper", "Permission denied deleting URI: $imageUri", e)
+        false
+      } catch (e: Exception) {
+        Log.e("FileHelper", "Failed to delete URI: $imageUri", e)
+        false
+      }
+    }
+  }
+
+
 }
