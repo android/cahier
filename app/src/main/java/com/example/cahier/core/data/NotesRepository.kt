@@ -29,7 +29,7 @@ interface NotesRepository {
   /** Insert note in the data source */
   suspend fun addNote(note: Note): Long
 
-  /** Delete note from the data source */
+  /** Delete note from the data source and cleanup related file(s) from storage */
   suspend fun deleteNote(note: Note)
 
   /** Update note in the data source */
