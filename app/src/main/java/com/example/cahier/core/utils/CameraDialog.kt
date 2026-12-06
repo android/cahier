@@ -2,9 +2,13 @@ package com.example.cahier.core.utils
 
 
 import android.Manifest
+import android.app.Activity
 import android.content.Context
+import android.content.ContextWrapper
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.provider.Settings
 import android.util.Log
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -32,8 +36,12 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.FlipCameraAndroid
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonColors
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -59,6 +67,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -70,16 +79,13 @@ import com.example.cahier.core.ui.theme.White
 import kotlinx.coroutines.awaitCancellation
 import java.io.File
 import java.util.UUID
+import androidx.core.net.toUri
 
 
-private val BUTTON_BACKGROUND_COLOR = White
-private val BUTTON_ICON_TINT_COLOR = GreenLight
-private val CAMERA_BACKGROUND_COLOR = Color.DarkGray
-
-private val BUTTON_SIZE_MEDIUM = 70.dp
-private val ICON_SIZE_MEDIUM = 40.dp
-private val BUTTON_SIZE_SMALL = 35.dp
-private val ICON_SIZE_SMALL = 24.dp
+private enum class ButtonSize(val bodySize: Dp, val iconSize: Dp) {
+    MEDIUM(bodySize = 72.dp, iconSize = 42.dp),
+    SMALL(bodySize = 48.dp, iconSize = 28.dp),
+}
 
 private val SCREEN_EDGE_PADDING = 24.dp
 private val BOTTOM_CONTROLS_PADDING = 40.dp
@@ -91,14 +97,14 @@ private const val CAMERA_DIALOG_TAG = "CameraDialogTag"
 // Uri isn't a primitive, so the discard list is stored as strings to survive process death.
 private val UriListSaver = listSaver<MutableList<Uri>, String>(
     save = { list -> list.map { it.toString() } },
-    restore = { saved -> saved.map { Uri.parse(it) }.toMutableList() }
+    restore = { saved -> saved.map { it.toUri() }.toMutableList() }
 )
 
 
 @Composable
 fun CameraDialog(
     onImageCaptured: (Uri) -> Unit,
-    onDismissRequest: (List<Uri>) -> Unit
+    onDismissRequest: (List<Uri>) -> Unit,
 ) {
     // Cache files the caller must delete. Saveable so a rotation can't orphan them.
     val discardedUris = rememberSaveable(saver = UriListSaver) { mutableListOf<Uri>() }
@@ -113,13 +119,13 @@ fun CameraDialog(
         },
         properties = DialogProperties(
             dismissOnBackPress = false,
-            usePlatformDefaultWidth = false
+            usePlatformDefaultWidth = false,
         )
     ) {
         CameraDialogContent(
             modifier = Modifier
                 .fillMaxSize()
-                .background(CAMERA_BACKGROUND_COLOR),
+                .background(MaterialTheme.colorScheme.onSecondaryFixed),
             capturedUri = pendingUri,
             onPhotoTaken = { pendingUri = it },
             onAccept = { uri ->
@@ -146,7 +152,7 @@ private fun CameraDialogContent(
     onPhotoTaken: (Uri) -> Unit,
     onAccept: (Uri) -> Unit,
     onRetake: () -> Unit,
-    onClose: () -> Unit
+    onClose: () -> Unit,
 ) {
     val context = LocalContext.current
 
@@ -155,15 +161,22 @@ private fun CameraDialogContent(
 
     var hasPermission by remember { mutableStateOf(context.hasCameraPermission()) }
 
+    // True once the system will no longer show the permission dialog ("Don't ask again").
+    // From then on only the app's Settings screen can grant the permission.
+    var isPermanentlyDenied by remember { mutableStateOf(false) }
+
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
         hasPermission = granted
+        isPermanentlyDenied = !granted && !context.shouldShowCameraRationale()
     }
 
     // The user may grant the permission in system Settings and come back to the dialog.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         hasPermission = context.hasCameraPermission()
+        if (hasPermission)
+            isPermanentlyDenied = false
     }
 
     LaunchedEffect(Unit) {
@@ -182,18 +195,21 @@ private fun CameraDialogContent(
     when {
         !hasPermission -> NoPermissionBox(
             modifier = modifier,
+            isPermanentlyDenied = isPermanentlyDenied,
             onBtnClicked = {
-                permissionLauncher.launch(Manifest.permission.CAMERA)
-            }
+                if (isPermanentlyDenied) {
+                    context.openAppSettings()
+                } else {
+                    permissionLauncher.launch(Manifest.permission.CAMERA)
+                }
+            },
         )
 
         capturedUri != null -> ReviewContent(
             modifier = modifier,
             uri = capturedUri,
-            onAccept = {
-                onAccept(capturedUri)
-            },
-            onRetake = onRetake
+            onAccept = { onAccept(capturedUri) },
+            onRetake = onRetake,
         )
 
         else -> CaptureContent(
@@ -201,7 +217,7 @@ private fun CameraDialogContent(
             useFrontCamera = useFrontCamera,
             onSwitchCamera = { useFrontCamera = !useFrontCamera },
             onPhotoTaken = onPhotoTaken,
-            onClose = onClose
+            onClose = onClose,
         )
     }
 }
@@ -243,17 +259,11 @@ private fun CaptureContent(
     var isCapturing by remember { mutableStateOf(false) }
 
     Box(modifier) {
-        if (isInspecting) {
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .background(Color.Black)
-            )
-        } else {
+        if (!isInspecting) {
             LiveCameraPreview(
                 imageCapture = imageCapture,
                 cameraSelector = cameraSelector,
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier.fillMaxSize(),
             )
         }
 
@@ -261,34 +271,31 @@ private fun CaptureContent(
             CircleButtonWithIcon(
                 icon = Icons.Default.FlipCameraAndroid,
                 contentDescription = stringResource(R.string.camera_switch),
-                buttonSize = BUTTON_SIZE_SMALL,
-                iconSize = ICON_SIZE_SMALL,
+                buttonSize = ButtonSize.SMALL,
                 onClick = {
                     if (!isCapturing)
                         onSwitchCamera()
                 },
                 modifier = Modifier
                     .align(Alignment.TopStart)
-                    .padding(SCREEN_EDGE_PADDING)
+                    .padding(SCREEN_EDGE_PADDING),
             )
         }
 
         CircleButtonWithIcon(
             icon = Icons.Default.Close,
             contentDescription = stringResource(R.string.camera_close),
-            buttonSize = BUTTON_SIZE_SMALL,
-            iconSize = ICON_SIZE_SMALL,
+            buttonSize = ButtonSize.SMALL,
             onClick = onClose,
             modifier = Modifier
                 .align(Alignment.TopEnd)
-                .padding(SCREEN_EDGE_PADDING)
+                .padding(SCREEN_EDGE_PADDING),
         )
 
         CircleButtonWithIcon(
             icon = Icons.Default.CameraAlt,
             contentDescription = stringResource(R.string.camera_take_photo),
-            buttonSize = BUTTON_SIZE_MEDIUM,
-            iconSize = ICON_SIZE_MEDIUM,
+            buttonSize = ButtonSize.MEDIUM,
             onClick = {
                 if (!isCapturing) {
                     isCapturing = true
@@ -305,7 +312,7 @@ private fun CaptureContent(
             },
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = BOTTOM_CONTROLS_PADDING)
+                .padding(bottom = BOTTOM_CONTROLS_PADDING),
         )
     }
 }
@@ -321,28 +328,26 @@ private fun ReviewContent(
         AsyncImage(
             model = uri,
             contentDescription = stringResource(R.string.camera_captured_image_description),
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier.fillMaxSize(),
         )
 
         Row(
             horizontalArrangement = Arrangement.spacedBy(CONTROLS_SPACING),
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = BOTTOM_CONTROLS_PADDING)
+                .padding(bottom = BOTTOM_CONTROLS_PADDING),
         ) {
             CircleButtonWithIcon(
                 icon = Icons.Default.Check,
                 contentDescription = stringResource(R.string.camera_accept),
-                buttonSize = BUTTON_SIZE_MEDIUM,
-                iconSize = ICON_SIZE_MEDIUM,
-                onClick = onAccept
+                buttonSize = ButtonSize.MEDIUM,
+                onClick = onAccept,
             )
             CircleButtonWithIcon(
                 icon = Icons.Default.Refresh,
                 contentDescription = stringResource(R.string.camera_retake),
-                buttonSize = BUTTON_SIZE_MEDIUM,
-                iconSize = ICON_SIZE_MEDIUM,
-                onClick = onRetake
+                buttonSize = ButtonSize.MEDIUM,
+                onClick = onRetake,
             )
         }
     }
@@ -351,21 +356,28 @@ private fun ReviewContent(
 @Composable
 private fun NoPermissionBox(
     modifier: Modifier,
+    isPermanentlyDenied: Boolean,
     onBtnClicked: () -> Unit
 ) {
+    val btnText = if (isPermanentlyDenied) R.string.camera_open_settings
+    else R.string.grant_camera_permission
+
+    val captionText = if (isPermanentlyDenied) R.string.camera_permission_blocked
+    else R.string.need_camera_permission
+
     Column(
         modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
+        verticalArrangement = Arrangement.Center,
     ) {
         Button(onClick = onBtnClicked) {
-            Text(stringResource(R.string.grant_camera_permission))
+            Text(stringResource(btnText))
         }
         Text(
-            text = stringResource(R.string.need_camera_permission),
-            modifier = Modifier.padding(start = 40.dp, top = 32.dp, end = 40.dp),
-            color = Color.LightGray,
-            textAlign = TextAlign.Center
+            text = stringResource(captionText),
+            modifier = Modifier.padding(horizontal = 40.dp, vertical = 24.dp),
+            color = MaterialTheme.colorScheme.secondaryFixed,
+            textAlign = TextAlign.Center,
         )
     }
 }
@@ -376,7 +388,7 @@ private fun NoPermissionBox(
 private fun LiveCameraPreview(
     imageCapture: ImageCapture,
     cameraSelector: CameraSelector,
-    modifier: Modifier
+    modifier: Modifier,
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -390,7 +402,12 @@ private fun LiveCameraPreview(
             surfaceProvider = previewView.surfaceProvider
         }
         try {
-            cameraProvider.bindToLifecycle(lifecycleOwner, cameraSelector, preview, imageCapture)
+            cameraProvider.bindToLifecycle(
+                lifecycleOwner,
+                cameraSelector,
+                preview,
+                imageCapture
+            )
             awaitCancellation()
         } finally {
             cameraProvider.unbind(preview, imageCapture)
@@ -407,7 +424,7 @@ private fun takePhoto(
     context: Context,
     imageCapture: ImageCapture,
     onSaved: (Uri) -> Unit,
-    onFailure: () -> Unit
+    onFailure: () -> Unit,
 ) {
     val photoFile = File(context.cacheDir, "img_${UUID.randomUUID()}.jpg")
     val outputOptions = ImageCapture.OutputFileOptions.Builder(photoFile).build()
@@ -429,33 +446,61 @@ private fun takePhoto(
     )
 }
 
+// ── Permission helpers ──────────────────────────────────────────────────────
+
 private fun Context.hasCameraPermission(): Boolean =
     ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) ==
             PackageManager.PERMISSION_GRANTED
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
+
+/** Returns true when no Activity is found, so the button simply asks again. */
+private fun Context.shouldShowCameraRationale(): Boolean {
+    val activity = findActivity() ?: return true
+    return ActivityCompat.shouldShowRequestPermissionRationale(
+        activity,
+        Manifest.permission.CAMERA
+    )
+}
+
+/** Opens this app's page in system Settings, where the user can allow the camera. */
+private fun Context.openAppSettings() {
+    val intent = Intent(
+        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+        "package:$packageName".toUri()
+    )
+    if (findActivity() == null)
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
+    startActivity(intent)
+}
 
 // ── Shared components ───────────────────────────────────────────────────────
 
 @Composable
 private fun CircleButtonWithIcon(
     icon: ImageVector,
+    buttonSize: ButtonSize,
     contentDescription: String,
-    buttonSize: Dp,
-    iconSize: Dp,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier= Modifier,
 ) {
-    IconButton(
+    FilledIconButton(
         onClick = onClick,
-        modifier = modifier
-            .size(buttonSize)
-            .clip(CircleShape)
-            .background(BUTTON_BACKGROUND_COLOR)
+        modifier = modifier.size(buttonSize.bodySize),
+        colors = IconButtonDefaults.filledIconButtonColors(
+            containerColor = MaterialTheme.colorScheme.primaryFixed,
+            contentColor = MaterialTheme.colorScheme.onPrimaryFixedVariant,
+        ),
     ) {
         Icon(
             imageVector = icon,
             contentDescription = contentDescription,
-            modifier = Modifier.size(iconSize),
-            tint = BUTTON_ICON_TINT_COLOR
+            modifier = Modifier.size(buttonSize.iconSize),
         )
     }
 }
@@ -466,25 +511,21 @@ private fun CircleButtonWithIcon(
 @Composable
 private fun CircleButtonWithIconPreview() {
     Row(
-        modifier = Modifier
-            .background(CAMERA_BACKGROUND_COLOR)
-            .padding(16.dp),
+        modifier = Modifier.padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(24.dp)
     ) {
         CircleButtonWithIcon(
             icon = Icons.Default.CameraAlt,
             contentDescription = stringResource(R.string.camera_take_photo),
-            buttonSize = BUTTON_SIZE_MEDIUM,
-            iconSize = ICON_SIZE_MEDIUM,
-            onClick = {}
+            buttonSize = ButtonSize.MEDIUM,
+            onClick = {},
         )
         CircleButtonWithIcon(
             icon = Icons.Default.Close,
             contentDescription = stringResource(R.string.camera_close),
-            buttonSize = BUTTON_SIZE_SMALL,
-            iconSize = ICON_SIZE_SMALL,
-            onClick = {}
+            buttonSize = ButtonSize.SMALL,
+            onClick = {},
         )
     }
 }
@@ -493,25 +534,31 @@ private fun CircleButtonWithIconPreview() {
 @Composable
 private fun NoPermissionBoxPreview() {
     NoPermissionBox(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(CAMERA_BACKGROUND_COLOR),
-        onBtnClicked = {}
+        modifier = Modifier.fillMaxSize(),
+        isPermanentlyDenied = false,
+        onBtnClicked = {},
     )
 }
 
+@ComposePreview
+@Composable
+private fun NoPermissionBoxPermanentlyDeniedPreview() {
+    NoPermissionBox(
+        modifier = Modifier.fillMaxSize(),
+        isPermanentlyDenied = true,
+        onBtnClicked = {},
+    )
+}
 
 @ComposePreview
 @Composable
 private fun CaptureContentPreview() {
     CaptureContent(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(CAMERA_BACKGROUND_COLOR),
-        useFrontCamera = false,
+        modifier = Modifier.fillMaxSize(),
+        useFrontCamera = true,
         onSwitchCamera = {},
         onPhotoTaken = {},
-        onClose = {}
+        onClose = {},
     )
 }
 
@@ -519,12 +566,9 @@ private fun CaptureContentPreview() {
 @Composable
 private fun ReviewContentPreview() {
     ReviewContent(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(CAMERA_BACKGROUND_COLOR),
+        modifier = Modifier.fillMaxSize(),
         uri = Uri.EMPTY,
         onAccept = {},
-        onRetake = {}
+        onRetake = {},
     )
 }
-

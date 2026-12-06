@@ -102,7 +102,8 @@ fun DrawingCanvas(
   var showCameraDialog by rememberSaveable { mutableStateOf(false) }
 
   val imagePickerLauncher =
-    rememberLauncherForActivityResult(contract = ActivityResultContracts.PickVisualMedia()) { uri: Uri? ->
+    rememberLauncherForActivityResult(contract = ActivityResultContracts.PickVisualMedia()) {
+      uri: Uri? ->
       uri?.let {
         if (uiState.note.imageUriList?.isNotEmpty() == true) {
           pendingImageUri = it

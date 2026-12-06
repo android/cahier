@@ -902,6 +902,7 @@
     <string name="camera_accept">accept</string>
     <string name="camera_retake">retake</string>
     <string name="camera_switch">switch</string>
-
+    <string name="camera_open_settings">Open settings</string>
+    <string name="camera_permission_blocked">Camera access is turned off for this app. Open Settings, tap Permissions, then allow Camera to take photos.</string>
 
 </resources>

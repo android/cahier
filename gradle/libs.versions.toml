@@ -1,5 +1,5 @@
 [versions]
-agp = "9.3.0"
+agp = "9.5.1"
 appcompatV7 = "1.8.0"
 coilCompose = "3.6.3"
 foundation = "1.12.1"

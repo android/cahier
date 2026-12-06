@@ -80,7 +80,7 @@ internal fun VerticalToolbox(
         onShowCameraDialog = onShowCameraDialog,
         onExit = onExit,
         onEditActiveBrush = onEditActiveBrush,
-        isVertical = true
+        isVertical = true,
       )
     }
   }
