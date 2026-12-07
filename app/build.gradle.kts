@@ -19,7 +19,7 @@ plugins {
   alias(libs.plugins.androidApplication)
   alias(libs.plugins.ksp)
   alias(libs.plugins.roborazzi)
-  id("org.jetbrains.kotlin.plugin.compose") version "2.4.21"
+  id("org.jetbrains.kotlin.plugin.compose") version "2.5.0"
   id("kotlin-parcelize")
   kotlin("plugin.serialization")
   id("com.google.dagger.hilt.android")
@@ -165,6 +165,13 @@ dependencies {
   implementation(libs.hilt.android)
   ksp(libs.hilt.android.compiler)
   implementation(libs.androidx.hilt.navigation.compose)
+  // Hilt's annotation processor can lag behind new Kotlin metadata versions. Constrain
+  // kotlin-metadata-jvm to at least the project's Kotlin version so Hilt can read classes
+  // compiled by newer Kotlin releases.
+  constraints {
+    ksp("org.jetbrains.kotlin:kotlin-metadata-jvm:${libs.versions.kotlin.get()}")
+    kspAndroidTest("org.jetbrains.kotlin:kotlin-metadata-jvm:${libs.versions.kotlin.get()}")
+  }
 
   // Coil
   implementation(libs.coil.compose)
