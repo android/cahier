@@ -111,7 +111,10 @@ object BrushFamilyConverter {
 
     val paintEdges =
       coatData.paintPortIds.mapNotNull { portId -> inputs.find { it.toPortId == portId } }
-    if (paintEdges.isEmpty()) {
+    val enabledPaintEdges = paintEdges.filter {
+      context.nodesById[it.fromNodeId]?.isDisabled != true
+    }
+    if (enabledPaintEdges.isEmpty()) {
       throw GraphValidationException(
         displayMessage =
           DisplayText.Resource(R.string.bg_err_coat_missing_paint_input, listOf(coatNode.id)),
@@ -123,7 +126,7 @@ object BrushFamilyConverter {
 
     val builder = ProtoBrushCoat.newBuilder().setTip(tip)
 
-    for (edge in paintEdges) {
+    for (edge in enabledPaintEdges) {
       val paint = createPaint(edge.fromNodeId, context)
       builder.addPaintPreferences(paint)
     }

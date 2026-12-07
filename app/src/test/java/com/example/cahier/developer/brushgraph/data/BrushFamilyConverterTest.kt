@@ -23,6 +23,7 @@ import ink.proto.BrushPaint
 import ink.proto.BrushTip
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -660,6 +661,66 @@ class BrushFamilyConverterTest {
 
     val coat = brushFamily.getCoats(0)
     assertEquals(2, coat.paintPreferencesCount)
+  }
+
+  @Test
+  fun convertIntoProto_coatWithDisabledPaint_leavesOutDisabledPaint() {
+    val graph =
+      BrushGraph(
+        nodes =
+          listOf(
+            GraphNode(id = "family", data = NodeData.Family(coatPortIds = listOf("coat_0"))),
+            GraphNode(
+              id = "coat",
+              data = NodeData.Coat(paintPortIds = listOf("paint_0", "paint_1")),
+            ),
+            GraphNode(id = "tip", data = NodeData.Tip(tip = BrushTip.getDefaultInstance())),
+            GraphNode(id = "paint1", data = NodeData.Paint(BrushPaint.getDefaultInstance())),
+            GraphNode(
+              id = "paint2",
+              data = NodeData.Paint(BrushPaint.getDefaultInstance()),
+              isDisabled = true,
+            ),
+          ),
+        edges =
+          listOf(
+            GraphEdge(fromNodeId = "tip", toNodeId = "coat", toPortId = "tip"),
+            GraphEdge(fromNodeId = "paint1", toNodeId = "coat", toPortId = "paint_0"),
+            GraphEdge(fromNodeId = "paint2", toNodeId = "coat", toPortId = "paint_1"),
+            GraphEdge(fromNodeId = "coat", toNodeId = "family", toPortId = "coat_0"),
+          ),
+      )
+
+    val brushFamily = BrushFamilyConverter.convertIntoProto(graph)
+
+    assertEquals(1, brushFamily.getCoats(0).paintPreferencesCount)
+  }
+
+  @Test
+  fun createCoat_onlyPaintIsDisabled_throwsGraphValidationException() {
+    val coatNode = GraphNode(id = "coat", data = NodeData.Coat(paintPortIds = listOf("paint_0")))
+    val graph =
+      BrushGraph(
+        nodes =
+          listOf(
+            coatNode,
+            GraphNode(id = "tip", data = NodeData.Tip(tip = BrushTip.getDefaultInstance())),
+            GraphNode(
+              id = "paint",
+              data = NodeData.Paint(BrushPaint.getDefaultInstance()),
+              isDisabled = true,
+            ),
+          ),
+        edges =
+          listOf(
+            GraphEdge(fromNodeId = "tip", toNodeId = "coat", toPortId = "tip"),
+            GraphEdge(fromNodeId = "paint", toNodeId = "coat", toPortId = "paint_0"),
+          ),
+      )
+
+    assertThrows(GraphValidationException::class.java) {
+      BrushFamilyConverter.createCoat(coatNode, graph)
+    }
   }
 
   @Test
