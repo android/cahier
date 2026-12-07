@@ -17,12 +17,12 @@ import org.gradle.api.tasks.testing.logging.TestExceptionFormat
 
 plugins {
   alias(libs.plugins.androidApplication)
+  alias(libs.plugins.hiltAndroid)
+  alias(libs.plugins.kotlinCompose)
+  alias(libs.plugins.kotlinSerialization)
   alias(libs.plugins.ksp)
   alias(libs.plugins.roborazzi)
-  id("org.jetbrains.kotlin.plugin.compose") version "2.5.0"
   id("kotlin-parcelize")
-  kotlin("plugin.serialization")
-  id("com.google.dagger.hilt.android")
 }
 
 android {
