@@ -233,6 +233,10 @@ private fun DrawingCanvasContent(
         drawingCanvasViewModel.changeBrush(newBrush)
         brushesMenuExpanded = false
       },
+      onCustomBrushChange = { customBrush ->
+        drawingCanvasViewModel.changeBrush(customBrush)
+        brushesMenuExpanded = false
+      },
       customBrushes = customBrushes,
     )
 

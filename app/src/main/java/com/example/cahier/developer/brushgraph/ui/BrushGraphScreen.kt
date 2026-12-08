@@ -568,6 +568,7 @@ fun BrushGraphScreen(onNavigateUp: () -> Unit, modifier: Modifier = Modifier) {
               onDeleteBrush = { viewModel.clearGraph() },
               onTutorialExitRequested = { showTutorialFinishDialog = true },
               savedBrushes = viewModel.savedPaletteBrushes.collectAsStateWithLifecycle().value,
+              presetBrushes = viewModel.presetBrushes.collectAsStateWithLifecycle().value,
               tutorialStep = viewModel.tutorialStep,
               isTutorialSandboxMode = viewModel.isTutorialSandboxMode,
               onEnterSelectionMode = { viewModel.enterSelectionMode(null) },

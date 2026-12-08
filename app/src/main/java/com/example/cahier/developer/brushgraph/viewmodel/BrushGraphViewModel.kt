@@ -22,16 +22,16 @@ import androidx.compose.ui.graphics.Color
 import androidx.ink.brush.Brush
 import androidx.ink.brush.BrushFamily
 import androidx.ink.brush.StockBrushes
-import androidx.ink.brush.Version
 import androidx.ink.brush.compose.composeColor
 import androidx.ink.brush.compose.createWithComposeColor
-import androidx.ink.storage.decode
 import androidx.ink.storage.encode
 import androidx.ink.strokes.Stroke
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.cahier.R
+import com.example.cahier.core.data.BrushRegistry
 import com.example.cahier.core.data.CahierTextureBitmapStore
+import com.example.cahier.core.data.CustomBrush
 import com.example.cahier.core.data.CustomBrushDao
 import com.example.cahier.core.data.CustomBrushEntity
 import com.example.cahier.core.di.IoDispatcher
@@ -49,7 +49,6 @@ import ink.proto.BrushBehavior.Node.NodeCase as ProtoNodeCase
 import ink.proto.BrushPaint as ProtoBrushPaint
 import ink.proto.BrushTip as ProtoBrushTip
 import ink.proto.ColorFunction as ProtoColorFunction
-import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineDispatcher
@@ -59,6 +58,8 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -71,6 +72,7 @@ class BrushGraphViewModel
 @Inject
 constructor(
   private val customBrushDao: CustomBrushDao,
+  private val brushRegistry: BrushRegistry,
   private val textureStore: CahierTextureBitmapStore,
   private val repository: BrushGraphRepository,
   @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
@@ -80,6 +82,16 @@ constructor(
   val savedPaletteBrushes: StateFlow<List<CustomBrushEntity>> =
     customBrushDao
       .getAllCustomBrushes()
+      .stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = emptyList(),
+      )
+
+  /** The brushes that ship with the app. Empty until they have been decoded. */
+  val presetBrushes: StateFlow<List<CustomBrush>> =
+    flow { emit(brushRegistry.getPresets()) }
+      .flowOn(ioDispatcher)
       .stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),
@@ -612,24 +624,17 @@ constructor(
     updateAllTextureIds()
   }
 
+  /** Loads the user brush that [entity] holds into the graph. */
   fun loadFromPalette(entity: CustomBrushEntity) {
     viewModelScope.launch(ioDispatcher) {
-      try {
-        val family =
-          BrushFamily.decode(
-            ByteArrayInputStream(entity.brushBytes),
-            maxVersion = Version.DEVELOPMENT,
-          ) { id: String, bitmap: Bitmap? ->
-            bitmap?.let { loadTexture(id, it) }
-            id
-          }
-
-        withContext(Dispatchers.Main) { loadBrushFamily(family) }
-      } catch (e: Exception) {
-        postDebug(
-          DisplayText.Resource(R.string.bg_err_load, listOf(e.message ?: e.javaClass.simpleName))
-        )
+      val userBrush = brushRegistry.getUserBrush(entity.id)
+      if (userBrush == null) {
+        postDebug(DisplayText.Resource(R.string.bg_err_load, listOf(entity.name)))
+        return@launch
       }
+      // Decoding the brush can have added its textures to the texture store.
+      updateAllTextureIds()
+      withContext(Dispatchers.Main) { loadBrushFamily(userBrush.brushFamily) }
     }
   }
 

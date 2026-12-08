@@ -18,8 +18,6 @@ package com.example.cahier.features.drawing.viewmodel
 
 import android.annotation.SuppressLint
 import android.content.Context
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Matrix
@@ -37,14 +35,12 @@ import androidx.core.net.toUri
 import androidx.ink.brush.Brush
 import androidx.ink.brush.BrushFamily
 import androidx.ink.brush.StockBrushes
-import androidx.ink.brush.Version
 import androidx.ink.brush.compose.composeColor
 import androidx.ink.brush.compose.copyWithComposeColor
 import androidx.ink.brush.compose.createWithComposeColor
 import androidx.ink.geometry.AffineTransform
 import androidx.ink.geometry.Intersection.intersects
 import androidx.ink.rendering.android.canvas.CanvasStrokeRenderer
-import androidx.ink.storage.decode
 import androidx.ink.storage.encode
 import androidx.ink.strokes.ExperimentalInkEraserApi
 import androidx.ink.strokes.Stroke
@@ -55,13 +51,13 @@ import coil3.ImageLoader
 import coil3.request.ImageRequest
 import coil3.request.allowHardware
 import coil3.toBitmap
-import com.example.cahier.R
 import com.example.cahier.core.data.AUTOSAVE_KEY
+import com.example.cahier.core.data.BrushRegistry
+import com.example.cahier.core.data.CahierStroke
 import com.example.cahier.core.data.CahierTextureBitmapStore
 import com.example.cahier.core.data.CustomBrush
 import com.example.cahier.core.data.CustomBrushDao
 import com.example.cahier.core.data.CustomBrushEntity
-import com.example.cahier.core.data.CustomBrushes
 import com.example.cahier.core.data.Note
 import com.example.cahier.core.data.NotesRepository
 import com.example.cahier.core.di.ApplicationScope
@@ -72,11 +68,8 @@ import com.example.cahier.core.ui.CahierUiState
 import com.example.cahier.core.utils.FileHelper
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
-import ink.proto.BrushFamily as ProtoBrushFamily
-import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.util.concurrent.atomic.AtomicLong
-import java.util.zip.GZIPInputStream
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -103,6 +96,7 @@ constructor(
   val fileHelper: FileHelper,
   private val imageLoader: ImageLoader,
   private val customBrushDao: CustomBrushDao,
+  private val brushRegistry: BrushRegistry,
   val textureStore: CahierTextureBitmapStore,
   @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
   @DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher,
@@ -142,6 +136,9 @@ constructor(
   private val _selectedBrush = MutableStateFlow(_defaultBrush.value)
   val currentBrush: StateFlow<Brush> = _selectedBrush.asStateFlow()
 
+  /** The ID of the selected brush if it is a preset or a user brush. Null for a stock brush. */
+  private var selectedCustomBrushId: String? = null
+
   private val _isEraserMode = MutableStateFlow(false)
   val isEraserMode: StateFlow<Boolean> = _isEraserMode.asStateFlow()
 
@@ -151,13 +148,13 @@ constructor(
   private val eraserBrushFamily = BrushFamily()
 
   /** History of document snapshots, with the latest document on top (`last()`). */
-  private val documentStack = ArrayDeque(listOf(emptyList<Stroke>()))
+  private val documentStack = ArrayDeque(listOf(emptyList<CahierStroke>()))
 
   /** Pending document edits. */
   private val pendingEdits = ArrayDeque<DocumentEdit>()
 
   /** Redo stack of documents and edits. */
-  private val redoDocuments = ArrayDeque<List<Stroke>>()
+  private val redoDocuments = ArrayDeque<List<CahierStroke>>()
   private val redoEdits = ArrayDeque<DocumentEdit>()
 
   /** Wakes the worker coroutine started to handle pending edits. */
@@ -205,7 +202,7 @@ constructor(
 
     note.clientBrushFamilyId?.let { restoreSavedBrush(it) }
 
-    _uiState.update { it.copy(note = note, strokes = initialStrokes) }
+    _uiState.update { it.copy(note = note, strokes = initialStrokes.map(CahierStroke::stroke)) }
     pendingEdits.clear()
     redoDocuments.clear()
     redoEdits.clear()
@@ -219,7 +216,8 @@ constructor(
       // Custom brushes load asynchronously, so wait for them before looking up the saved brush.
       val brushes = customBrushes.first { it.isNotEmpty() }
       if (isBrushSelectedInSession) return@launch
-      val customBrush = brushes.find { it.name == brushId } ?: return@launch
+      val customBrush = brushes.find { it.id == brushId } ?: return@launch
+      selectedCustomBrushId = customBrush.id
       _selectedBrush.update { it.copy(family = customBrush.brushFamily) }
     }
   }
@@ -306,9 +304,9 @@ constructor(
 
   /** Returns the current document with each pending edit drawn on top, in order. */
   private fun computeRenderedStrokes(): List<Stroke> =
-    pendingEdits.fold(documentStack.last()) { strokes, edit ->
+    pendingEdits.fold(documentStack.last().map(CahierStroke::stroke)) { strokes, edit ->
       when (edit) {
-        is DocumentEdit.Add -> strokes + edit.strokes
+        is DocumentEdit.Add -> strokes + edit.strokes.map(CahierStroke::stroke)
         // The mask is painted in the background color, so it looks like the finished erase.
         is DocumentEdit.Erase -> strokes + edit.mask
         DocumentEdit.Clear -> emptyList()
@@ -316,8 +314,8 @@ constructor(
     }
 
   /** Publishes [document] to [uiState] and saves it to the note. */
-  private fun saveDocument(document: List<Stroke>) {
-    _uiState.update { it.copy(strokes = document) }
+  private fun saveDocument(document: List<CahierStroke>) {
+    _uiState.update { it.copy(strokes = document.map(CahierStroke::stroke)) }
     saveStrokes(document)
   }
 
@@ -411,10 +409,8 @@ constructor(
    * delay drawing and the save still finishes if the screen closes. Saves run one at a time, and a
    * save is skipped if a newer one was requested while it waited.
    */
-  private fun saveStrokes(strokes: List<Stroke>) {
-    val currentBrushFamily = strokes.lastOrNull()?.brush?.family
-    val clientBrushFamilyId =
-      _customBrushes.value.find { it.brushFamily == currentBrushFamily }?.name
+  private fun saveStrokes(strokes: List<CahierStroke>) {
+    val clientBrushFamilyId = strokes.lastOrNull()?.customBrushId
     val request = latestSaveRequestId.incrementAndGet()
     applicationScope.launch {
       saveMutex.withLock {
@@ -436,22 +432,44 @@ constructor(
 
   @UiThread
   fun onStrokesFinished(finishedStrokes: List<Stroke>) {
-    val drawn = mutableListOf<Stroke>()
+    val drawn = mutableListOf<CahierStroke>()
     for (stroke in finishedStrokes) {
       if (stroke.isEraserStroke()) {
         if (drawn.isNotEmpty()) enqueueEdit(DocumentEdit.Add(drawn.toList()))
         drawn.clear()
         enqueueEdit(DocumentEdit.Erase(stroke))
       } else {
-        drawn += stroke
+        drawn += CahierStroke(stroke, customBrushIdOf(stroke))
       }
     }
     if (drawn.isNotEmpty()) enqueueEdit(DocumentEdit.Add(drawn.toList()))
   }
 
+  /**
+   * Returns the ID of the preset or user brush that [stroke] was drawn with, or null if it was
+   * drawn with a stock brush.
+   *
+   * A stroke is drawn with the brush that was selected when it started. The selection can change
+   * before the stroke is finished. So the ID of the selected brush is used only if the stroke has
+   * the content of the selected brush. Otherwise the brush is found by its content.
+   */
+  private fun customBrushIdOf(stroke: Stroke): String? {
+    val brushFamily = stroke.brush.family
+    if (brushFamily == _selectedBrush.value.family) return selectedCustomBrushId
+    return _customBrushes.value.find { it.brushFamily == brushFamily }?.id
+  }
+
+  /** Selects a preset or a user brush. */
+  fun changeBrush(customBrush: CustomBrush) {
+    changeBrush(customBrush.brushFamily)
+    selectedCustomBrushId = customBrush.id
+  }
+
+  /** Selects a stock brush. */
   fun changeBrush(brushFamily: BrushFamily) {
     setEraserMode(false)
     isBrushSelectedInSession = true
+    selectedCustomBrushId = null
     _selectedBrush.update { currentBrush ->
       val newBrush = currentBrush.copy(family = brushFamily)
       val colorToApply =
@@ -466,8 +484,10 @@ constructor(
     }
   }
 
+  /** Selects a stock brush and sets its size. */
   fun changeBrushAndSize(brushFamily: BrushFamily, size: Float) {
     isBrushSelectedInSession = true
+    selectedCustomBrushId = null
     _selectedBrush.update { currentBrush ->
       val newBrush = currentBrush.copy(family = brushFamily, size = size)
       val colorToApply =
@@ -563,57 +583,7 @@ constructor(
 
   private fun loadCustomBrushes() {
     viewModelScope.launch(ioDispatcher) {
-      val builtInBrushes = CustomBrushes.getBrushes(context, textureStore)
-
-      val decodedCache = mutableMapOf<String, CustomBrush>()
-
-      customBrushDao.getAllCustomBrushes().collect { dbBrushes ->
-        val currentNames = dbBrushes.map { it.name }.toSet()
-        decodedCache.keys.retainAll(currentNames)
-
-        val userBrushes = dbBrushes.mapNotNull { entity ->
-          decodedCache[entity.name]?.let {
-            return@mapNotNull it
-          }
-
-          try {
-            GZIPInputStream(ByteArrayInputStream(entity.brushBytes)).use { gzip ->
-              val rawProtoBytes = gzip.readBytes()
-              val proto = ProtoBrushFamily.parseFrom(rawProtoBytes)
-
-              proto.textureIdToBitmapMap.forEach { (id, byteString) ->
-                val bitmapBytes = byteString.toByteArray()
-                val bitmap = BitmapFactory.decodeByteArray(bitmapBytes, 0, bitmapBytes.size)
-                if (bitmap != null) {
-                  textureStore.loadTexture(id, bitmap)
-                }
-              }
-            }
-
-            ByteArrayInputStream(entity.brushBytes).use { inputStream ->
-              val family =
-                BrushFamily.decode(inputStream, maxVersion = Version.DEVELOPMENT) {
-                  id: String,
-                  bitmap: Bitmap? ->
-                  bitmap?.let { textureStore.loadTexture(id, bitmap) }
-                  id
-                }
-              CustomBrush(
-                  name = entity.name,
-                  icon = R.drawable.edit_24px,
-                  brushFamily = family,
-                  isRemovable = true,
-                )
-                .also { decodedCache[entity.name] = it }
-            }
-          } catch (e: Exception) {
-            Log.e(TAG, "Error loading textures/brush ${entity.name}", e)
-            null
-          }
-        }
-
-        _customBrushes.value = builtInBrushes + userBrushes
-      }
+      brushRegistry.customBrushes.collect { _customBrushes.value = it }
     }
   }
 
@@ -628,7 +598,7 @@ constructor(
 
 /** An edit operation to the document. */
 private sealed interface DocumentEdit {
-  class Add(val strokes: List<Stroke>) : DocumentEdit
+  class Add(val strokes: List<CahierStroke>) : DocumentEdit
 
   class Erase(val mask: Stroke) : DocumentEdit
 
@@ -641,21 +611,23 @@ private sealed interface DocumentEdit {
  */
 @OptIn(ExperimentalInkEraserApi::class)
 @SuppressLint("RestrictedApi")
-private fun erase(strokes: List<Stroke>, mask: Stroke): List<Stroke> {
+private fun erase(strokes: List<CahierStroke>, mask: Stroke): List<CahierStroke> {
   // TODO(b/562033248): Add a broad-phase intersection check (e.g., via a spatial index on the
   // document) instead of testing every stroke linearly.
-  val firstTouched = strokes.indexOfFirst { isTouched(it, mask) }
+  val firstTouched = strokes.indexOfFirst { isTouched(it.stroke, mask) }
   if (firstTouched < 0) return strokes
 
   val identity = AffineTransform.IDENTITY
   // TODO(b/562033248): Subtract touched strokes in parallel (async per stroke on the default
   // dispatcher, then awaitAll in order).
   return buildList(strokes.size) {
-    for ((i, stroke) in strokes.withIndex()) {
+    for ((i, cahierStroke) in strokes.withIndex()) {
+      val stroke = cahierStroke.stroke
       if (i < firstTouched || (i > firstTouched && !isTouched(stroke, mask))) {
-        add(stroke)
+        add(cahierStroke)
       } else {
-        addAll(stroke.subtract(mask.shape, identity, identity).split(identity, tolerance = 0f))
+        val pieces = stroke.subtract(mask.shape, identity, identity).split(identity, tolerance = 0f)
+        addAll(pieces.map { cahierStroke.copy(stroke = it) })
       }
     }
   }
