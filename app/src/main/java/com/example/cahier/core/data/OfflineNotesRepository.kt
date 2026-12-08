@@ -18,11 +18,13 @@ package com.example.cahier.core.data
 
 import android.content.Context
 import android.graphics.Bitmap
+import androidx.core.net.toUri
 import androidx.ink.brush.BrushFamily
 import androidx.ink.brush.Version
 import androidx.ink.storage.decode
 import androidx.ink.strokes.Stroke
 import com.example.cahier.R
+import com.example.cahier.core.utils.FileHelper
 import java.io.ByteArrayInputStream
 import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.json.Json
@@ -32,6 +34,7 @@ class OfflineNotesRepository(
   private val context: Context,
   private val customBrushDao: CustomBrushDao,
   private val textureStore: CahierTextureBitmapStore,
+  private val fileHelper: FileHelper,
 ) : NotesRepository {
 
   private val converters = Converters()
@@ -44,7 +47,12 @@ class OfflineNotesRepository(
     return notesDao.addNote(note)
   }
 
-  override suspend fun deleteNote(note: Note) = notesDao.deleteNote(note)
+  override suspend fun deleteNote(note: Note) {
+    note.imageUriList?.onEach { img ->
+      fileHelper.deleteImageFileUri(img.toUri())
+    }
+    notesDao.deleteNote(note)
+  }
 
   override suspend fun updateNote(note: Note) = notesDao.updateNote(note)
 
