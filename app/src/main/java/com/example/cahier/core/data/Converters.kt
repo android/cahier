@@ -65,6 +65,7 @@ class Converters {
   }
 
   fun serializeStroke(stroke: Stroke, customBrushes: List<CustomBrush>): String {
+    // TODO(b/562033248): Also persist `stroke.shape`.
     val serializedBrush = serializeBrush(stroke.brush, customBrushes)
     val encodedSerializedInputs =
       ByteArrayOutputStream().use { outputStream ->

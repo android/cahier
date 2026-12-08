@@ -115,15 +115,11 @@ private fun TestCanvas(
         },
     )
     DrawingSurface(
-      strokes = strokeList,
+      strokes = { strokeList },
       canvasStrokeRenderer = strokeRenderer,
       onStrokesFinished = onStrokesAdded,
-      onErase = { _, _ -> },
-      onEraseStart = {},
-      onEraseEnd = {},
       currentBrush = brush,
       onGetNextBrush = onGetNextBrush,
-      isEraserMode = false,
       backgroundImageUri = null,
       onStartDrag = {},
       modifier = Modifier.fillMaxSize(),

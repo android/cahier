@@ -28,6 +28,9 @@ import android.util.Log
 import android.view.DragAndDropPermissions
 import androidx.annotation.UiThread
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color as ComposeColor
 import androidx.core.graphics.createBitmap
 import androidx.core.net.toUri
@@ -40,12 +43,10 @@ import androidx.ink.brush.compose.copyWithComposeColor
 import androidx.ink.brush.compose.createWithComposeColor
 import androidx.ink.geometry.AffineTransform
 import androidx.ink.geometry.Intersection.intersects
-import androidx.ink.geometry.MutableParallelogram
-import androidx.ink.geometry.MutableSegment
-import androidx.ink.geometry.MutableVec
 import androidx.ink.rendering.android.canvas.CanvasStrokeRenderer
 import androidx.ink.storage.decode
 import androidx.ink.storage.encode
+import androidx.ink.strokes.ExperimentalInkEraserApi
 import androidx.ink.strokes.Stroke
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -64,6 +65,7 @@ import com.example.cahier.core.data.CustomBrushes
 import com.example.cahier.core.data.Note
 import com.example.cahier.core.data.NotesRepository
 import com.example.cahier.core.di.ApplicationScope
+import com.example.cahier.core.di.DefaultDispatcher
 import com.example.cahier.core.di.IoDispatcher
 import com.example.cahier.core.navigation.DrawingCanvasDestination
 import com.example.cahier.core.ui.CahierUiState
@@ -78,6 +80,7 @@ import java.util.zip.GZIPInputStream
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -102,6 +105,7 @@ constructor(
   private val customBrushDao: CustomBrushDao,
   val textureStore: CahierTextureBitmapStore,
   @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
+  @DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher,
   @ApplicationScope private val applicationScope: CoroutineScope,
 ) : ViewModel() {
 
@@ -141,11 +145,33 @@ constructor(
   private val _isEraserMode = MutableStateFlow(false)
   val isEraserMode: StateFlow<Boolean> = _isEraserMode.asStateFlow()
 
-  private var previousPoint: MutableVec? = null
-  private val eraserPadding = 50f
+  private var eraserSize = DEFAULT_ERASER_SIZE
+  // TODO(b/562033248): Take the mask color from the theme's canvas background instead of assuming.
+  private val eraserMaskColor = ComposeColor.White
+  private val eraserBrushFamily = BrushFamily()
 
-  private val history = mutableListOf<List<Stroke>>()
-  private var historyIndex = -1
+  /** History of document snapshots, with the latest document on top (`last()`). */
+  private val documentStack = ArrayDeque(listOf(emptyList<Stroke>()))
+
+  /** Pending document edits. */
+  private val pendingEdits = ArrayDeque<DocumentEdit>()
+
+  /** Redo stack of documents and edits. */
+  private val redoDocuments = ArrayDeque<List<Stroke>>()
+  private val redoEdits = ArrayDeque<DocumentEdit>()
+
+  /** Wakes the worker coroutine started to handle pending edits. */
+  private val editsPending = Channel<Unit>(Channel.CONFLATED)
+
+  // Saves run one at a time under saveMutex. Each save gets a new ID from latestSaveRequestId and
+  // only writes if its ID is still the latest, so a stale save never overwrites a newer one.
+  private val saveMutex = Mutex()
+  private val latestSaveRequestId = AtomicLong(0L)
+
+  /** The render state: the current document with the queued edits temporarily drawn on top. */
+  var renderedStrokes: List<Stroke> by mutableStateOf(emptyList())
+    private set
+
   private val _canUndo = MutableStateFlow(false)
   val canUndo: StateFlow<Boolean> = _canUndo.asStateFlow()
   private val _canRedo = MutableStateFlow(false)
@@ -155,11 +181,6 @@ constructor(
   val customBrushes: StateFlow<List<CustomBrush>> = _customBrushes.asStateFlow()
 
   private var isBrushSelectedInSession = false
-
-  // Saves run one at a time under saveMutex. Each save gets a new ID from latestSaveRequestId and
-  // only writes if its ID is still the latest, so a stale save never overwrites a newer one.
-  private val saveMutex = Mutex()
-  private val latestSaveRequestId = AtomicLong(0L)
 
   init {
     viewModelScope.launch {
@@ -174,6 +195,8 @@ constructor(
       }
     }
 
+    viewModelScope.launch { for (unused in editsPending) processPendingEdits() }
+
     loadCustomBrushes()
   }
 
@@ -182,14 +205,13 @@ constructor(
 
     note.clientBrushFamilyId?.let { restoreSavedBrush(it) }
 
-    if (history.isEmpty()) {
-      history.add(initialStrokes)
-      historyIndex = 0
-      updateUndoRedoState()
-      _uiState.update { it.copy(note = note, strokes = initialStrokes) }
-    } else {
-      _uiState.update { it.copy(note = note) }
-    }
+    _uiState.update { it.copy(note = note, strokes = initialStrokes) }
+    pendingEdits.clear()
+    redoDocuments.clear()
+    redoEdits.clear()
+    documentStack.clear()
+    documentStack.addLast(initialStrokes)
+    updateDocumentState(shouldSave = false)
   }
 
   private fun restoreSavedBrush(brushId: String) {
@@ -209,38 +231,94 @@ constructor(
     viewModelScope.launch { noteRepository.updateNote(updatedNote) }
   }
 
-  private fun updateStrokes(newStrokes: List<Stroke>) {
-    if (historyIndex < history.size - 1) {
-      history.subList(historyIndex + 1, history.size).clear()
-    }
-    history.add(newStrokes)
-    historyIndex++
-
-    _uiState.update { it.copy(strokes = newStrokes) }
-    updateUndoRedoState()
+  /** Queues a new edit, discarding everything that could be redone. */
+  @UiThread
+  private fun enqueueEdit(edit: DocumentEdit) {
+    redoDocuments.clear()
+    redoEdits.clear()
+    pendingEdits.addLast(edit)
+    updateDocumentState()
   }
 
-  private fun updateUndoRedoState() {
-    _canUndo.value = historyIndex > 0
-    _canRedo.value = historyIndex < history.size - 1
-  }
-
+  /** Undoes the newest pending edit, or if none is pending, the current document. */
   fun undo() {
-    if (canUndo.value) {
-      historyIndex--
-      _uiState.update { it.copy(strokes = history[historyIndex]) }
-      updateUndoRedoState()
-      saveStrokes()
+    when {
+      pendingEdits.isNotEmpty() -> redoEdits.addLast(pendingEdits.removeLast())
+      documentStack.size > 1 -> redoDocuments.addLast(documentStack.removeLast())
+      else -> return
+    }
+    updateDocumentState()
+  }
+
+  /** Redoes the most recently undone edit, restoring documents before edits. */
+  fun redo() {
+    when {
+      redoDocuments.isNotEmpty() -> documentStack.addLast(redoDocuments.removeLast())
+      redoEdits.isNotEmpty() -> pendingEdits.addLast(redoEdits.removeLast())
+      else -> return
+    }
+    updateDocumentState()
+  }
+
+  /** Processes pending edits in order until [pendingEdits] is empty. */
+  @UiThread
+  private suspend fun processPendingEdits() {
+    while (pendingEdits.isNotEmpty()) {
+      val edit = pendingEdits.first()
+      val document = documentStack.last()
+      var isChanged = true
+      val result =
+        when (edit) {
+          is DocumentEdit.Add -> document + edit.strokes
+          // Too slow for the UI thread.
+          is DocumentEdit.Erase -> {
+            val erased = withContext(defaultDispatcher) { erase(document, edit.mask) }
+            isChanged = erased !== document
+            erased
+          }
+          DocumentEdit.Clear -> emptyList()
+        }
+      // Undo may have removed the edit while it was being applied. Then drop its result.
+      if (pendingEdits.firstOrNull() !== edit) continue
+      pendingEdits.removeFirst()
+      // An edit that changed nothing doesn't get a document, so it can't be undone.
+      if (isChanged) documentStack.addLast(result)
+      updateDocumentState()
     }
   }
 
-  fun redo() {
-    if (canRedo.value) {
-      historyIndex++
-      _uiState.update { it.copy(strokes = history[historyIndex]) }
-      updateUndoRedoState()
-      saveStrokes()
+  /**
+   * Updates everything derived from the edit history: [renderedStrokes] and undo/redo state. Then
+   * wakes the worker if edits are pending, or else saves the document.
+   */
+  @UiThread
+  private fun updateDocumentState(shouldSave: Boolean = true) {
+    renderedStrokes = computeRenderedStrokes()
+    _canUndo.value = documentStack.size > 1 || pendingEdits.isNotEmpty()
+    _canRedo.value = redoDocuments.isNotEmpty() || redoEdits.isNotEmpty()
+    when {
+      pendingEdits.isNotEmpty() -> {
+        val unused = editsPending.trySend(Unit)
+      }
+      shouldSave -> saveDocument(documentStack.last())
     }
+  }
+
+  /** Returns the current document with each pending edit drawn on top, in order. */
+  private fun computeRenderedStrokes(): List<Stroke> =
+    pendingEdits.fold(documentStack.last()) { strokes, edit ->
+      when (edit) {
+        is DocumentEdit.Add -> strokes + edit.strokes
+        // The mask is painted in the background color, so it looks like the finished erase.
+        is DocumentEdit.Erase -> strokes + edit.mask
+        DocumentEdit.Clear -> emptyList()
+      }
+    }
+
+  /** Publishes [document] to [uiState] and saves it to the note. */
+  private fun saveDocument(document: List<Stroke>) {
+    _uiState.update { it.copy(strokes = document) }
+    saveStrokes(document)
   }
 
   fun toggleFavorite() {
@@ -265,7 +343,7 @@ constructor(
   suspend fun createExportedBitmap(width: Int, height: Int): Uri? {
     if (width <= 0 || height <= 0) return null
     val backgroundImageUri = _uiState.value.note.imageUriList?.firstOrNull()
-    val strokes = _uiState.value.strokes
+    val strokes = renderedStrokes
 
     return withContext(ioDispatcher) {
       val backgroundBitmap =
@@ -329,25 +407,19 @@ constructor(
   }
 
   /**
-   * Saves the current strokes on [applicationScope], off the main thread, so serializing every
-   * stroke doesn't delay drawing and the save still finishes if the screen closes. Saves run one at
-   * a time, and a save is skipped if a newer one was requested while it waited.
+   * Saves [strokes] on [applicationScope], off the main thread, so serializing every stroke doesn't
+   * delay drawing and the save still finishes if the screen closes. Saves run one at a time, and a
+   * save is skipped if a newer one was requested while it waited.
    */
-  private fun saveStrokes() {
-    val strokesToSave =
-      when {
-        historyIndex in history.indices -> history[historyIndex]
-        history.isEmpty() -> emptyList()
-        else -> return
-      }
-    val currentBrushFamily = strokesToSave.lastOrNull()?.brush?.family
+  private fun saveStrokes(strokes: List<Stroke>) {
+    val currentBrushFamily = strokes.lastOrNull()?.brush?.family
     val clientBrushFamilyId =
       _customBrushes.value.find { it.brushFamily == currentBrushFamily }?.name
     val request = latestSaveRequestId.incrementAndGet()
     applicationScope.launch {
       saveMutex.withLock {
         if (request == latestSaveRequestId.get()) {
-          noteRepository.updateNoteStrokes(noteId, strokesToSave, clientBrushFamilyId)
+          noteRepository.updateNoteStrokes(noteId, strokes, clientBrushFamilyId)
         }
       }
     }
@@ -364,53 +436,17 @@ constructor(
 
   @UiThread
   fun onStrokesFinished(finishedStrokes: List<Stroke>) {
-    val currentStrokes = history.getOrElse(historyIndex) { emptyList() }
-    val newStrokes = currentStrokes + finishedStrokes
-    updateStrokes(newStrokes)
-    saveStrokes()
-  }
-
-  fun startErase() {
-    previousPoint = null
-  }
-
-  fun endErase() {
-    previousPoint = null
-    saveStrokes()
-  }
-
-  fun erase(x: Float, y: Float) {
-    val strokesBeforeErase = history.getOrElse(historyIndex) { emptyList() }
-    val strokesAfterErase = eraseIntersectingStrokes(x, y, strokesBeforeErase)
-
-    if (strokesAfterErase.size != strokesBeforeErase.size) {
-      updateStrokes(strokesAfterErase)
+    val drawn = mutableListOf<Stroke>()
+    for (stroke in finishedStrokes) {
+      if (stroke.isEraserStroke()) {
+        if (drawn.isNotEmpty()) enqueueEdit(DocumentEdit.Add(drawn.toList()))
+        drawn.clear()
+        enqueueEdit(DocumentEdit.Erase(stroke))
+      } else {
+        drawn += stroke
+      }
     }
-  }
-
-  @SuppressLint("RestrictedApi")
-  private fun eraseIntersectingStrokes(
-    currentX: Float,
-    currentY: Float,
-    currentStrokes: List<Stroke>,
-  ): List<Stroke> {
-    val prev = previousPoint
-    previousPoint = MutableVec(currentX, currentY)
-
-    if (prev == null) return currentStrokes
-
-    val segment = MutableSegment(prev, MutableVec(currentX, currentY))
-    val parallelogram = MutableParallelogram().populateFromSegmentAndPadding(segment, eraserPadding)
-
-    val strokesToRemove = currentStrokes.filter { stroke ->
-      stroke.shape.intersects(parallelogram, AffineTransform.IDENTITY)
-    }
-
-    return if (strokesToRemove.isNotEmpty()) {
-      currentStrokes - strokesToRemove.toSet()
-    } else {
-      currentStrokes
-    }
+    if (drawn.isNotEmpty()) enqueueEdit(DocumentEdit.Add(drawn.toList()))
   }
 
   fun changeBrush(brushFamily: BrushFamily) {
@@ -462,6 +498,10 @@ constructor(
   }
 
   fun changeBrushSize(size: Float) {
+    if (_isEraserMode.value) {
+      eraserSize = size
+      return
+    }
     isBrushSelectedInSession = true
     _selectedBrush.update { currentBrush -> currentBrush.copy(size = size) }
   }
@@ -471,10 +511,7 @@ constructor(
   }
 
   fun clearStrokes() {
-    if (_uiState.value.strokes.isNotEmpty()) {
-      updateStrokes(emptyList())
-      saveStrokes()
-    }
+    enqueueEdit(DocumentEdit.Clear)
   }
 
   fun clearImages() {
@@ -499,7 +536,13 @@ constructor(
   }
 
   fun getCurrentBrush(): Brush {
-    return _selectedBrush.value
+    if (!_isEraserMode.value) return _selectedBrush.value
+    return Brush.createWithComposeColor(
+      family = eraserBrushFamily,
+      color = eraserMaskColor,
+      size = eraserSize,
+      epsilon = 0.1f,
+    )
   }
 
   suspend fun saveCurrentBrushToAutosave() {
@@ -574,8 +617,49 @@ constructor(
     }
   }
 
+  private fun Stroke.isEraserStroke(): Boolean = brush.family === eraserBrushFamily
+
   companion object {
     private const val TAG = "DrawingCanvasViewModel"
     private const val HIGHLIGHTER_ALPHA = 0.3f
+    private const val DEFAULT_ERASER_SIZE = 20f
   }
 }
+
+/** An edit operation to the document. */
+private sealed interface DocumentEdit {
+  class Add(val strokes: List<Stroke>) : DocumentEdit
+
+  class Erase(val mask: Stroke) : DocumentEdit
+
+  data object Clear : DocumentEdit
+}
+
+/**
+ * Returns [strokes] with [mask] subtracted from every stroke it touches, with strokes that break
+ * apart split into independent strokes. Returns [strokes] unchanged if [mask] touches no stroke.
+ */
+@OptIn(ExperimentalInkEraserApi::class)
+@SuppressLint("RestrictedApi")
+private fun erase(strokes: List<Stroke>, mask: Stroke): List<Stroke> {
+  // TODO(b/562033248): Add a broad-phase intersection check (e.g., via a spatial index on the
+  // document) instead of testing every stroke linearly.
+  val firstTouched = strokes.indexOfFirst { isTouched(it, mask) }
+  if (firstTouched < 0) return strokes
+
+  val identity = AffineTransform.IDENTITY
+  // TODO(b/562033248): Subtract touched strokes in parallel (async per stroke on the default
+  // dispatcher, then awaitAll in order).
+  return buildList(strokes.size) {
+    for ((i, stroke) in strokes.withIndex()) {
+      if (i < firstTouched || (i > firstTouched && !isTouched(stroke, mask))) {
+        add(stroke)
+      } else {
+        addAll(stroke.subtract(mask.shape, identity, identity).split(identity, tolerance = 0f))
+      }
+    }
+  }
+}
+
+private fun isTouched(stroke: Stroke, mask: Stroke): Boolean =
+  mask.shape.intersects(stroke.shape, AffineTransform.IDENTITY, AffineTransform.IDENTITY)

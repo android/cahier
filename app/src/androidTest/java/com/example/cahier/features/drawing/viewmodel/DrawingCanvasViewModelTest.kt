@@ -22,11 +22,13 @@ import androidx.arch.core.executor.testing.InstantTaskExecutorRule
 import androidx.compose.ui.graphics.Color
 import androidx.ink.brush.Brush
 import androidx.ink.brush.BrushFamily
+import androidx.ink.brush.InputToolType
 import androidx.ink.brush.StockBrushes
 import androidx.ink.brush.Version
 import androidx.ink.brush.compose.composeColor
 import androidx.ink.storage.decode
 import androidx.ink.strokes.ImmutableStrokeInputBatch
+import androidx.ink.strokes.MutableStrokeInputBatch
 import androidx.ink.strokes.Stroke
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.core.app.ApplicationProvider
@@ -76,12 +78,16 @@ class DrawingCanvasViewModelTest {
 
   private val testDispatcher = UnconfinedTestDispatcher()
 
+  // Background work queues on this dispatcher until the test advances the shared scheduler, so
+  // tests can observe and act on the state while an edit is still pending.
+  private val defaultDispatcher = StandardTestDispatcher(testDispatcher.scheduler)
+
   @Inject lateinit var fileHelper: FileHelper
 
   @Inject lateinit var imageLoader: ImageLoader
 
-  private val customBrushDao = FakeCustomBrushDao()
   private lateinit var notesRepository: FakeNotesRepository
+  private val customBrushDao = FakeCustomBrushDao()
   private lateinit var viewModel: DrawingCanvasViewModel
   private var noteId: Long = 0L
 
@@ -110,6 +116,7 @@ class DrawingCanvasViewModelTest {
       customBrushDao,
       CahierTextureBitmapStore(context),
       ioDispatcher = testDispatcher,
+      defaultDispatcher = defaultDispatcher,
       applicationScope = applicationScope,
     )
   }
@@ -340,5 +347,150 @@ class DrawingCanvasViewModelTest {
         id
       }
     assertEquals(StockBrushes.marker(), savedBrushFamily)
+  }
+
+  @Test
+  fun erase_acrossMiddleOfStroke_splitsItIntoTwoStrokes() = runTest {
+    val stroke = penLine(0f, 100f, 200f, 100f)
+    viewModel.onStrokesFinished(listOf(stroke))
+
+    viewModel.onStrokesFinished(listOf(eraserLine(100f, 0f, 100f, 200f)))
+    defaultDispatcher.scheduler.advanceUntilIdle()
+
+    val strokes = viewModel.renderedStrokes
+    assertEquals(2, strokes.size)
+    assertFalse("The original stroke should have been replaced.", stroke in strokes)
+  }
+
+  @Test
+  fun erase_coveringWholeStroke_removesIt() = runTest {
+    viewModel.onStrokesFinished(listOf(penLine(0f, 100f, 200f, 100f)))
+
+    viewModel.onStrokesFinished(listOf(eraserLine(-50f, 100f, 250f, 100f, size = 50f)))
+    defaultDispatcher.scheduler.advanceUntilIdle()
+
+    assertTrue(viewModel.renderedStrokes.isEmpty())
+  }
+
+  @Test
+  fun erase_touchingNoStrokes_clearsMaskWithoutAddingUndoStep() = runTest {
+    val stroke = penLine(0f, 100f, 200f, 100f)
+    viewModel.onStrokesFinished(listOf(stroke))
+
+    val missEraser = eraserLine(0f, 300f, 200f, 300f)
+    viewModel.onStrokesFinished(listOf(missEraser))
+    assertEquals(listOf(stroke, missEraser), viewModel.renderedStrokes)
+
+    defaultDispatcher.scheduler.advanceUntilIdle()
+    assertEquals(listOf(stroke), viewModel.renderedStrokes)
+
+    // Undo should undo the drawn stroke directly, not the no-op erase.
+    viewModel.undo()
+    assertTrue(viewModel.renderedStrokes.isEmpty())
+  }
+
+  @Test
+  fun erase_onlyAffectsStrokesDrawnBeforeIt() = runTest {
+    val before = penLine(0f, 100f, 200f, 100f)
+    viewModel.onStrokesFinished(listOf(before))
+    val eraser = eraserLine(100f, 0f, 100f, 200f)
+    viewModel.onStrokesFinished(listOf(eraser))
+    // Drawn over the same spot while the erase is still pending.
+    val after = penLine(0f, 100f, 200f, 100f)
+    viewModel.onStrokesFinished(listOf(after))
+
+    assertEquals(listOf(before, eraser, after), viewModel.renderedStrokes)
+
+    defaultDispatcher.scheduler.advanceUntilIdle()
+
+    val strokes = viewModel.renderedStrokes
+    assertEquals(3, strokes.size)
+    assertFalse("The earlier stroke should have been erased.", before in strokes)
+    assertSame("The later stroke should be untouched.", after, strokes.last())
+  }
+
+  @Test
+  fun undo_whileEraseIsPending_restoresStrokesImmediately() = runTest {
+    val stroke = penLine(0f, 100f, 200f, 100f)
+    viewModel.onStrokesFinished(listOf(stroke))
+    val eraser = eraserLine(100f, 0f, 100f, 200f)
+    viewModel.onStrokesFinished(listOf(eraser))
+    assertEquals(listOf(stroke, eraser), viewModel.renderedStrokes)
+
+    viewModel.undo()
+
+    assertEquals(listOf(stroke), viewModel.renderedStrokes)
+    defaultDispatcher.scheduler.advanceUntilIdle()
+    assertEquals(listOf(stroke), viewModel.renderedStrokes)
+  }
+
+  @Test
+  fun undoAndRedo_afterErase_restoreEachDocument() = runTest {
+    val stroke = penLine(0f, 100f, 200f, 100f)
+    viewModel.onStrokesFinished(listOf(stroke))
+    viewModel.onStrokesFinished(listOf(eraserLine(100f, 0f, 100f, 200f)))
+    defaultDispatcher.scheduler.advanceUntilIdle()
+    val erased = viewModel.renderedStrokes
+
+    viewModel.undo()
+    assertEquals(listOf(stroke), viewModel.renderedStrokes)
+
+    viewModel.redo()
+    assertEquals(erased, viewModel.renderedStrokes)
+  }
+
+  @Test
+  fun undo_afterClear_restoresStrokes() = runTest {
+    val stroke = penLine(0f, 100f, 200f, 100f)
+    viewModel.onStrokesFinished(listOf(stroke))
+    viewModel.clearStrokes()
+    assertTrue(viewModel.renderedStrokes.isEmpty())
+
+    viewModel.undo()
+
+    assertEquals(listOf(stroke), viewModel.renderedStrokes)
+  }
+
+  @Test
+  fun eraserMode_usesEraserBrushWithItsOwnSize() = runTest {
+    viewModel.changeBrushSize(15f)
+    val penFamily = viewModel.getCurrentBrush().family
+
+    viewModel.setEraserMode(true)
+    viewModel.changeBrushSize(40f)
+    val eraserBrush = viewModel.getCurrentBrush()
+    assertNotEquals(penFamily, eraserBrush.family)
+    assertEquals(40f, eraserBrush.size, 0.01f)
+
+    viewModel.setEraserMode(false)
+    assertEquals(penFamily, viewModel.getCurrentBrush().family)
+    assertEquals(15f, viewModel.getCurrentBrush().size, 0.01f)
+  }
+
+  private fun penLine(x0: Float, y0: Float, x1: Float, y1: Float): Stroke =
+    line(Brush(StockBrushes.marker(), 10f, 1f), x0, y0, x1, y1)
+
+  private fun eraserLine(x0: Float, y0: Float, x1: Float, y1: Float, size: Float = 20f): Stroke {
+    viewModel.setEraserMode(true)
+    viewModel.changeBrushSize(size)
+    val eraserBrush = viewModel.getCurrentBrush()
+    viewModel.setEraserMode(false)
+    return line(eraserBrush, x0, y0, x1, y1)
+  }
+
+  /** Returns a straight-line stroke from (x0, y0) to (x1, y1). */
+  private fun line(brush: Brush, x0: Float, y0: Float, x1: Float, y1: Float): Stroke {
+    val inputs = MutableStrokeInputBatch()
+    val steps = 20
+    for (i in 0..steps) {
+      val t = i.toFloat() / steps
+      inputs.add(
+        InputToolType.STYLUS,
+        x = x0 + (x1 - x0) * t,
+        y = y0 + (y1 - y0) * t,
+        elapsedTimeMillis = i * 10L,
+      )
+    }
+    return Stroke(brush, inputs)
   }
 }
