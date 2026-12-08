@@ -53,20 +53,20 @@ class Converters {
       stockBrushToEnumValues.entries.associate { (key, value) -> value to key }
   }
 
-  private fun serializeBrush(brush: Brush, customBrushes: List<CustomBrush>): SerializedBrush {
-    val customBrushName = customBrushes.find { it.brushFamily == brush.family }?.name
+  private fun serializeBrush(brush: Brush, customBrushId: String?): SerializedBrush {
     return SerializedBrush(
       size = brush.size,
       color = brush.colorLong,
       epsilon = brush.epsilon,
       stockBrush = stockBrushToEnumValues[brush.family] ?: SerializedStockBrush.MarkerLatest,
-      clientBrushFamilyId = customBrushName,
+      clientBrushFamilyId = customBrushId,
     )
   }
 
-  fun serializeStroke(stroke: Stroke, customBrushes: List<CustomBrush>): String {
+  fun serializeStroke(cahierStroke: CahierStroke): String {
     // TODO(b/562033248): Also persist `stroke.shape`.
-    val serializedBrush = serializeBrush(stroke.brush, customBrushes)
+    val stroke = cahierStroke.stroke
+    val serializedBrush = serializeBrush(stroke.brush, cahierStroke.customBrushId)
     val encodedSerializedInputs =
       ByteArrayOutputStream().use { outputStream ->
         stroke.inputs.encode(outputStream)
@@ -81,13 +81,16 @@ class Converters {
   private fun deserializeStroke(
     serializedStroke: SerializedStroke,
     customBrushes: List<CustomBrush>,
-  ): Stroke? {
+  ): CahierStroke? {
     val inputs =
       ByteArrayInputStream(serializedStroke.inputs).use { inputStream ->
         StrokeInputBatch.decode(inputStream)
       }
     val brush = deserializeBrush(serializedStroke.brush, customBrushes)
-    return Stroke(brush = brush, inputs = inputs)
+    return CahierStroke(
+      Stroke(brush = brush, inputs = inputs),
+      customBrushId = serializedStroke.brush.clientBrushFamilyId,
+    )
   }
 
   private fun deserializeBrush(
@@ -95,7 +98,7 @@ class Converters {
     customBrushes: List<CustomBrush>,
   ): Brush {
     val stockBrushFamily = enumToStockBrush[serializedBrush.stockBrush]
-    val customBrush = customBrushes.find { it.name == serializedBrush.clientBrushFamilyId }
+    val customBrush = customBrushes.find { it.id == serializedBrush.clientBrushFamilyId }
 
     val brushFamily = customBrush?.brushFamily ?: stockBrushFamily ?: StockBrushes.marker()
 
@@ -107,7 +110,7 @@ class Converters {
     )
   }
 
-  fun deserializeStrokeFromString(data: String, customBrushes: List<CustomBrush>): Stroke? {
+  fun deserializeStrokeFromString(data: String, customBrushes: List<CustomBrush>): CahierStroke? {
     val serializedStroke = json.decodeFromString<SerializedStroke>(data)
     return deserializeStroke(serializedStroke, customBrushes)
   }

@@ -16,6 +16,7 @@
 
 package com.example.cahier.developer.brushgraph.viewmodel
 
+import android.graphics.Bitmap
 import androidx.compose.ui.graphics.Color
 import androidx.ink.brush.Brush
 import androidx.ink.brush.StockBrushes
@@ -24,11 +25,14 @@ import androidx.ink.strokes.ImmutableStrokeInputBatch
 import androidx.ink.strokes.Stroke
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.example.cahier.R
+import com.example.cahier.core.data.BrushRegistry
 import com.example.cahier.core.data.CahierTextureBitmapStore
 import com.example.cahier.core.data.CustomBrushEntity
 import com.example.cahier.developer.brushdesigner.data.FakeCustomBrushDao
 import com.example.cahier.developer.brushgraph.data.BrushGraph
 import com.example.cahier.developer.brushgraph.data.DefaultBrushGraphRepository
+import com.example.cahier.developer.brushgraph.data.DisplayText
 import com.example.cahier.developer.brushgraph.data.GraphEdge
 import com.example.cahier.developer.brushgraph.data.GraphNode
 import com.example.cahier.developer.brushgraph.data.GraphPoint
@@ -40,7 +44,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -77,7 +83,13 @@ class BrushGraphViewModelTest {
     val repoScope = CoroutineScope(SupervisorJob() + testDispatcher)
     repository = DefaultBrushGraphRepository(fakeDao, mockTextureStore, repoScope, context)
     viewModel =
-      BrushGraphViewModel(fakeDao, mockTextureStore, repository, ioDispatcher = testDispatcher)
+      BrushGraphViewModel(
+        fakeDao,
+        BrushRegistry(context, fakeDao, mockTextureStore, ioDispatcher = testDispatcher),
+        mockTextureStore,
+        repository,
+        ioDispatcher = testDispatcher,
+      )
   }
 
   @After
@@ -431,18 +443,87 @@ class BrushGraphViewModelTest {
   }
 
   @Test
-  fun loadFromPalette_callsRepo() = testScope.runTest {
-    val brushName = "testBrush"
-    val family = Brush.createWithColorIntArgb(StockBrushes.marker(), 0, 10f, 0.1f).family
+  fun loadFromPalette_loadsUserBrushIntoGraph() = testScope.runTest {
     val baos = ByteArrayOutputStream()
-    family.encode(baos, mockTextureStore)
-    val entity = CustomBrushEntity(name = brushName, brushBytes = baos.toByteArray(), id = "id")
+    StockBrushes.dashedLine().encode(baos, mockTextureStore)
+    val entity = CustomBrushEntity(name = "testBrush", brushBytes = baos.toByteArray(), id = "id")
+    fakeDao.saveCustomBrush(entity)
 
     viewModel.loadFromPalette(entity)
 
     testScope.advanceUntilIdle()
 
-    // Verification is hard without a spy, but we ensure no crash.
+    assertEquals(StockBrushes.dashedLine(), repository.getBrushFamily())
+  }
+
+  @Test
+  fun loadFromPalette_userBrushHasEmbeddedTexture_addsTextureToAllTextureIds() = testScope.runTest {
+    // The texture is in another store, so only loading the brush can add it to the view model.
+    val context = InstrumentationRegistry.getInstrumentation().targetContext
+    val storeWithTexture = CahierTextureBitmapStore(context)
+    storeWithTexture.loadTexture("test-texture", Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888))
+    val baos = ByteArrayOutputStream()
+    StockBrushes.emojiHighlighter("test-texture").encode(baos, storeWithTexture)
+    val entity = CustomBrushEntity(name = "testBrush", brushBytes = baos.toByteArray(), id = "id")
+    fakeDao.saveCustomBrush(entity)
+
+    viewModel.loadFromPalette(entity)
+
+    testScope.advanceUntilIdle()
+
+    assertTrue("test-texture" in viewModel.uiState.value.allTextureIds)
+  }
+
+  @Test
+  fun loadFromPalette_brushCannotBeDecoded_keepsGraphAndReportsError() = testScope.runTest {
+    val entity = CustomBrushEntity(name = "testBrush", brushBytes = byteArrayOf(1, 2, 3), id = "id")
+    fakeDao.saveCustomBrush(entity)
+    val graphBefore = viewModel.uiState.value.graph
+
+    viewModel.loadFromPalette(entity)
+
+    testScope.advanceUntilIdle()
+
+    assertEquals(graphBefore, viewModel.uiState.value.graph)
+    val errorMessage = DisplayText.Resource(R.string.bg_err_load, listOf("testBrush"))
+    assertTrue(repository.graphIssues.value.any { it.displayMessage == errorMessage })
+  }
+
+  @Test
+  fun presetBrushes_emitsPresets() = testScope.runTest {
+    val presetBrushes = viewModel.presetBrushes.first { it.isNotEmpty() }
+
+    assertEquals("Calligraphy", presetBrushes.first().id)
+  }
+
+  @Test
+  fun presetBrushes_decodesPresetsOnIoDispatcher() = testScope.runTest {
+    // Decoding the presets reads files, so it must run on the IO dispatcher and not on the main
+    // thread. To see where it runs, this view model gets an IO dispatcher with its own scheduler:
+    // a task on that dispatcher runs only when this test runs that scheduler.
+    val ioDispatcher = StandardTestDispatcher(TestCoroutineScheduler())
+    val context = InstrumentationRegistry.getInstrumentation().targetContext
+    val viewModelWithIoDispatcher =
+      BrushGraphViewModel(
+        fakeDao,
+        BrushRegistry(context, fakeDao, mockTextureStore, ioDispatcher = testDispatcher),
+        mockTextureStore,
+        repository,
+        ioDispatcher = ioDispatcher,
+      )
+    // The presets are decoded only while presetBrushes is collected.
+    val collectJob = launch { viewModelWithIoDispatcher.presetBrushes.collect {} }
+
+    // Run the main dispatcher only. The presets are still missing, so they were not decoded there.
+    testScope.advanceUntilIdle()
+    assertTrue(viewModelWithIoDispatcher.presetBrushes.value.isEmpty())
+
+    // Run the IO dispatcher, and then the main dispatcher, which delivers the result. Now the
+    // presets are there, so they were decoded on the IO dispatcher.
+    ioDispatcher.scheduler.advanceUntilIdle()
+    testScope.advanceUntilIdle()
+    assertEquals("Calligraphy", viewModelWithIoDispatcher.presetBrushes.value.first().id)
+    collectJob.cancel()
   }
 
   @Test
