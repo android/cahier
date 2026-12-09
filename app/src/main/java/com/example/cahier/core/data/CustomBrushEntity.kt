@@ -29,7 +29,6 @@ import androidx.room.PrimaryKey
  *   had then as its ID.
  * @property lastModifiedMillis When this brush was last saved, in milliseconds since the epoch.
  */
-@Suppress("KotlinArray") // Room stores a BLOB column as a ByteArray.
 @Entity(tableName = "custom_brushes")
 data class CustomBrushEntity(
   val name: String,
