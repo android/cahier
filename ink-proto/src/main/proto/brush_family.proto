@@ -636,7 +636,7 @@ message BrushPaint {
         [default = 1000, (ink.proto.field_min_version) = 2147483647];
     // LINT.ThenChange(
     //   ../../brush/brush_paint.cc:animation_defaults,
-    //   ../brush.cc:animation_defaults
+    //   ../internal/brush_paint.cc:animation_defaults
     // )
     optional TextureLayer.AnimationRepeatMode animation_repeat_mode = 6 [
       default = ANIMATION_REPEAT_RESTART,
