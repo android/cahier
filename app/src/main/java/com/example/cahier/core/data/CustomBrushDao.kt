@@ -34,6 +34,10 @@ interface CustomBrushDao {
   @Query("SELECT * FROM custom_brushes WHERE id != :autosaveKey")
   suspend fun getAllCustomBrushesSync(autosaveKey: String = AUTOSAVE_KEY): List<CustomBrushEntity>
 
+  /** Returns the saved brush with this ID, or null if there is none. */
+  @Query("SELECT * FROM custom_brushes WHERE id = :id AND id != :autosaveKey")
+  suspend fun getCustomBrushById(id: String, autosaveKey: String = AUTOSAVE_KEY): CustomBrushEntity?
+
   @Query("SELECT * FROM custom_brushes WHERE id = :autosaveKey")
   fun getAutoSaveBrush(autosaveKey: String = AUTOSAVE_KEY): Flow<CustomBrushEntity?>
 

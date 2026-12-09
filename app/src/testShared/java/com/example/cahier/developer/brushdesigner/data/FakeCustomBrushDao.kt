@@ -42,4 +42,8 @@ class FakeCustomBrushDao : CustomBrushDao {
   override suspend fun getAllCustomBrushesSync(autosaveKey: String): List<CustomBrushEntity> {
     return brushes.values.filter { it.id != autosaveKey }
   }
+
+  override suspend fun getCustomBrushById(id: String, autosaveKey: String): CustomBrushEntity? {
+    return brushes[id]?.takeIf { it.id != autosaveKey }
+  }
 }

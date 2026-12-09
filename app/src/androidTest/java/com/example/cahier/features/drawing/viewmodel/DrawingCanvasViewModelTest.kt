@@ -34,6 +34,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import coil3.ImageLoader
+import com.example.cahier.core.data.BrushRegistry
 import com.example.cahier.core.data.CahierTextureBitmapStore
 import com.example.cahier.core.data.FakeNotesRepository
 import com.example.cahier.core.data.Note
@@ -107,6 +108,7 @@ class DrawingCanvasViewModelTest {
   ): DrawingCanvasViewModel {
     val savedStateHandle = SavedStateHandle(mapOf(DrawingCanvasDestination.NOTE_ID_ARG to noteId))
     val context = ApplicationProvider.getApplicationContext<Context>()
+    val textureStore = CahierTextureBitmapStore(context)
     return DrawingCanvasViewModel(
       context,
       savedStateHandle,
@@ -114,7 +116,8 @@ class DrawingCanvasViewModelTest {
       fileHelper,
       imageLoader,
       customBrushDao,
-      CahierTextureBitmapStore(context),
+      BrushRegistry(context, customBrushDao, textureStore),
+      textureStore,
       ioDispatcher = testDispatcher,
       defaultDispatcher = defaultDispatcher,
       applicationScope = applicationScope,

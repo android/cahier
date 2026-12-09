@@ -98,6 +98,29 @@ class CustomBrushDaoTest {
   }
 
   @Test
+  fun getCustomBrushById_returnsBrushWithThatId() = runTest {
+    val brush = CustomBrushEntity("Brush", byteArrayOf(1), id = "id")
+    customBrushDao.saveCustomBrush(brush)
+    customBrushDao.saveCustomBrush(CustomBrushEntity("Brush", byteArrayOf(2), id = "other-id"))
+
+    assertThat(customBrushDao.getCustomBrushById("id")).isEqualTo(brush)
+  }
+
+  @Test
+  fun getCustomBrushById_noBrushWithThatId_returnsNull() = runTest {
+    customBrushDao.saveCustomBrush(CustomBrushEntity("Brush", byteArrayOf(1), id = "other-id"))
+
+    assertThat(customBrushDao.getCustomBrushById("id")).isNull()
+  }
+
+  @Test
+  fun getCustomBrushById_idOfAutosaveRow_returnsNull() = runTest {
+    customBrushDao.saveCustomBrush(CustomBrushEntity("Draft", byteArrayOf(1), id = AUTOSAVE_KEY))
+
+    assertThat(customBrushDao.getCustomBrushById(AUTOSAVE_KEY)).isNull()
+  }
+
+  @Test
   fun deleteCustomBrush_deletesOnlyBrushWithThatId() = runTest {
     customBrushDao.saveCustomBrush(CustomBrushEntity("Brush", byteArrayOf(1), id = "deleted-id"))
     customBrushDao.saveCustomBrush(CustomBrushEntity("Brush", byteArrayOf(2), id = "kept-id"))

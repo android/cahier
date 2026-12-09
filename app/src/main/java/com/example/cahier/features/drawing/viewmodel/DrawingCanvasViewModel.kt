@@ -18,8 +18,6 @@ package com.example.cahier.features.drawing.viewmodel
 
 import android.annotation.SuppressLint
 import android.content.Context
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Matrix
@@ -37,14 +35,12 @@ import androidx.core.net.toUri
 import androidx.ink.brush.Brush
 import androidx.ink.brush.BrushFamily
 import androidx.ink.brush.StockBrushes
-import androidx.ink.brush.Version
 import androidx.ink.brush.compose.composeColor
 import androidx.ink.brush.compose.copyWithComposeColor
 import androidx.ink.brush.compose.createWithComposeColor
 import androidx.ink.geometry.AffineTransform
 import androidx.ink.geometry.Intersection.intersects
 import androidx.ink.rendering.android.canvas.CanvasStrokeRenderer
-import androidx.ink.storage.decode
 import androidx.ink.storage.encode
 import androidx.ink.strokes.ExperimentalInkEraserApi
 import androidx.ink.strokes.Stroke
@@ -55,13 +51,12 @@ import coil3.ImageLoader
 import coil3.request.ImageRequest
 import coil3.request.allowHardware
 import coil3.toBitmap
-import com.example.cahier.R
 import com.example.cahier.core.data.AUTOSAVE_KEY
+import com.example.cahier.core.data.BrushRegistry
 import com.example.cahier.core.data.CahierTextureBitmapStore
 import com.example.cahier.core.data.CustomBrush
 import com.example.cahier.core.data.CustomBrushDao
 import com.example.cahier.core.data.CustomBrushEntity
-import com.example.cahier.core.data.CustomBrushes
 import com.example.cahier.core.data.Note
 import com.example.cahier.core.data.NotesRepository
 import com.example.cahier.core.di.ApplicationScope
@@ -72,11 +67,8 @@ import com.example.cahier.core.ui.CahierUiState
 import com.example.cahier.core.utils.FileHelper
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
-import ink.proto.BrushFamily as ProtoBrushFamily
-import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.util.concurrent.atomic.AtomicLong
-import java.util.zip.GZIPInputStream
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -103,6 +95,7 @@ constructor(
   val fileHelper: FileHelper,
   private val imageLoader: ImageLoader,
   private val customBrushDao: CustomBrushDao,
+  private val brushRegistry: BrushRegistry,
   val textureStore: CahierTextureBitmapStore,
   @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
   @DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher,
@@ -563,57 +556,7 @@ constructor(
 
   private fun loadCustomBrushes() {
     viewModelScope.launch(ioDispatcher) {
-      val builtInBrushes = CustomBrushes.getBrushes(context, textureStore)
-
-      val decodedCache = mutableMapOf<String, CustomBrush>()
-
-      customBrushDao.getAllCustomBrushes().collect { dbBrushes ->
-        val currentNames = dbBrushes.map { it.name }.toSet()
-        decodedCache.keys.retainAll(currentNames)
-
-        val userBrushes = dbBrushes.mapNotNull { entity ->
-          decodedCache[entity.name]?.let {
-            return@mapNotNull it
-          }
-
-          try {
-            GZIPInputStream(ByteArrayInputStream(entity.brushBytes)).use { gzip ->
-              val rawProtoBytes = gzip.readBytes()
-              val proto = ProtoBrushFamily.parseFrom(rawProtoBytes)
-
-              proto.textureIdToBitmapMap.forEach { (id, byteString) ->
-                val bitmapBytes = byteString.toByteArray()
-                val bitmap = BitmapFactory.decodeByteArray(bitmapBytes, 0, bitmapBytes.size)
-                if (bitmap != null) {
-                  textureStore.loadTexture(id, bitmap)
-                }
-              }
-            }
-
-            ByteArrayInputStream(entity.brushBytes).use { inputStream ->
-              val family =
-                BrushFamily.decode(inputStream, maxVersion = Version.DEVELOPMENT) {
-                  id: String,
-                  bitmap: Bitmap? ->
-                  bitmap?.let { textureStore.loadTexture(id, bitmap) }
-                  id
-                }
-              CustomBrush(
-                  name = entity.name,
-                  icon = R.drawable.edit_24px,
-                  brushFamily = family,
-                  isRemovable = true,
-                )
-                .also { decodedCache[entity.name] = it }
-            }
-          } catch (e: Exception) {
-            Log.e(TAG, "Error loading textures/brush ${entity.name}", e)
-            null
-          }
-        }
-
-        _customBrushes.value = builtInBrushes + userBrushes
-      }
+      brushRegistry.customBrushes.collect { _customBrushes.value = it }
     }
   }
 
