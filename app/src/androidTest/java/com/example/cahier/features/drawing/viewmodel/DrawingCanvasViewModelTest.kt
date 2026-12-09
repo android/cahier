@@ -294,7 +294,7 @@ class DrawingCanvasViewModelTest {
     advanceUntilIdle()
     // The save queued for stroke1 is skipped because a newer save was requested.
     assertEquals(1, notesRepository.updateNoteStrokesCallCount)
-    assertEquals(listOf(stroke1, stroke2), notesRepository.getNoteStrokes(noteId))
+    assertEquals(listOf(stroke1, stroke2), notesRepository.getNoteStrokes(noteId).map { it.stroke })
   }
 
   @Test
@@ -307,7 +307,7 @@ class DrawingCanvasViewModelTest {
 
     viewModel.undo()
 
-    assertEquals(listOf(stroke1), notesRepository.getNoteStrokes(noteId))
+    assertEquals(listOf(stroke1), notesRepository.getNoteStrokes(noteId).map { it.stroke })
   }
 
   @Test
@@ -321,7 +321,7 @@ class DrawingCanvasViewModelTest {
 
     viewModel.redo()
 
-    assertEquals(listOf(stroke1, stroke2), notesRepository.getNoteStrokes(noteId))
+    assertEquals(listOf(stroke1, stroke2), notesRepository.getNoteStrokes(noteId).map { it.stroke })
   }
 
   @Test

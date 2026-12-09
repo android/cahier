@@ -57,7 +57,7 @@ class OfflineNotesRepositoryTest {
   fun getNoteStrokes_deserializes_strokes_correctly() = runTest {
     val brush = Brush(StockBrushes.marker(), 1f, 1f)
     val stroke = Stroke(brush, ImmutableStrokeInputBatch.EMPTY)
-    val serializedStroke = Converters().serializeStroke(stroke, emptyList())
+    val serializedStroke = Converters().serializeStroke(CahierStroke(stroke), emptyList())
     val strokesJson = Json.encodeToString(listOf(serializedStroke))
     val note = Note(id = 1, strokesData = strokesJson)
 
@@ -76,7 +76,7 @@ class OfflineNotesRepositoryTest {
     val note = Note(id = noteId, title = "Test")
     whenever(noteDao.getNoteById(noteId)).thenReturn(note)
 
-    repository.updateNoteStrokes(noteId, listOf(stroke), null)
+    repository.updateNoteStrokes(noteId, listOf(CahierStroke(stroke)), null)
 
     verify(noteDao).updateNote(any())
   }
@@ -92,7 +92,7 @@ class OfflineNotesRepositoryTest {
 
     assertEquals(
       listOf(StockBrushes.marker(), preset.brushFamily),
-      resultStrokes.map { it.brush.family },
+      resultStrokes.map { it.stroke.brush.family },
     )
   }
 
@@ -101,11 +101,18 @@ class OfflineNotesRepositoryTest {
     val preset = brushRegistry.getPresets().first { it.id == "Calligraphy" }
     val strokes =
       listOf(
-        Stroke(
-          Brush(StockBrushes.marker(), size = 1f, epsilon = 1f),
-          ImmutableStrokeInputBatch.EMPTY,
+        CahierStroke(
+          Stroke(
+            Brush(StockBrushes.marker(), size = 1f, epsilon = 1f),
+            ImmutableStrokeInputBatch.EMPTY,
+          )
         ),
-        Stroke(Brush(preset.brushFamily, size = 1f, epsilon = 1f), ImmutableStrokeInputBatch.EMPTY),
+        CahierStroke(
+          Stroke(
+            Brush(preset.brushFamily, size = 1f, epsilon = 1f),
+            ImmutableStrokeInputBatch.EMPTY,
+          )
+        ),
       )
     whenever(noteDao.getNoteById(id = 1L)).thenReturn(Note(id = 1))
 

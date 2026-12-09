@@ -53,6 +53,7 @@ import coil3.request.allowHardware
 import coil3.toBitmap
 import com.example.cahier.core.data.AUTOSAVE_KEY
 import com.example.cahier.core.data.BrushRegistry
+import com.example.cahier.core.data.CahierStroke
 import com.example.cahier.core.data.CahierTextureBitmapStore
 import com.example.cahier.core.data.CustomBrush
 import com.example.cahier.core.data.CustomBrushDao
@@ -144,13 +145,13 @@ constructor(
   private val eraserBrushFamily = BrushFamily()
 
   /** History of document snapshots, with the latest document on top (`last()`). */
-  private val documentStack = ArrayDeque(listOf(emptyList<Stroke>()))
+  private val documentStack = ArrayDeque(listOf(emptyList<CahierStroke>()))
 
   /** Pending document edits. */
   private val pendingEdits = ArrayDeque<DocumentEdit>()
 
   /** Redo stack of documents and edits. */
-  private val redoDocuments = ArrayDeque<List<Stroke>>()
+  private val redoDocuments = ArrayDeque<List<CahierStroke>>()
   private val redoEdits = ArrayDeque<DocumentEdit>()
 
   /** Wakes the worker coroutine started to handle pending edits. */
@@ -198,7 +199,7 @@ constructor(
 
     note.clientBrushFamilyId?.let { restoreSavedBrush(it) }
 
-    _uiState.update { it.copy(note = note, strokes = initialStrokes) }
+    _uiState.update { it.copy(note = note, strokes = initialStrokes.map(CahierStroke::stroke)) }
     pendingEdits.clear()
     redoDocuments.clear()
     redoEdits.clear()
@@ -299,9 +300,9 @@ constructor(
 
   /** Returns the current document with each pending edit drawn on top, in order. */
   private fun computeRenderedStrokes(): List<Stroke> =
-    pendingEdits.fold(documentStack.last()) { strokes, edit ->
+    pendingEdits.fold(documentStack.last().map(CahierStroke::stroke)) { strokes, edit ->
       when (edit) {
-        is DocumentEdit.Add -> strokes + edit.strokes
+        is DocumentEdit.Add -> strokes + edit.strokes.map(CahierStroke::stroke)
         // The mask is painted in the background color, so it looks like the finished erase.
         is DocumentEdit.Erase -> strokes + edit.mask
         DocumentEdit.Clear -> emptyList()
@@ -309,8 +310,8 @@ constructor(
     }
 
   /** Publishes [document] to [uiState] and saves it to the note. */
-  private fun saveDocument(document: List<Stroke>) {
-    _uiState.update { it.copy(strokes = document) }
+  private fun saveDocument(document: List<CahierStroke>) {
+    _uiState.update { it.copy(strokes = document.map(CahierStroke::stroke)) }
     saveStrokes(document)
   }
 
@@ -404,8 +405,8 @@ constructor(
    * delay drawing and the save still finishes if the screen closes. Saves run one at a time, and a
    * save is skipped if a newer one was requested while it waited.
    */
-  private fun saveStrokes(strokes: List<Stroke>) {
-    val currentBrushFamily = strokes.lastOrNull()?.brush?.family
+  private fun saveStrokes(strokes: List<CahierStroke>) {
+    val currentBrushFamily = strokes.lastOrNull()?.stroke?.brush?.family
     val clientBrushFamilyId =
       _customBrushes.value.find { it.brushFamily == currentBrushFamily }?.name
     val request = latestSaveRequestId.incrementAndGet()
@@ -429,14 +430,14 @@ constructor(
 
   @UiThread
   fun onStrokesFinished(finishedStrokes: List<Stroke>) {
-    val drawn = mutableListOf<Stroke>()
+    val drawn = mutableListOf<CahierStroke>()
     for (stroke in finishedStrokes) {
       if (stroke.isEraserStroke()) {
         if (drawn.isNotEmpty()) enqueueEdit(DocumentEdit.Add(drawn.toList()))
         drawn.clear()
         enqueueEdit(DocumentEdit.Erase(stroke))
       } else {
-        drawn += stroke
+        drawn += CahierStroke(stroke)
       }
     }
     if (drawn.isNotEmpty()) enqueueEdit(DocumentEdit.Add(drawn.toList()))
@@ -571,7 +572,7 @@ constructor(
 
 /** An edit operation to the document. */
 private sealed interface DocumentEdit {
-  class Add(val strokes: List<Stroke>) : DocumentEdit
+  class Add(val strokes: List<CahierStroke>) : DocumentEdit
 
   class Erase(val mask: Stroke) : DocumentEdit
 
@@ -584,21 +585,23 @@ private sealed interface DocumentEdit {
  */
 @OptIn(ExperimentalInkEraserApi::class)
 @SuppressLint("RestrictedApi")
-private fun erase(strokes: List<Stroke>, mask: Stroke): List<Stroke> {
+private fun erase(strokes: List<CahierStroke>, mask: Stroke): List<CahierStroke> {
   // TODO(b/562033248): Add a broad-phase intersection check (e.g., via a spatial index on the
   // document) instead of testing every stroke linearly.
-  val firstTouched = strokes.indexOfFirst { isTouched(it, mask) }
+  val firstTouched = strokes.indexOfFirst { isTouched(it.stroke, mask) }
   if (firstTouched < 0) return strokes
 
   val identity = AffineTransform.IDENTITY
   // TODO(b/562033248): Subtract touched strokes in parallel (async per stroke on the default
   // dispatcher, then awaitAll in order).
   return buildList(strokes.size) {
-    for ((i, stroke) in strokes.withIndex()) {
+    for ((i, cahierStroke) in strokes.withIndex()) {
+      val stroke = cahierStroke.stroke
       if (i < firstTouched || (i > firstTouched && !isTouched(stroke, mask))) {
-        add(stroke)
+        add(cahierStroke)
       } else {
-        addAll(stroke.subtract(mask.shape, identity, identity).split(identity, tolerance = 0f))
+        val pieces = stroke.subtract(mask.shape, identity, identity).split(identity, tolerance = 0f)
+        addAll(pieces.map { cahierStroke.copy(stroke = it) })
       }
     }
   }

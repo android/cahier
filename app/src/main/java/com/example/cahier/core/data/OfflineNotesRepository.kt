@@ -16,7 +16,6 @@
 
 package com.example.cahier.core.data
 
-import androidx.ink.strokes.Stroke
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.json.Json
@@ -42,7 +41,7 @@ class OfflineNotesRepository(
 
   override suspend fun updateNoteStrokes(
     noteId: Long,
-    strokes: List<Stroke>,
+    strokes: List<CahierStroke>,
     clientBrushFamilyId: String?,
   ) {
     val customBrushes = brushRegistry.customBrushes.first()
@@ -57,7 +56,7 @@ class OfflineNotesRepository(
     }
   }
 
-  override suspend fun getNoteStrokes(noteId: Long): List<Stroke> {
+  override suspend fun getNoteStrokes(noteId: Long): List<CahierStroke> {
     val note = notesDao.getNoteById(noteId)
     val strokesJson = note?.strokesData ?: return emptyList()
     val customBrushes = brushRegistry.customBrushes.first()
