@@ -136,6 +136,9 @@ constructor(
   private val _selectedBrush = MutableStateFlow(_defaultBrush.value)
   val currentBrush: StateFlow<Brush> = _selectedBrush.asStateFlow()
 
+  /** The ID of the selected brush if it is a preset or a user brush. Null for a stock brush. */
+  private var selectedCustomBrushId: String? = null
+
   private val _isEraserMode = MutableStateFlow(false)
   val isEraserMode: StateFlow<Boolean> = _isEraserMode.asStateFlow()
 
@@ -213,7 +216,8 @@ constructor(
       // Custom brushes load asynchronously, so wait for them before looking up the saved brush.
       val brushes = customBrushes.first { it.isNotEmpty() }
       if (isBrushSelectedInSession) return@launch
-      val customBrush = brushes.find { it.name == brushId } ?: return@launch
+      val customBrush = brushes.find { it.id == brushId } ?: return@launch
+      selectedCustomBrushId = customBrush.id
       _selectedBrush.update { it.copy(family = customBrush.brushFamily) }
     }
   }
@@ -406,9 +410,7 @@ constructor(
    * save is skipped if a newer one was requested while it waited.
    */
   private fun saveStrokes(strokes: List<CahierStroke>) {
-    val currentBrushFamily = strokes.lastOrNull()?.stroke?.brush?.family
-    val clientBrushFamilyId =
-      _customBrushes.value.find { it.brushFamily == currentBrushFamily }?.name
+    val clientBrushFamilyId = strokes.lastOrNull()?.customBrushId
     val request = latestSaveRequestId.incrementAndGet()
     applicationScope.launch {
       saveMutex.withLock {
@@ -437,15 +439,37 @@ constructor(
         drawn.clear()
         enqueueEdit(DocumentEdit.Erase(stroke))
       } else {
-        drawn += CahierStroke(stroke)
+        drawn += CahierStroke(stroke, customBrushIdOf(stroke))
       }
     }
     if (drawn.isNotEmpty()) enqueueEdit(DocumentEdit.Add(drawn.toList()))
   }
 
+  /**
+   * Returns the ID of the preset or user brush that [stroke] was drawn with, or null if it was
+   * drawn with a stock brush.
+   *
+   * A stroke is drawn with the brush that was selected when it started. The selection can change
+   * before the stroke is finished. So the ID of the selected brush is used only if the stroke has
+   * the content of the selected brush. Otherwise the brush is found by its content.
+   */
+  private fun customBrushIdOf(stroke: Stroke): String? {
+    val brushFamily = stroke.brush.family
+    if (brushFamily == _selectedBrush.value.family) return selectedCustomBrushId
+    return _customBrushes.value.find { it.brushFamily == brushFamily }?.id
+  }
+
+  /** Selects a preset or a user brush. */
+  fun changeBrush(customBrush: CustomBrush) {
+    changeBrush(customBrush.brushFamily)
+    selectedCustomBrushId = customBrush.id
+  }
+
+  /** Selects a stock brush. */
   fun changeBrush(brushFamily: BrushFamily) {
     setEraserMode(false)
     isBrushSelectedInSession = true
+    selectedCustomBrushId = null
     _selectedBrush.update { currentBrush ->
       val newBrush = currentBrush.copy(family = brushFamily)
       val colorToApply =
@@ -460,8 +484,10 @@ constructor(
     }
   }
 
+  /** Selects a stock brush and sets its size. */
   fun changeBrushAndSize(brushFamily: BrushFamily, size: Float) {
     isBrushSelectedInSession = true
+    selectedCustomBrushId = null
     _selectedBrush.update { currentBrush ->
       val newBrush = currentBrush.copy(family = brushFamily, size = size)
       val colorToApply =

@@ -44,8 +44,7 @@ class OfflineNotesRepository(
     strokes: List<CahierStroke>,
     clientBrushFamilyId: String?,
   ) {
-    val customBrushes = brushRegistry.customBrushes.first()
-    val strokesData = strokes.map { converters.serializeStroke(it, customBrushes) }
+    val strokesData = strokes.map { converters.serializeStroke(it) }
     val strokesJson = Json.encodeToString(strokesData)
 
     val note = notesDao.getNoteById(noteId)

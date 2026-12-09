@@ -25,7 +25,8 @@ import androidx.room.PrimaryKey
  *
  * @property name The name that the user sees. It can change.
  * @property id Identifies this brush for as long as it exists. Notes refer to a brush by this ID. A
- *   brush that was saved before database version 10 keeps the name it had then as its ID.
+ *   new brush gets a random ID. A brush that was saved before database version 10 keeps the name it
+ *   had then as its ID.
  * @property lastModifiedMillis When this brush was last saved, in milliseconds since the epoch.
  */
 @Suppress("KotlinArray") // Room stores a BLOB column as a ByteArray.

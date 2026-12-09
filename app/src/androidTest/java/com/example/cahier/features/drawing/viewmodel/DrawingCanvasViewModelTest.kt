@@ -27,6 +27,7 @@ import androidx.ink.brush.StockBrushes
 import androidx.ink.brush.Version
 import androidx.ink.brush.compose.composeColor
 import androidx.ink.storage.decode
+import androidx.ink.storage.encode
 import androidx.ink.strokes.ImmutableStrokeInputBatch
 import androidx.ink.strokes.MutableStrokeInputBatch
 import androidx.ink.strokes.Stroke
@@ -36,6 +37,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import coil3.ImageLoader
 import com.example.cahier.core.data.BrushRegistry
 import com.example.cahier.core.data.CahierTextureBitmapStore
+import com.example.cahier.core.data.CustomBrushEntity
 import com.example.cahier.core.data.FakeNotesRepository
 import com.example.cahier.core.data.Note
 import com.example.cahier.core.navigation.DrawingCanvasDestination
@@ -44,6 +46,7 @@ import com.example.cahier.developer.brushdesigner.data.FakeCustomBrushDao
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -270,13 +273,42 @@ class DrawingCanvasViewModelTest {
 
   @Test
   fun init_restoresBrushSavedWithNote() = runTest {
-    val savedBrush = viewModel.customBrushes.value.first()
+    customBrushDao.saveCustomBrush(userBrush(name = "Brush", id = "id"))
     val brushNoteId =
-      notesRepository.addNote(Note(title = "Brush Note", clientBrushFamilyId = savedBrush.name))
+      notesRepository.addNote(Note(title = "Brush Note", clientBrushFamilyId = "id"))
 
     val restoredViewModel = createViewModel(brushNoteId)
 
-    assertEquals(savedBrush.brushFamily, restoredViewModel.currentBrush.value.family)
+    assertEquals(StockBrushes.dashedLine(), restoredViewModel.currentBrush.value.family)
+  }
+
+  @Test
+  fun init_userBrushHasIdOfPreset_restoresPreset() = runTest {
+    // A user brush can have the ID of a preset: before new brushes got random IDs, a brush that
+    // was saved under the name of a preset got that name as its ID. Strokes with that ID are drawn
+    // with the preset, so the preset is restored.
+    customBrushDao.saveCustomBrush(userBrush(name = "Calligraphy", id = "Calligraphy"))
+    val brushNoteId =
+      notesRepository.addNote(Note(title = "Brush Note", clientBrushFamilyId = "Calligraphy"))
+
+    val restoredViewModel = createViewModel(brushNoteId)
+
+    val preset =
+      restoredViewModel.customBrushes.value.single { it.id == "Calligraphy" && !it.isRemovable }
+    assertEquals(preset.brushFamily, restoredViewModel.currentBrush.value.family)
+  }
+
+  @Test
+  fun onStrokesFinished_brushWasRestoredFromNote_savesItsId() = runTest {
+    customBrushDao.saveCustomBrush(userBrush(name = "Brush", id = "id"))
+    val brushNoteId =
+      notesRepository.addNote(Note(title = "Brush Note", clientBrushFamilyId = "id"))
+    val restoredViewModel = createViewModel(brushNoteId)
+    val stroke = Stroke(restoredViewModel.getCurrentBrush(), ImmutableStrokeInputBatch.EMPTY)
+
+    restoredViewModel.onStrokesFinished(listOf(stroke))
+
+    assertEquals("id", notesRepository.getNoteStrokes(brushNoteId).single().customBrushId)
   }
 
   @Test
@@ -325,14 +357,97 @@ class DrawingCanvasViewModelTest {
   }
 
   @Test
-  fun onStrokesFinished_savesNameOfCustomBrushUsed() = runTest {
-    val customBrush = viewModel.customBrushes.value.first()
-    val stroke = Stroke(Brush(customBrush.brushFamily, 10f, 1f), ImmutableStrokeInputBatch.EMPTY)
+  fun onStrokesFinished_customBrushWasPicked_savesItsId() = runTest {
+    // Both user brushes have the content of the stock brush that is selected at first. Only the
+    // pick tells the three apart.
+    val pressurePen = StockBrushes.pressurePen()
+    customBrushDao.saveCustomBrush(userBrush(name = "First", id = "first-id", pressurePen))
+    customBrushDao.saveCustomBrush(userBrush(name = "Second", id = "second-id", pressurePen))
+    val savingViewModel = createViewModel(noteId)
+    val secondBrush = savingViewModel.customBrushes.value.single { it.id == "second-id" }
+    savingViewModel.changeBrush(secondBrush)
+    val stroke = Stroke(savingViewModel.getCurrentBrush(), ImmutableStrokeInputBatch.EMPTY)
 
-    viewModel.onStrokesFinished(listOf(stroke))
+    savingViewModel.onStrokesFinished(listOf(stroke))
 
+    assertEquals("second-id", notesRepository.getNoteStrokes(noteId).single().customBrushId)
     val savedNote = notesRepository.getNotes().single { it.id == noteId }
-    assertEquals(customBrush.name, savedNote.clientBrushFamilyId)
+    assertEquals("second-id", savedNote.clientBrushFamilyId)
+  }
+
+  @Test
+  fun onStrokesFinished_stockBrushWasPickedAfterCustomBrush_savesNoCustomBrushId() = runTest {
+    customBrushDao.saveCustomBrush(userBrush(name = "Brush", id = "id"))
+    val savingViewModel = createViewModel(noteId)
+    savingViewModel.changeBrush(savingViewModel.customBrushes.value.single { it.id == "id" })
+    savingViewModel.changeBrush(StockBrushes.marker())
+    val stroke = Stroke(savingViewModel.getCurrentBrush(), ImmutableStrokeInputBatch.EMPTY)
+
+    savingViewModel.onStrokesFinished(listOf(stroke))
+
+    assertNull(notesRepository.getNoteStrokes(noteId).single().customBrushId)
+  }
+
+  @Test
+  fun onStrokesFinished_otherCustomBrushWasPickedDuringStroke_savesIdOfBrushThatDrewStroke() =
+    runTest {
+      customBrushDao.saveCustomBrush(
+        userBrush(name = "Dashed", id = "dashed-id", StockBrushes.dashedLine())
+      )
+      customBrushDao.saveCustomBrush(
+        userBrush(name = "Marker", id = "marker-id", StockBrushes.marker())
+      )
+      val savingViewModel = createViewModel(noteId)
+      val customBrushes = savingViewModel.customBrushes.value
+      savingViewModel.changeBrush(customBrushes.single { it.id == "dashed-id" })
+      val stroke = Stroke(savingViewModel.getCurrentBrush(), ImmutableStrokeInputBatch.EMPTY)
+      savingViewModel.changeBrush(customBrushes.single { it.id == "marker-id" })
+
+      savingViewModel.onStrokesFinished(listOf(stroke))
+
+      assertEquals("dashed-id", notesRepository.getNoteStrokes(noteId).single().customBrushId)
+    }
+
+  @Test
+  fun onStrokesFinished_customBrushWasPickedDuringStrokeOfStockBrush_savesNoCustomBrushId() =
+    runTest {
+      customBrushDao.saveCustomBrush(userBrush(name = "Brush", id = "id"))
+      val savingViewModel = createViewModel(noteId)
+      savingViewModel.changeBrush(StockBrushes.marker())
+      val stroke = Stroke(savingViewModel.getCurrentBrush(), ImmutableStrokeInputBatch.EMPTY)
+      savingViewModel.changeBrush(savingViewModel.customBrushes.value.single { it.id == "id" })
+
+      savingViewModel.onStrokesFinished(listOf(stroke))
+
+      assertNull(notesRepository.getNoteStrokes(noteId).single().customBrushId)
+    }
+
+  @Test
+  fun onStrokesFinished_stockBrushWasPickedDuringStrokeOfCustomBrush_savesItsId() = runTest {
+    customBrushDao.saveCustomBrush(userBrush(name = "Brush", id = "id"))
+    val savingViewModel = createViewModel(noteId)
+    savingViewModel.changeBrush(savingViewModel.customBrushes.value.single { it.id == "id" })
+    val stroke = Stroke(savingViewModel.getCurrentBrush(), ImmutableStrokeInputBatch.EMPTY)
+    savingViewModel.changeBrush(StockBrushes.marker())
+
+    savingViewModel.onStrokesFinished(listOf(stroke))
+
+    assertEquals("id", notesRepository.getNoteStrokes(noteId).single().customBrushId)
+  }
+
+  @Test
+  fun onStrokesFinished_strokeStartedBeforeNoteBrushWasRestored_savesNoCustomBrushId() = runTest {
+    // A stroke can start with the default brush before the brush of the note is restored.
+    val defaultBrush = viewModel.getCurrentBrush()
+    customBrushDao.saveCustomBrush(userBrush(name = "Brush", id = "id"))
+    val brushNoteId =
+      notesRepository.addNote(Note(title = "Brush Note", clientBrushFamilyId = "id"))
+    val restoredViewModel = createViewModel(brushNoteId)
+    val stroke = Stroke(defaultBrush, ImmutableStrokeInputBatch.EMPTY)
+
+    restoredViewModel.onStrokesFinished(listOf(stroke))
+
+    assertNull(notesRepository.getNoteStrokes(brushNoteId).single().customBrushId)
   }
 
   @Test
@@ -363,6 +478,28 @@ class DrawingCanvasViewModelTest {
     val strokes = viewModel.renderedStrokes
     assertEquals(2, strokes.size)
     assertFalse("The original stroke should have been replaced.", stroke in strokes)
+  }
+
+  @Test
+  fun erase_acrossMiddleOfCustomBrushStroke_keepsItsIdOnBothPieces() = runTest {
+    customBrushDao.saveCustomBrush(userBrush(name = "Brush", id = "id", StockBrushes.marker()))
+    val erasingViewModel = createViewModel(noteId)
+    val customBrush = erasingViewModel.customBrushes.value.single { it.id == "id" }
+    erasingViewModel.changeBrush(customBrush)
+    val stroke = line(Brush(customBrush.brushFamily, 10f, 1f), 0f, 100f, 200f, 100f)
+    erasingViewModel.onStrokesFinished(listOf(stroke))
+    // The eraser brush belongs to its view model, so eraserLine() cannot be used here.
+    erasingViewModel.setEraserMode(true)
+    erasingViewModel.changeBrushSize(20f)
+    val eraser = line(erasingViewModel.getCurrentBrush(), 100f, 0f, 100f, 200f)
+
+    erasingViewModel.onStrokesFinished(listOf(eraser))
+    defaultDispatcher.scheduler.advanceUntilIdle()
+
+    assertEquals(
+      listOf("id", "id"),
+      notesRepository.getNoteStrokes(noteId).map { it.customBrushId },
+    )
   }
 
   @Test
@@ -495,5 +632,20 @@ class DrawingCanvasViewModelTest {
       )
     }
     return Stroke(brush, inputs)
+  }
+
+  /** Returns a user brush with the content of [brushFamily]. */
+  private fun userBrush(
+    name: String,
+    id: String,
+    brushFamily: BrushFamily = StockBrushes.dashedLine(),
+  ): CustomBrushEntity {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    val brushBytes =
+      ByteArrayOutputStream().use { stream ->
+        brushFamily.encode(stream, CahierTextureBitmapStore(context))
+        stream.toByteArray()
+      }
+    return CustomBrushEntity(name = name, brushBytes = brushBytes, id = id)
   }
 }

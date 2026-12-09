@@ -23,6 +23,10 @@ import androidx.ink.strokes.Stroke
  *
  * It wraps the Ink [Stroke], so that Cahier can record things about a stroke that the Ink stroke
  * does not hold.
+ *
+ * @property customBrushId The [CustomBrush.id] of the preset or user brush that the stroke was
+ *   drawn with, or null if it was drawn with a stock brush. It is recorded when the user picks the
+ *   brush, because the content of a brush does not say which brush it is: two brushes can have the
+ *   same content.
  */
-// TODO(b/514378862): Add the ID of the custom brush that the stroke was drawn with.
-data class CahierStroke(val stroke: Stroke)
+data class CahierStroke(val stroke: Stroke, val customBrushId: String? = null)
