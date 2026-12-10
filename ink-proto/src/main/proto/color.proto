@@ -18,6 +18,8 @@ syntax = "proto2";
 
 package ink.proto;
 
+// Ink Jetpack does not use these protos from Kotlin code, but the sample app
+// Cahier does.
 option java_package = "ink.proto";
 option java_outer_classname = "ColorProto";
 option java_multiple_files = true;
