@@ -19,8 +19,16 @@ package com.example.cahier.core.data
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Color
+import androidx.ink.brush.BrushFamily
+import androidx.ink.brush.BrushPaint
+import androidx.ink.brush.BrushPaint.TilingTexture
+import androidx.ink.brush.Version
+import androidx.ink.storage.decode
+import androidx.ink.storage.encode
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -82,5 +90,29 @@ class CahierTextureBitmapStoreTest {
 
     assertThat(returnedId).isEqualTo("custom")
     assertThat(store["custom"]).isNull()
+  }
+
+  @Test
+  fun decodeCallback_brushWithEmbeddedBitmap_storesBitmapUnderItsTextureId() {
+    val senderStore = CahierTextureBitmapStore(ApplicationProvider.getApplicationContext<Context>())
+    val red = solidBitmap(Color.RED)
+    senderStore.loadTexture("custom", red)
+    val brushFamily =
+      BrushFamily(
+        paint =
+          BrushPaint(
+            textureLayers =
+              listOf(TilingTexture(clientTextureId = "custom", sizeX = 1f, sizeY = 4f))
+          )
+      )
+    val encoded = ByteArrayOutputStream().also { brushFamily.encode(it, senderStore) }.toByteArray()
+
+    val decoded =
+      ByteArrayInputStream(encoded).use {
+        BrushFamily.decode(it, Version.DEVELOPMENT, store.decodeCallback())
+      }
+
+    assertThat(decoded).isEqualTo(brushFamily)
+    assertThat(store["custom"]!!.sameAs(red)).isTrue()
   }
 }

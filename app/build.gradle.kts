@@ -72,6 +72,14 @@ ksp {
   arg("room.schemaLocation", "$projectDir/schemas")
 }
 
+// The Android and JVM artifacts of Ink's native loader have the same NativeLoader class. The
+// Android one loads a library that exists only on a device, so local tests must not see it.
+configurations.configureEach {
+  if (name.endsWith("UnitTestRuntimeClasspath")) {
+    exclude(group = "androidx.ink", module = "ink-nativeloader-android")
+  }
+}
+
 dependencies {
   implementation(libs.androidx.core.ktx)
   implementation(libs.androidx.lifecycle.runtime.ktx)
@@ -116,6 +124,8 @@ dependencies {
   testImplementation(libs.androidx.ui.test.junit4)
   testImplementation(libs.testparameterinjector)
   testImplementation(libs.truth)
+  // Local tests run on the host, where Ink's native code comes from this JVM artifact.
+  testRuntimeOnly(libs.androidx.ink.nativeloader.jvm)
 
   // Android Testing - For instrumented tests
   androidTestImplementation(libs.androidx.junit)
