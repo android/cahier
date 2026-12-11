@@ -16,7 +16,6 @@
 package com.example.cahier.developer.brushgraph.data
 
 import android.content.Context
-import android.graphics.Bitmap
 import android.util.Log
 import androidx.core.net.toUri
 import androidx.ink.brush.BrushFamily
@@ -195,10 +194,11 @@ constructor(
     return try {
       val bais = ByteArrayInputStream(decodedBytes)
       val family =
-        BrushFamily.decode(bais, maxVersion = Version.DEVELOPMENT) { id: String, bitmap: Bitmap? ->
-          bitmap?.let { textureStore.loadTexture(id, it) }
-          id
-        }
+        BrushFamily.decode(
+          bais,
+          maxVersion = Version.DEVELOPMENT,
+          getClientTextureId = textureStore.decodeCallback(),
+        )
 
       loadBrushFamily(family)
       true
@@ -236,11 +236,11 @@ constructor(
         val bais = ByteArrayInputStream(bytes)
         val family =
           try {
-            BrushFamily.decode(bais, maxVersion = Version.DEVELOPMENT) { id: String, bitmap: Bitmap?
-              ->
-              bitmap?.let { textureStore.loadTexture(id, bitmap) }
-              id
-            }
+            BrushFamily.decode(
+              bais,
+              maxVersion = Version.DEVELOPMENT,
+              getClientTextureId = textureStore.decodeCallback(),
+            )
           } catch (e: Exception) {
             Log.e(
               "DefaultBrushGraphRepository",

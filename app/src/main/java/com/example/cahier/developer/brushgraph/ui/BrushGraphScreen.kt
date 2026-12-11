@@ -18,7 +18,6 @@
 
 package com.example.cahier.developer.brushgraph.ui
 
-import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.text.format.DateFormat
@@ -184,12 +183,11 @@ fun BrushGraphScreen(onNavigateUp: () -> Unit, modifier: Modifier = Modifier) {
               withContext(Dispatchers.IO) {
                 context.contentResolver.openInputStream(it)?.use { stream ->
                   try {
-                    BrushFamily.decode(stream, maxVersion = Version.DEVELOPMENT) {
-                      id: String,
-                      bitmap: Bitmap? ->
-                      bitmap?.let { bitmap -> viewModel.loadTexture(id, bitmap) }
-                      id
-                    }
+                    BrushFamily.decode(
+                      stream,
+                      maxVersion = Version.DEVELOPMENT,
+                      getClientTextureId = textureStore.decodeCallback(),
+                    )
                   } catch (e: Exception) {
                     Log.d("BrushGraphWidget", "Failed to load brush.")
                     null
@@ -201,7 +199,6 @@ fun BrushGraphScreen(onNavigateUp: () -> Unit, modifier: Modifier = Modifier) {
               viewModel.postDebug(DisplayText.Resource(R.string.bg_err_load_brush))
             } else {
               viewModel.loadBrushFamily(family)
-              viewModel.postDebug(DisplayText.Resource(R.string.bg_msg_brush_loaded_success))
             }
           } catch (e: Exception) {
             Log.e("BrushGraphWidget", "Failed to load brush", e)

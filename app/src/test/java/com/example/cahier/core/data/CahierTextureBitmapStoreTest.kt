@@ -1,0 +1,86 @@
+/*
+ * Copyright 2026 Google LLC. All rights reserved.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package com.example.cahier.core.data
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Color
+import androidx.test.core.app.ApplicationProvider
+import com.google.common.truth.Truth.assertThat
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.GraphicsMode
+
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@RunWith(RobolectricTestRunner::class)
+class CahierTextureBitmapStoreTest {
+
+  private val store = CahierTextureBitmapStore(ApplicationProvider.getApplicationContext<Context>())
+
+  private fun solidBitmap(color: Int): Bitmap =
+    Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888).apply { eraseColor(color) }
+
+  @Test
+  fun loadTexture_newTexture_incrementsGeneration() {
+    val generationBefore = store.generation.value
+
+    store.loadTexture("custom", solidBitmap(Color.RED))
+
+    assertThat(store.generation.value).isEqualTo(generationBefore + 1)
+  }
+
+  @Test
+  fun loadTexture_identicalBitmapWithSameId_leavesGenerationUnchanged() {
+    store.loadTexture("custom", solidBitmap(Color.RED))
+    val generationBefore = store.generation.value
+
+    store.loadTexture("custom", solidBitmap(Color.RED))
+
+    assertThat(store.generation.value).isEqualTo(generationBefore)
+  }
+
+  @Test
+  fun loadTexture_differentBitmapWithSameId_replacesTextureAndIncrementsGeneration() {
+    store.loadTexture("custom", solidBitmap(Color.RED))
+    val generationBefore = store.generation.value
+    val blue = solidBitmap(Color.BLUE)
+
+    store.loadTexture("custom", blue)
+
+    assertThat(store["custom"]!!.sameAs(blue)).isTrue()
+    assertThat(store.generation.value).isEqualTo(generationBefore + 1)
+  }
+
+  @Test
+  fun decodeCallback_textureWithBitmap_storesBitmapAndReturnsSameId() {
+    val red = solidBitmap(Color.RED)
+
+    val returnedId = store.decodeCallback().onDecodeTexture("custom", red)
+
+    assertThat(returnedId).isEqualTo("custom")
+    assertThat(store["custom"]!!.sameAs(red)).isTrue()
+  }
+
+  @Test
+  fun decodeCallback_textureWithoutBitmap_returnsSameIdAndStoresNothing() {
+    val returnedId = store.decodeCallback().onDecodeTexture("custom", null)
+
+    assertThat(returnedId).isEqualTo("custom")
+    assertThat(store["custom"]).isNull()
+  }
+}

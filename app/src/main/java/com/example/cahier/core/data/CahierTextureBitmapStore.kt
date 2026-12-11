@@ -21,8 +21,10 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.annotation.DrawableRes
 import androidx.ink.brush.TextureBitmapStore
+import androidx.ink.storage.BrushFamilyDecodeCallback
 import com.example.cahier.R
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.util.Collections
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -45,21 +47,26 @@ class CahierTextureBitmapStore @Inject constructor(@ApplicationContext context: 
       "emoji-poop" to R.drawable.emoji_poop,
     )
 
-  private val loadedBitmaps = mutableMapOf<String, Bitmap>()
+  // Synchronized, because brushes are decoded on background threads and textures are read on the
+  // main thread.
+  private val loadedBitmaps: MutableMap<String, Bitmap> =
+    Collections.synchronizedMap(LinkedHashMap())
 
   private val _generation = MutableStateFlow(0)
   val generation: StateFlow<Int> = _generation.asStateFlow()
 
   override operator fun get(clientTextureId: String): Bitmap? {
     val id = getShortName(clientTextureId)
-    return loadedBitmaps.getOrPut(id) {
-      textureResources[id]?.let { loadBitmap(it) } ?: return null
+    // The read and the write of getOrPut need the map's lock to be one atomic step.
+    return synchronized(loadedBitmaps) {
+      loadedBitmaps.getOrPut(id) { textureResources[id]?.let { loadBitmap(it) } ?: return null }
     }
   }
 
   /** Returns all available texture IDs. */
   fun getAllIds(): Set<String> {
-    return textureResources.keys + loadedBitmaps.keys
+    // Iterating a synchronized map needs the map's lock.
+    return synchronized(loadedBitmaps) { textureResources.keys + loadedBitmaps.keys }
   }
 
   private fun getShortName(clientTextureId: String): String =
@@ -70,9 +77,31 @@ class CahierTextureBitmapStore @Inject constructor(@ApplicationContext context: 
       ?: throw IllegalStateException("Could not load bitmap for resource $drawable")
   }
 
+  /**
+   * Stores [bitmap] under [textureId], replacing any texture already stored under that ID. Does
+   * nothing if an identical bitmap is already stored under [textureId].
+   */
   fun loadTexture(textureId: String, bitmap: Bitmap) {
     val id = getShortName(textureId)
-    loadedBitmaps[id] = bitmap
+    // The check and the write need the map's lock to be one atomic step.
+    synchronized(loadedBitmaps) {
+      if (loadedBitmaps[id]?.sameAs(bitmap) == true) {
+        return
+      }
+      loadedBitmaps[id] = bitmap
+    }
     _generation.update { it + 1 }
   }
+
+  /**
+   * Creates a [BrushFamilyDecodeCallback] that stores each bitmap embedded in the decoded brush via
+   * [loadTexture] and keeps the brush's texture IDs unchanged.
+   */
+  fun decodeCallback(): BrushFamilyDecodeCallback =
+    BrushFamilyDecodeCallback { id: String, bitmap: Bitmap? ->
+      if (bitmap != null) {
+        loadTexture(id, bitmap)
+      }
+      id
+    }
 }

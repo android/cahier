@@ -475,6 +475,15 @@ class BrushGraphViewModelTest {
   }
 
   @Test
+  fun loadTexture_newTexture_addsTextureToAllTextureIds() = testScope.runTest {
+    viewModel.loadTexture("uploaded-texture", Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888))
+
+    testScope.advanceUntilIdle()
+
+    assertTrue("uploaded-texture" in viewModel.uiState.value.allTextureIds)
+  }
+
+  @Test
   fun loadFromPalette_brushCannotBeDecoded_keepsGraphAndReportsError() = testScope.runTest {
     val entity = CustomBrushEntity(name = "testBrush", brushBytes = byteArrayOf(1, 2, 3), id = "id")
     fakeDao.saveCustomBrush(entity)

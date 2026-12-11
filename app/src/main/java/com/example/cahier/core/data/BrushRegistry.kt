@@ -17,7 +17,6 @@
 package com.example.cahier.core.data
 
 import android.content.Context
-import android.graphics.Bitmap
 import android.util.Log
 import androidx.annotation.DrawableRes
 import androidx.annotation.RawRes
@@ -174,13 +173,11 @@ constructor(
 
   /** Decodes a brush, and adds the textures that are stored with it to the texture store. */
   private fun decodeBrushFamily(inputStream: InputStream): BrushFamily =
-    BrushFamily.decode(inputStream, maxVersion = Version.DEVELOPMENT) { id: String, bitmap: Bitmap?
-      ->
-      if (bitmap != null) {
-        textureStore.loadTexture(id, bitmap)
-      }
-      id
-    }
+    BrushFamily.decode(
+      inputStream,
+      maxVersion = Version.DEVELOPMENT,
+      getClientTextureId = textureStore.decodeCallback(),
+    )
 
   companion object {
     private const val TAG = "BrushRegistry"

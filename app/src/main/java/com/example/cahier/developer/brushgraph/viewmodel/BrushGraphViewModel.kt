@@ -199,6 +199,8 @@ constructor(
       }
     }
 
+    viewModelScope.launch { textureStore.generation.collect { updateAllTextureIds() } }
+
     viewModelScope.launch {
       brush.collect { newBrush ->
         if (uiState.value.testAutoUpdateStrokes) {
@@ -209,14 +211,7 @@ constructor(
       }
     }
 
-    viewModelScope.launch(ioDispatcher) {
-      val success = repository.loadAutoSaveBrush()
-      if (success) {
-        withContext(Dispatchers.Main) {
-          _uiState.update { state -> state.copy(allTextureIds = textureStore.getAllIds()) }
-        }
-      }
-    }
+    viewModelScope.launch(ioDispatcher) { repository.loadAutoSaveBrush() }
   }
 
   fun postDebug(displayText: DisplayText) {
@@ -621,7 +616,6 @@ constructor(
 
   fun loadTexture(id: String, bitmap: Bitmap) {
     textureStore.loadTexture(id, bitmap)
-    updateAllTextureIds()
   }
 
   /** Loads the user brush that [entity] holds into the graph. */
@@ -632,8 +626,6 @@ constructor(
         postDebug(DisplayText.Resource(R.string.bg_err_load, listOf(entity.name)))
         return@launch
       }
-      // Decoding the brush can have added its textures to the texture store.
-      updateAllTextureIds()
       withContext(Dispatchers.Main) { loadBrushFamily(userBrush.brushFamily) }
     }
   }
