@@ -23,9 +23,10 @@ import kotlinx.serialization.json.Json
 class OfflineNotesRepository(
   private val notesDao: NoteDao,
   private val brushRegistry: BrushRegistry,
+  textureStore: CahierTextureBitmapStore,
 ) : NotesRepository {
 
-  private val converters = Converters()
+  private val converters = Converters(textureStore)
 
   override fun getAllNotesStream(): Flow<List<Note>> = notesDao.getAllNotes()
 
