@@ -19,6 +19,7 @@ package com.example.cahier.developer.brushgraph.viewmodel
 import android.graphics.Bitmap
 import androidx.compose.ui.graphics.Color
 import androidx.ink.brush.Brush
+import androidx.ink.brush.BrushTip
 import androidx.ink.brush.StockBrushes
 import androidx.ink.storage.encode
 import androidx.ink.strokes.ImmutableStrokeInputBatch
@@ -37,7 +38,6 @@ import com.example.cahier.developer.brushgraph.data.GraphEdge
 import com.example.cahier.developer.brushgraph.data.GraphNode
 import com.example.cahier.developer.brushgraph.data.GraphPoint
 import com.example.cahier.developer.brushgraph.data.NodeData
-import ink.proto.BrushTip as ProtoBrushTip
 import java.io.ByteArrayOutputStream
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -62,7 +62,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
-@OptIn(ExperimentalCoroutinesApi::class)
+@ExperimentalCoroutinesApi
 class BrushGraphViewModelTest {
 
   private val testDispatcher = StandardTestDispatcher()
@@ -126,7 +126,7 @@ class BrushGraphViewModelTest {
 
   @Test
   fun addNode_updatesSelectedNodeIdAndCallsRepo() = testScope.runTest {
-    val nodeData = NodeData.Tip(ProtoBrushTip.getDefaultInstance())
+    val nodeData = NodeData.Tip(BrushTip())
 
     val nodeId = viewModel.addNode(nodeData)
 
@@ -141,10 +141,7 @@ class BrushGraphViewModelTest {
   fun enterSelectionMode_updatesState() = testScope.runTest {
     val nodeId = "node1"
     repository.setGraph(
-      BrushGraph(
-        nodes =
-          listOf(GraphNode(id = nodeId, data = NodeData.Tip(ProtoBrushTip.getDefaultInstance())))
-      )
+      BrushGraph(nodes = listOf(GraphNode(id = nodeId, data = NodeData.Tip(BrushTip()))))
     )
 
     testScope.advanceUntilIdle()
@@ -160,10 +157,7 @@ class BrushGraphViewModelTest {
   fun toggleNodeSelection_updatesState() = testScope.runTest {
     val nodeId = "node1"
     repository.setGraph(
-      BrushGraph(
-        nodes =
-          listOf(GraphNode(id = nodeId, data = NodeData.Tip(ProtoBrushTip.getDefaultInstance())))
-      )
+      BrushGraph(nodes = listOf(GraphNode(id = nodeId, data = NodeData.Tip(BrushTip()))))
     )
 
     testScope.advanceUntilIdle()
@@ -181,10 +175,7 @@ class BrushGraphViewModelTest {
   fun onNodeClick_togglesSelection() = testScope.runTest {
     val nodeId = "node1"
     repository.setGraph(
-      BrushGraph(
-        nodes =
-          listOf(GraphNode(id = nodeId, data = NodeData.Tip(ProtoBrushTip.getDefaultInstance())))
-      )
+      BrushGraph(nodes = listOf(GraphNode(id = nodeId, data = NodeData.Tip(BrushTip()))))
     )
 
     testScope.advanceUntilIdle()
@@ -204,10 +195,7 @@ class BrushGraphViewModelTest {
   fun dismissPanes_clearsSelections() = testScope.runTest {
     val nodeId = "node1"
     repository.setGraph(
-      BrushGraph(
-        nodes =
-          listOf(GraphNode(id = nodeId, data = NodeData.Tip(ProtoBrushTip.getDefaultInstance())))
-      )
+      BrushGraph(nodes = listOf(GraphNode(id = nodeId, data = NodeData.Tip(BrushTip()))))
     )
 
     testScope.advanceUntilIdle()
@@ -230,7 +218,7 @@ class BrushGraphViewModelTest {
       BrushGraph(
         nodes =
           listOf(
-            GraphNode(id = node1, data = NodeData.Tip(ProtoBrushTip.getDefaultInstance())),
+            GraphNode(id = node1, data = NodeData.Tip(BrushTip())),
             GraphNode(id = node2, data = NodeData.Coat()),
           )
       )
@@ -249,10 +237,7 @@ class BrushGraphViewModelTest {
   fun exitSelectionMode_clearsState() = testScope.runTest {
     val nodeId = "node1"
     repository.setGraph(
-      BrushGraph(
-        nodes =
-          listOf(GraphNode(id = nodeId, data = NodeData.Tip(ProtoBrushTip.getDefaultInstance())))
-      )
+      BrushGraph(nodes = listOf(GraphNode(id = nodeId, data = NodeData.Tip(BrushTip()))))
     )
 
     testScope.advanceUntilIdle()
@@ -600,7 +585,7 @@ class BrushGraphViewModelTest {
       BrushGraph(
         nodes =
           listOf(
-            GraphNode(id = node1, data = NodeData.Tip(ProtoBrushTip.getDefaultInstance())),
+            GraphNode(id = node1, data = NodeData.Tip(BrushTip())),
             GraphNode(id = node2, data = NodeData.Coat()),
           ),
         edges = listOf(edge),
@@ -630,7 +615,7 @@ class BrushGraphViewModelTest {
       BrushGraph(
         nodes =
           listOf(
-            GraphNode(id = node1, data = NodeData.Tip(ProtoBrushTip.getDefaultInstance())),
+            GraphNode(id = node1, data = NodeData.Tip(BrushTip())),
             GraphNode(id = node2, data = NodeData.Coat()),
             GraphNode(id = node3, data = NodeData.Coat(paintPortIds = listOf("color"))),
           ),
@@ -667,7 +652,7 @@ class BrushGraphViewModelTest {
 
   @Test
   fun addNodeAndConnect_addsNodeAndEdge() = testScope.runTest {
-    val nodeData = NodeData.Tip(ProtoBrushTip.getDefaultInstance())
+    val nodeData = NodeData.Tip(BrushTip())
     val targetNodeId = "node2"
     val targetPortId = "tip"
 

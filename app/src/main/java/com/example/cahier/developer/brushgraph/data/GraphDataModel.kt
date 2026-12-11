@@ -13,39 +13,43 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+
 package com.example.cahier.developer.brushgraph.data
 
-import androidx.ink.brush.BrushFamily
-import androidx.ink.brush.Version
-import androidx.ink.storage.decode
+import androidx.ink.brush.BrushFamily.InputModel
+import androidx.ink.brush.BrushFamily.InputModel.SlidingWindowModel
+import androidx.ink.brush.BrushPaint
+import androidx.ink.brush.BrushPaint.ColorFunction.OpacityMultiplier
+import androidx.ink.brush.BrushPaint.ColorFunction.ReplaceColor
+import androidx.ink.brush.BrushPaint.TilingTexture
+import androidx.ink.brush.BrushTip
+import androidx.ink.brush.InputToolType
+import androidx.ink.brush.behavior.BinaryOpNode
+import androidx.ink.brush.behavior.BinaryOpNode.BinaryOp
+import androidx.ink.brush.behavior.ConstantNode
+import androidx.ink.brush.behavior.DampingNode
+import androidx.ink.brush.behavior.EasingFunction.Predefined
+import androidx.ink.brush.behavior.IntegralNode
+import androidx.ink.brush.behavior.InterpolationNode
+import androidx.ink.brush.behavior.InterpolationNode.Interpolation
+import androidx.ink.brush.behavior.Node
+import androidx.ink.brush.behavior.NoiseNode
+import androidx.ink.brush.behavior.OutOfRange
+import androidx.ink.brush.behavior.PolarTargetNode
+import androidx.ink.brush.behavior.PolarTargetNode.PolarTarget
+import androidx.ink.brush.behavior.ProgressDomain
+import androidx.ink.brush.behavior.ResponseNode
+import androidx.ink.brush.behavior.SourceNode
+import androidx.ink.brush.behavior.SourceNode.Source
+import androidx.ink.brush.behavior.TargetNode
+import androidx.ink.brush.behavior.TargetNode.Target
+import androidx.ink.brush.behavior.ToolTypeFilterNode
+import androidx.ink.brush.behavior.ValueNode
 import com.example.cahier.R
 import com.example.cahier.core.data.TextureIds
-import ink.proto.BrushBehavior as ProtoBrushBehavior
-import ink.proto.BrushFamily as ProtoBrushFamily
-import ink.proto.BrushPaint as ProtoBrushPaint
-import ink.proto.BrushTip as ProtoBrushTip
-import ink.proto.Color as ProtoColor
-import ink.proto.ColorFunction as ProtoColorFunction
-import java.io.ByteArrayInputStream
-import java.io.ByteArrayOutputStream
 import java.util.Locale
 import java.util.UUID
-import java.util.zip.GZIPOutputStream
-
-/**
- * Converts a [ProtoBrushFamily] into a functional [BrushFamily] object.
- *
- * This handles the necessary GZIP compression and decoding steps required by the
- * [BrushFamily.decode] API.
- */
-fun ProtoBrushFamily.toBrushFamily(): BrushFamily {
-  val rawBytes = this.toByteArray()
-  val baos = ByteArrayOutputStream()
-  GZIPOutputStream(baos).use { it.write(rawBytes) }
-  return ByteArrayInputStream(baos.toByteArray()).use { inputStream ->
-    BrushFamily.decode(inputStream, maxVersion = Version.DEVELOPMENT)
-  }
-}
+import kotlin.reflect.KClass
 
 data class GraphPoint(val x: Float, val y: Float)
 
@@ -58,6 +62,171 @@ data class GraphNode(
   val hasWarning: Boolean = false,
   val isDisabled: Boolean = false,
 )
+
+/** Default [Node] instances and placeholder inputs used by the brush graph editor. */
+object BehaviorNodeDefaults {
+  /**
+   * Canonical placeholder [ValueNode] used to populate child input slots of [Node] instances stored
+   * in [NodeData.Behavior], where graph wiring is represented separately by [GraphEdge]s.
+   */
+  val PLACEHOLDER_VALUE_NODE: ValueNode by lazy { ConstantNode(0f) }
+
+  /**
+   * Lazily instantiated singleton default for each concrete [Node] subtype supported by the brush
+   * graph editor.
+   */
+  val DEFAULT_BEHAVIOR_NODES: Map<KClass<out Node>, Lazy<Node>> =
+    mapOf(
+      SourceNode::class to
+        lazy {
+          SourceNode(
+            source = Source.NORMALIZED_PRESSURE,
+            sourceValueRangeStart = 0f,
+            sourceValueRangeEnd = 1f,
+            sourceOutOfRangeBehavior = OutOfRange.CLAMP,
+          )
+        },
+      ConstantNode::class to lazy { ConstantNode(value = 0f) },
+      NoiseNode::class to
+        lazy {
+          NoiseNode(
+            seed = 0,
+            varyOver = ProgressDomain.DISTANCE_IN_MULTIPLES_OF_BRUSH_SIZE,
+            basePeriod = 1f,
+          )
+        },
+      ToolTypeFilterNode::class to
+        lazy {
+          ToolTypeFilterNode(
+            enabledToolTypes = setOf(InputToolType.STYLUS),
+            input = PLACEHOLDER_VALUE_NODE,
+          )
+        },
+      DampingNode::class to
+        lazy {
+          DampingNode(
+            dampOver = ProgressDomain.DISTANCE_IN_MULTIPLES_OF_BRUSH_SIZE,
+            strength = 0.1f,
+            input = PLACEHOLDER_VALUE_NODE,
+          )
+        },
+      ResponseNode::class to
+        lazy { ResponseNode(responseCurve = Predefined.LINEAR, input = PLACEHOLDER_VALUE_NODE) },
+      IntegralNode::class to
+        lazy {
+          IntegralNode(
+            integrateOver = ProgressDomain.DISTANCE_IN_CENTIMETERS,
+            integralValueRangeStart = 0f,
+            integralValueRangeEnd = 1f,
+            integralOutOfRangeBehavior = OutOfRange.CLAMP,
+            input = PLACEHOLDER_VALUE_NODE,
+          )
+        },
+      BinaryOpNode::class to
+        lazy {
+          BinaryOpNode(
+            operation = BinaryOp.SUM,
+            firstInput = PLACEHOLDER_VALUE_NODE,
+            secondInput = PLACEHOLDER_VALUE_NODE,
+          )
+        },
+      InterpolationNode::class to
+        lazy {
+          InterpolationNode(
+            interpolation = Interpolation.LERP,
+            paramInput = PLACEHOLDER_VALUE_NODE,
+            startInput = PLACEHOLDER_VALUE_NODE,
+            endInput = PLACEHOLDER_VALUE_NODE,
+          )
+        },
+      TargetNode::class to
+        lazy {
+          TargetNode(
+            target = Target.WIDTH_MULTIPLIER,
+            targetModifierRangeStart = 0f,
+            targetModifierRangeEnd = 1f,
+            input = PLACEHOLDER_VALUE_NODE,
+          )
+        },
+      PolarTargetNode::class to
+        lazy {
+          PolarTargetNode(
+            target = PolarTarget.POSITION_OFFSET_RELATIVE_IN_RADIANS_AND_MULTIPLES_OF_BRUSH_SIZE,
+            angleRangeStart = 0f,
+            angleRangeEnd = 6.28f,
+            angleInput = PLACEHOLDER_VALUE_NODE,
+            magnitudeRangeStart = 0f,
+            magnitudeRangeEnd = 1f,
+            magnitudeInput = PLACEHOLDER_VALUE_NODE,
+          )
+        },
+    )
+
+  /**
+   * Returns the lazily cached default [Node] instance with [PLACEHOLDER_VALUE_NODE] in all child
+   * input slots.
+   */
+  fun defaultBehaviorNode(nodeClass: KClass<out Node>): Node =
+    checkNotNull(DEFAULT_BEHAVIOR_NODES[nodeClass]) { "Unknown behavior node type: $nodeClass" }
+      .value
+}
+
+/**
+ * Returns a copy of this [Node] with all child input slots replaced by
+ * [BehaviorNodeDefaults.PLACEHOLDER_VALUE_NODE], so [NodeData.Behavior] does not retain stale
+ * subtrees and equality depends only on node config.
+ */
+internal fun Node.withPlaceholderInputs(): Node =
+  when (this) {
+    is SourceNode,
+    is ConstantNode,
+    is NoiseNode -> this
+    is ToolTypeFilterNode ->
+      ToolTypeFilterNode(enabledToolTypes, input = BehaviorNodeDefaults.PLACEHOLDER_VALUE_NODE)
+    is DampingNode ->
+      DampingNode(dampOver, strength, input = BehaviorNodeDefaults.PLACEHOLDER_VALUE_NODE)
+    is ResponseNode ->
+      ResponseNode(responseCurve, input = BehaviorNodeDefaults.PLACEHOLDER_VALUE_NODE)
+    is IntegralNode ->
+      IntegralNode(
+        integrateOver,
+        integralValueRangeStart,
+        integralValueRangeEnd,
+        integralOutOfRangeBehavior,
+        input = BehaviorNodeDefaults.PLACEHOLDER_VALUE_NODE,
+      )
+    is BinaryOpNode ->
+      BinaryOpNode(
+        operation,
+        firstInput = BehaviorNodeDefaults.PLACEHOLDER_VALUE_NODE,
+        secondInput = BehaviorNodeDefaults.PLACEHOLDER_VALUE_NODE,
+      )
+    is InterpolationNode ->
+      InterpolationNode(
+        interpolation,
+        paramInput = BehaviorNodeDefaults.PLACEHOLDER_VALUE_NODE,
+        startInput = BehaviorNodeDefaults.PLACEHOLDER_VALUE_NODE,
+        endInput = BehaviorNodeDefaults.PLACEHOLDER_VALUE_NODE,
+      )
+    is TargetNode ->
+      TargetNode(
+        target,
+        targetModifierRangeStart,
+        targetModifierRangeEnd,
+        input = BehaviorNodeDefaults.PLACEHOLDER_VALUE_NODE,
+      )
+    is PolarTargetNode ->
+      PolarTargetNode(
+        target,
+        angleRangeStart,
+        angleRangeEnd,
+        angleInput = BehaviorNodeDefaults.PLACEHOLDER_VALUE_NODE,
+        magnitudeRangeStart,
+        magnitudeRangeEnd,
+        magnitudeInput = BehaviorNodeDefaults.PLACEHOLDER_VALUE_NODE,
+      )
+    else -> error("Unknown behavior node type: ${this::class}")
+  }
 
 /** Represents the core data/component within a node. */
 sealed interface NodeData {
@@ -81,10 +250,10 @@ sealed interface NodeData {
    */
   fun subtitles(allTextureIds: Set<String>): List<DisplayText> = subtitles()
 
-  /** Wraps a [ProtoBrushTip]. */
-  data class Tip(val tip: ProtoBrushTip, val behaviorPortIds: List<String> = emptyList()) :
+  /** Wraps a [BrushTip]. */
+  data class Tip(val tip: BrushTip = BrushTip(), val behaviorPortIds: List<String> = emptyList()) :
     NodeData {
-    override fun inputLabels() = listOf(R.string.bg_port_behaviors)
+    override fun inputLabels(): List<Int> = listOf(R.string.bg_port_behaviors)
 
     override fun title() = R.string.bg_tip
 
@@ -102,9 +271,9 @@ sealed interface NodeData {
     }
   }
 
-  /** Wraps a [ProtoBrushPaint]. */
+  /** Wraps a [BrushPaint]. */
   data class Paint(
-    val paint: ProtoBrushPaint,
+    val paint: BrushPaint = BrushPaint(),
     val texturePortIds: List<String> = emptyList(),
     val colorPortIds: List<String> = emptyList(),
   ) : NodeData {
@@ -119,7 +288,7 @@ sealed interface NodeData {
 
     override fun title() = R.string.bg_paint
 
-    override fun subtitles() =
+    override fun subtitles(): List<DisplayText> =
       listOf(
         DisplayText.Resource(
           R.string.bg_overlap_label,
@@ -152,8 +321,10 @@ sealed interface NodeData {
     }
   }
 
-  /** Wraps a [ProtoBrushPaint.TextureLayer]. */
-  data class TextureLayer(val layer: ProtoBrushPaint.TextureLayer) : NodeData {
+  /** Wraps a [BrushPaint.TextureLayer]. */
+  data class TextureLayer(
+    val layer: BrushPaint.TextureLayer = TilingTexture(clientTextureId = "", sizeX = 1f, sizeY = 1f)
+  ) : NodeData {
     override fun title() = R.string.bg_texture_layer
 
     override fun subtitles(): List<DisplayText> = subtitles(emptySet())
@@ -162,151 +333,115 @@ sealed interface NodeData {
       listOf(DisplayText.Literal(TextureIds.displayName(layer.clientTextureId, allTextureIds)))
   }
 
-  /** Wraps a [ProtoColorFunction]. */
-  data class ColorFunction(val function: ProtoColorFunction) : NodeData {
+  /** Wraps a [BrushPaint.ColorFunction]. */
+  data class ColorFunction(val function: BrushPaint.ColorFunction = OpacityMultiplier(1f)) :
+    NodeData {
     override fun title() = R.string.bg_color_function
 
-    override fun subtitles() = listOf(DisplayText.Resource(function.displayStringRId()))
+    override fun subtitles(): List<DisplayText> =
+      listOf(DisplayText.Resource(function.displayStringRId()))
   }
 
-  /** Wraps a [ProtoBrushBehavior.Node] */
+  /**
+   * Wraps an [androidx.ink.brush.behavior.Node]. Child input slots hold
+   * [BehaviorNodeDefaults.PLACEHOLDER_VALUE_NODE]; [GraphEdge]s represent the actual graph wiring.
+   */
   data class Behavior(
-    val node: ProtoBrushBehavior.Node,
+    val node: Node,
     val developerComment: String = "",
     val behaviorId: String = "",
     val inputPortIds: List<String> =
-      when (node.nodeCase) {
-        ProtoBrushBehavior.Node.NodeCase.INTERPOLATION_NODE -> listOf("value", "start", "end")
+      when (node) {
+        is InterpolationNode -> listOf("value", "start", "end")
         else -> emptyList()
       },
   ) : NodeData {
     override fun inputLabels(): List<Int> {
-      return when (node.nodeCase) {
-        ProtoBrushBehavior.Node.NodeCase.TOOL_TYPE_FILTER_NODE -> listOf(R.string.bg_port_input)
-        ProtoBrushBehavior.Node.NodeCase.DAMPING_NODE -> listOf(R.string.bg_port_input)
-        ProtoBrushBehavior.Node.NodeCase.RESPONSE_NODE -> listOf(R.string.bg_port_input)
-        ProtoBrushBehavior.Node.NodeCase.INTEGRAL_NODE -> listOf(R.string.bg_port_input)
-        ProtoBrushBehavior.Node.NodeCase.BINARY_OP_NODE ->
-          listOf(R.string.bg_port_a, R.string.bg_port_b)
-
-        ProtoBrushBehavior.Node.NodeCase.INTERPOLATION_NODE ->
+      return when (node) {
+        is ToolTypeFilterNode -> listOf(R.string.bg_port_input)
+        is DampingNode -> listOf(R.string.bg_port_input)
+        is ResponseNode -> listOf(R.string.bg_port_input)
+        is IntegralNode -> listOf(R.string.bg_port_input)
+        is BinaryOpNode -> listOf(R.string.bg_port_a, R.string.bg_port_b)
+        is InterpolationNode ->
           listOf(R.string.bg_port_value, R.string.bg_port_start, R.string.bg_port_end)
-
-        ProtoBrushBehavior.Node.NodeCase.TARGET_NODE -> listOf(R.string.bg_port_input)
-        ProtoBrushBehavior.Node.NodeCase.POLAR_TARGET_NODE ->
-          listOf(R.string.bg_port_angle, R.string.bg_port_mag)
-
+        is TargetNode -> listOf(R.string.bg_port_input)
+        is PolarTargetNode -> listOf(R.string.bg_port_angle, R.string.bg_port_mag)
         else -> emptyList()
       }
     }
 
     val isOperator: Boolean
       get() =
-        when (node.nodeCase) {
-          ProtoBrushBehavior.Node.NodeCase.TOOL_TYPE_FILTER_NODE,
-          ProtoBrushBehavior.Node.NodeCase.DAMPING_NODE,
-          ProtoBrushBehavior.Node.NodeCase.RESPONSE_NODE,
-          ProtoBrushBehavior.Node.NodeCase.INTEGRAL_NODE,
-          ProtoBrushBehavior.Node.NodeCase.BINARY_OP_NODE,
-          ProtoBrushBehavior.Node.NodeCase.INTERPOLATION_NODE -> true
-
+        when (node) {
+          is ToolTypeFilterNode,
+          is DampingNode,
+          is ResponseNode,
+          is IntegralNode,
+          is BinaryOpNode,
+          is InterpolationNode -> true
           else -> false
         }
 
-    override fun title() =
-      when (node.nodeCase) {
-        ProtoBrushBehavior.Node.NodeCase.SOURCE_NODE -> R.string.bg_node_source
-        ProtoBrushBehavior.Node.NodeCase.CONSTANT_NODE -> R.string.bg_node_constant
-        ProtoBrushBehavior.Node.NodeCase.NOISE_NODE -> R.string.bg_node_noise
-        ProtoBrushBehavior.Node.NodeCase.TOOL_TYPE_FILTER_NODE -> R.string.bg_node_tool_type_filter
-        ProtoBrushBehavior.Node.NodeCase.DAMPING_NODE -> R.string.bg_node_damping
-        ProtoBrushBehavior.Node.NodeCase.RESPONSE_NODE -> R.string.bg_node_response
-        ProtoBrushBehavior.Node.NodeCase.INTEGRAL_NODE -> R.string.bg_node_integral
-        ProtoBrushBehavior.Node.NodeCase.BINARY_OP_NODE -> R.string.bg_node_binary_op
-        ProtoBrushBehavior.Node.NodeCase.INTERPOLATION_NODE -> R.string.bg_node_interpolation
-        ProtoBrushBehavior.Node.NodeCase.TARGET_NODE -> R.string.bg_node_target
-        ProtoBrushBehavior.Node.NodeCase.POLAR_TARGET_NODE -> R.string.bg_node_polar_target
-        else -> R.string.bg_node_unknown
-      }
+    override fun title() = node::class.displayStringRId()
 
     override fun subtitles(): List<DisplayText> {
       val s =
-        when (node.nodeCase) {
-          ProtoBrushBehavior.Node.NodeCase.SOURCE_NODE ->
-            DisplayText.Resource(node.sourceNode.source.displayStringRId())
-          ProtoBrushBehavior.Node.NodeCase.CONSTANT_NODE ->
-            DisplayText.Literal("%.2f".format(Locale.US, node.constantNode.value))
+        when (val n = node) {
+          is SourceNode -> DisplayText.Resource(n.source.displayStringRId())
+          is ConstantNode -> DisplayText.Literal("%.2f".format(Locale.US, n.value))
 
-          ProtoBrushBehavior.Node.NodeCase.NOISE_NODE ->
+          is NoiseNode ->
             return listOf(
-              DisplayText.Resource(node.noiseNode.varyOver.displayStringRId()),
-              DisplayText.Resource(
-                R.string.bg_period_label,
-                listOf(node.noiseNode.basePeriod.toString()),
-              ),
+              DisplayText.Resource(n.varyOver.displayStringRId()),
+              DisplayText.Resource(R.string.bg_period_label, listOf(n.basePeriod.toString())),
             )
 
-          ProtoBrushBehavior.Node.NodeCase.TOOL_TYPE_FILTER_NODE -> {
-            val bitmask = node.toolTypeFilterNode.enabledToolTypes
+          is ToolTypeFilterNode -> {
             val enabled = mutableListOf<DisplayText>()
-            if (bitmask and (1 shl 0) != 0)
+            if (InputToolType.UNKNOWN in n.enabledToolTypes)
               enabled.add(DisplayText.Resource(R.string.bg_tool_type_unknown))
-            if (bitmask and (1 shl 1) != 0)
+            if (InputToolType.MOUSE in n.enabledToolTypes)
               enabled.add(DisplayText.Resource(R.string.bg_tool_type_mouse))
-            if (bitmask and (1 shl 2) != 0)
+            if (InputToolType.TOUCH in n.enabledToolTypes)
               enabled.add(DisplayText.Resource(R.string.bg_tool_type_touch))
-            if (bitmask and (1 shl 3) != 0)
+            if (InputToolType.STYLUS in n.enabledToolTypes)
               enabled.add(DisplayText.Resource(R.string.bg_tool_type_stylus))
             return if (enabled.isEmpty()) listOf(DisplayText.Resource(R.string.bg_none))
             else enabled
           }
 
-          ProtoBrushBehavior.Node.NodeCase.DAMPING_NODE -> {
-            val source = node.dampingNode.dampOver
+          is DampingNode -> {
+            val source = n.dampOver
             val unit =
               when (source) {
-                ProtoBrushBehavior.ProgressDomain.PROGRESS_DOMAIN_DISTANCE_IN_CENTIMETERS ->
-                  DisplayText.Resource(R.string.bg_unit_cm)
-
-                ProtoBrushBehavior.ProgressDomain
-                  .PROGRESS_DOMAIN_DISTANCE_IN_MULTIPLES_OF_BRUSH_SIZE ->
+                ProgressDomain.DISTANCE_IN_CENTIMETERS -> DisplayText.Resource(R.string.bg_unit_cm)
+                ProgressDomain.DISTANCE_IN_MULTIPLES_OF_BRUSH_SIZE ->
                   DisplayText.Resource(R.string.bg_unit_size)
-
-                ProtoBrushBehavior.ProgressDomain.PROGRESS_DOMAIN_TIME_IN_SECONDS ->
-                  DisplayText.Resource(R.string.bg_unit_s)
-
+                ProgressDomain.TIME_IN_SECONDS -> DisplayText.Resource(R.string.bg_unit_s)
                 else -> DisplayText.Literal("")
               }
             return listOf(
               DisplayText.Resource(source.displayStringRId()),
-              DisplayText.Resource(
-                R.string.bg_gap_label,
-                listOf(node.dampingNode.strength.toString(), unit),
-              ),
+              DisplayText.Resource(R.string.bg_gap_label, listOf(n.strength.toString(), unit)),
             )
           }
 
-          ProtoBrushBehavior.Node.NodeCase.RESPONSE_NODE ->
-            DisplayText.Resource(node.responseNode.displayStringRId())
-          ProtoBrushBehavior.Node.NodeCase.INTEGRAL_NODE ->
-            DisplayText.Resource(node.integralNode.integrateOver.displayStringRId())
-          ProtoBrushBehavior.Node.NodeCase.BINARY_OP_NODE ->
-            DisplayText.Resource(node.binaryOpNode.operation.displayStringRId())
-          ProtoBrushBehavior.Node.NodeCase.INTERPOLATION_NODE ->
-            DisplayText.Resource(node.interpolationNode.interpolation.displayStringRId())
-          ProtoBrushBehavior.Node.NodeCase.TARGET_NODE ->
-            DisplayText.Resource(node.targetNode.target.displayStringRId())
-          ProtoBrushBehavior.Node.NodeCase.POLAR_TARGET_NODE ->
-            DisplayText.Resource(node.polarTargetNode.target.displayStringRId())
-          else -> DisplayText.Literal(node.nodeCase.name)
+          is ResponseNode -> DisplayText.Resource(n.responseCurve.displayStringRId())
+          is IntegralNode -> DisplayText.Resource(n.integrateOver.displayStringRId())
+          is BinaryOpNode -> DisplayText.Resource(n.operation.displayStringRId())
+          is InterpolationNode -> DisplayText.Resource(n.interpolation.displayStringRId())
+          is TargetNode -> DisplayText.Resource(n.target.displayStringRId())
+          is PolarTargetNode -> DisplayText.Resource(n.target.displayStringRId())
+          else -> DisplayText.Resource(R.string.bg_node_unknown)
         }
       return listOf(s)
     }
 
     override fun getVisiblePorts(nodeId: String, graph: BrushGraph): List<Port> {
       val ports = mutableListOf<Port>()
-      when (node.nodeCase) {
-        ProtoBrushBehavior.Node.NodeCase.INTERPOLATION_NODE -> {
+      when (node) {
+        is InterpolationNode -> {
           val labels = inputLabels()
           for (i in labels.indices) {
             val portId = inputPortIds.getOrElse(i) { "invalid_port_$i" }
@@ -314,7 +449,7 @@ sealed interface NodeData {
           }
         }
 
-        ProtoBrushBehavior.Node.NodeCase.BINARY_OP_NODE -> {
+        is BinaryOpNode -> {
           var nextIndex = 0
           for (portId in inputPortIds) {
             var n = nextIndex + 1
@@ -333,7 +468,7 @@ sealed interface NodeData {
           )
         }
 
-        ProtoBrushBehavior.Node.NodeCase.POLAR_TARGET_NODE -> {
+        is PolarTargetNode -> {
           val labels = inputLabels()
           for (i in inputPortIds.indices) {
             val label = labels[i % labels.size]
@@ -369,7 +504,7 @@ sealed interface NodeData {
     }
   }
 
-  /** Represents a [ProtoBrushCoat]. */
+  /** Represents a [androidx.ink.brush.BrushCoat]. */
   data class Coat(val tipPortId: String = "tip", val paintPortIds: List<String> = emptyList()) :
     NodeData {
     override fun inputLabels(): List<Int> {
@@ -396,19 +531,13 @@ sealed interface NodeData {
     }
   }
 
-  /** Represents the [ProtoBrushFamily] root. */
+  /** Represents the [BrushFamily] root. */
   data class Family(
     val clientBrushFamilyId: String = "",
     val name: String = "",
     val developerComment: String = "",
-    val inputModel: ProtoBrushFamily.InputModel =
-      ProtoBrushFamily.InputModel.newBuilder()
-        .setSlidingWindowModel(
-          ProtoBrushFamily.SlidingWindowModel.newBuilder()
-            .setWindowSizeSeconds(0.02f)
-            .setExperimentalUpsamplingPeriodSeconds(0.005f)
-        )
-        .build(),
+    val inputModel: InputModel =
+      SlidingWindowModel(windowDurationMillis = 20L, upsamplingFrequencyHz = 200),
     val coatPortIds: List<String> = emptyList(),
   ) : NodeData {
     override fun inputLabels(): List<Int> {
@@ -422,7 +551,7 @@ sealed interface NodeData {
 
     override fun title() = R.string.bg_family
 
-    override fun subtitles() = listOf(DisplayText.Literal(name))
+    override fun subtitles(): List<DisplayText> = listOf(DisplayText.Literal(name))
 
     override fun hasOutput() = false
 
@@ -536,15 +665,13 @@ fun preserveEdgesOnTypeChange(
   var finalEdges = edges
 
   if (oldData is NodeData.Behavior && newData is NodeData.Behavior) {
-    val oldCase = oldData.node.nodeCase
-    val newCase = newData.node.nodeCase
-    if (oldCase != newCase) {
+    if (oldData.node::class != newData.node::class) {
       val incomingEdges = edges.filter { it.toNodeId == nodeId }
       val newIds = mutableListOf<String>()
       val updatedEdges = mutableListOf<GraphEdge>()
 
-      when (newCase) {
-        ProtoBrushBehavior.Node.NodeCase.INTERPOLATION_NODE -> {
+      when (newData.node) {
+        is InterpolationNode -> {
           val defaultIds = listOf("value", "start", "end")
           for (i in 0..2) {
             val edge = incomingEdges.getOrNull(i)
@@ -556,7 +683,7 @@ fun preserveEdgesOnTypeChange(
           }
         }
 
-        ProtoBrushBehavior.Node.NodeCase.BINARY_OP_NODE -> {
+        is BinaryOpNode -> {
           incomingEdges.take(26).forEachIndexed { index, edge ->
             val portId =
               if (index < newData.inputPortIds.size) newData.inputPortIds[index]
@@ -566,7 +693,7 @@ fun preserveEdgesOnTypeChange(
           }
         }
 
-        ProtoBrushBehavior.Node.NodeCase.POLAR_TARGET_NODE -> {
+        is PolarTargetNode -> {
           incomingEdges.forEachIndexed { index, edge ->
             val portId =
               if (index < newData.inputPortIds.size) newData.inputPortIds[index]
@@ -604,26 +731,20 @@ fun preserveEdgesOnTypeChange(
 fun Port.inferNodeData(node: GraphNode): NodeData? =
   when (this) {
     is Port.AddCoat -> NodeData.Coat()
-    is Port.AddTip -> NodeData.Tip(ProtoBrushTip.getDefaultInstance())
-    is Port.AddPaint -> NodeData.Paint(ProtoBrushPaint.getDefaultInstance())
-    is Port.AddTexture -> NodeData.TextureLayer(ProtoBrushPaint.TextureLayer.getDefaultInstance())
-    is Port.AddColor ->
-      NodeData.ColorFunction(
-        ProtoColorFunction.newBuilder()
-          .setReplaceColor(ProtoColor.newBuilder().setR(0f).setG(0f).setB(0f).setA(1f).build())
-          .build()
-      )
+    is Port.AddTip -> NodeData.Tip(BrushTip())
+    is Port.AddPaint -> NodeData.Paint(BrushPaint())
+    is Port.AddTexture ->
+      NodeData.TextureLayer(TilingTexture(clientTextureId = "", sizeX = 1f, sizeY = 1f))
+    is Port.AddColor -> NodeData.ColorFunction(ReplaceColor.withColorIntArgb(0xFF000000.toInt()))
 
     is Port.AddBehavior -> {
       NodeData.Behavior(
-        ProtoBrushBehavior.Node.newBuilder()
-          .setTargetNode(
-            ProtoBrushBehavior.TargetNode.newBuilder()
-              .setTarget(ProtoBrushBehavior.Target.TARGET_OPACITY_MULTIPLIER)
-              .setTargetModifierRangeStart(0.0f)
-              .setTargetModifierRangeEnd(1.0f)
-          )
-          .build(),
+        TargetNode(
+          target = Target.OPACITY_MULTIPLIER,
+          targetModifierRangeStart = 0.0f,
+          targetModifierRangeEnd = 1.0f,
+          input = BehaviorNodeDefaults.PLACEHOLDER_VALUE_NODE,
+        ),
         "",
         UUID.randomUUID().toString(),
       )
@@ -632,15 +753,7 @@ fun Port.inferNodeData(node: GraphNode): NodeData? =
     is Port.AddInput -> {
       val data = node.data as NodeData.Behavior
       NodeData.Behavior(
-        ProtoBrushBehavior.Node.newBuilder()
-          .setSourceNode(
-            ProtoBrushBehavior.SourceNode.newBuilder()
-              .setSource(ProtoBrushBehavior.Source.SOURCE_NORMALIZED_PRESSURE)
-              .setSourceOutOfRangeBehavior(ProtoBrushBehavior.OutOfRange.OUT_OF_RANGE_CLAMP)
-              .setSourceValueRangeStart(0.0f)
-              .setSourceValueRangeEnd(1.0f)
-          )
-          .build(),
+        BehaviorNodeDefaults.defaultBehaviorNode(SourceNode::class),
         "",
         data.behaviorId,
       )
@@ -650,15 +763,7 @@ fun Port.inferNodeData(node: GraphNode): NodeData? =
       val data = node.data
       if (data is NodeData.Behavior) {
         NodeData.Behavior(
-          ProtoBrushBehavior.Node.newBuilder()
-            .setSourceNode(
-              ProtoBrushBehavior.SourceNode.newBuilder()
-                .setSource(ProtoBrushBehavior.Source.SOURCE_NORMALIZED_PRESSURE)
-                .setSourceOutOfRangeBehavior(ProtoBrushBehavior.OutOfRange.OUT_OF_RANGE_CLAMP)
-                .setSourceValueRangeStart(0.0f)
-                .setSourceValueRangeEnd(1.0f)
-            )
-            .build(),
+          BehaviorNodeDefaults.defaultBehaviorNode(SourceNode::class),
           "",
           data.behaviorId,
         )
@@ -677,7 +782,7 @@ fun NodeData.isPortReorderable(port: Port, index: Int, hasAddPort: Boolean): Boo
     when (this) {
       is NodeData.Coat -> index != 0
       is NodeData.Behavior -> {
-        if (this.node.nodeCase == ProtoBrushBehavior.Node.NodeCase.POLAR_TARGET_NODE) {
+        if (this.node is PolarTargetNode) {
           index % 2 == 0
         } else {
           true

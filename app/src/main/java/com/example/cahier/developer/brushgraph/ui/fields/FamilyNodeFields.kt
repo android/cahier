@@ -27,6 +27,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.ink.brush.BrushFamily.InputModel
+import androidx.ink.brush.BrushFamily.InputModel.SlidingWindowModel
 import com.example.cahier.R
 import com.example.cahier.developer.brushgraph.data.NodeData
 import com.example.cahier.developer.brushgraph.data.NumericLimits
@@ -35,7 +37,6 @@ import com.example.cahier.developer.brushgraph.ui.EnumDropdown
 import com.example.cahier.developer.brushgraph.ui.FieldWithTooltip
 import com.example.cahier.developer.brushgraph.ui.NumericField
 import com.example.cahier.developer.brushgraph.ui.getInputModelTooltip
-import ink.proto.BrushFamily as ProtoBrushFamily
 
 @Composable
 fun FamilyNodeFields(
@@ -45,7 +46,6 @@ fun FamilyNodeFields(
   textFieldsLocked: Boolean,
   modifier: Modifier = Modifier,
 ) {
-
   Column(modifier = modifier) {
     // TODO(b/573149579)
     @Suppress("DEPRECATION")
@@ -84,28 +84,10 @@ fun FamilyNodeFields(
         onSelected = { modelResId ->
           val newModel =
             when (modelResId) {
-              R.string.bg_model_passthrough ->
-                ProtoBrushFamily.InputModel.newBuilder()
-                  .setPassthroughModel(ProtoBrushFamily.PassthroughModel.getDefaultInstance())
-                  .build()
-
+              R.string.bg_model_passthrough -> InputModel.PASSTHROUGH_MODEL
               R.string.bg_model_sliding_window ->
-                ProtoBrushFamily.InputModel.newBuilder()
-                  .setSlidingWindowModel(
-                    ProtoBrushFamily.SlidingWindowModel.newBuilder()
-                      .setWindowSizeSeconds(0.02f)
-                      .setExperimentalUpsamplingPeriodSeconds(0.005f)
-                  )
-                  .build()
-
-              else ->
-                ProtoBrushFamily.InputModel.newBuilder()
-                  .setSlidingWindowModel(
-                    ProtoBrushFamily.SlidingWindowModel.newBuilder()
-                      .setWindowSizeSeconds(0.02f)
-                      .setExperimentalUpsamplingPeriodSeconds(0.005f)
-                  )
-                  .build()
+                SlidingWindowModel(windowDurationMillis = 20L, upsamplingFrequencyHz = 200)
+              else -> SlidingWindowModel(windowDurationMillis = 20L, upsamplingFrequencyHz = 200)
             }
           onUpdate(data.copy(inputModel = newModel))
           onDropdownEditComplete()
@@ -114,15 +96,9 @@ fun FamilyNodeFields(
     }
 
     val inputModel = data.inputModel
-    if (inputModel.hasSlidingWindowModel() || !inputModel.hasPassthroughModel()) {
-      val swModel = inputModel.slidingWindowModel
-      val windowMs =
-        if (swModel.hasWindowSizeSeconds()) (swModel.windowSizeSeconds * 1000).toLong() else 20L
-      val upsamplingHz =
-        if (swModel.hasExperimentalUpsamplingPeriodSeconds()) {
-          val period = swModel.experimentalUpsamplingPeriodSeconds
-          if (period == Float.POSITIVE_INFINITY || period == 0f) 0 else (1f / period).toInt()
-        } else 180
+    if (inputModel is SlidingWindowModel) {
+      val windowMs = inputModel.windowDurationMillis
+      val upsamplingHz = inputModel.upsamplingFrequencyHz
 
       Spacer(Modifier.height(16.dp))
 
@@ -131,12 +107,9 @@ fun FamilyNodeFields(
         value = windowMs.toFloat(),
         limits = NumericLimits(1f, 100f, 1f),
         onValueChanged = { newValue ->
-          val newModel =
-            inputModel
-              .toBuilder()
-              .setSlidingWindowModel(swModel.toBuilder().setWindowSizeSeconds(newValue / 1000f))
-              .build()
-          onUpdate(data.copy(inputModel = newModel))
+          onUpdate(
+            data.copy(inputModel = inputModel.safeCopy(windowDurationMillis = newValue.toLong()))
+          )
         },
       )
 
@@ -145,15 +118,9 @@ fun FamilyNodeFields(
         value = upsamplingHz.toFloat(),
         limits = NumericLimits(0f, 500f, 1f),
         onValueChanged = { newValue ->
-          val newPeriod = if (newValue == 0f) Float.POSITIVE_INFINITY else 1f / newValue
-          val newModel =
-            inputModel
-              .toBuilder()
-              .setSlidingWindowModel(
-                swModel.toBuilder().setExperimentalUpsamplingPeriodSeconds(newPeriod)
-              )
-              .build()
-          onUpdate(data.copy(inputModel = newModel))
+          onUpdate(
+            data.copy(inputModel = inputModel.safeCopy(upsamplingFrequencyHz = newValue.toInt()))
+          )
         },
       )
     }

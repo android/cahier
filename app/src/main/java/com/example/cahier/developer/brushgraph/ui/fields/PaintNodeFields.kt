@@ -21,13 +21,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.ink.brush.SelfOverlap
 import com.example.cahier.R
 import com.example.cahier.developer.brushgraph.data.NodeData
 import com.example.cahier.developer.brushgraph.data.displayStringRId
 import com.example.cahier.developer.brushgraph.ui.EnumDropdown
 import com.example.cahier.developer.brushgraph.ui.FieldWithTooltip
 import com.example.cahier.developer.brushgraph.ui.getTooltip
-import ink.proto.BrushPaint as ProtoBrushPaint
 
 @Composable
 fun PaintNodeFields(
@@ -49,17 +49,12 @@ fun PaintNodeFields(
     EnumDropdown(
       label = stringResource(R.string.bg_self_overlap),
       currentValue = paint.selfOverlap,
-      values =
-        listOf(
-          ProtoBrushPaint.SelfOverlap.SELF_OVERLAP_ANY,
-          ProtoBrushPaint.SelfOverlap.SELF_OVERLAP_ACCUMULATE,
-          ProtoBrushPaint.SelfOverlap.SELF_OVERLAP_DISCARD,
-        ),
+      values = listOf(SelfOverlap.ANY, SelfOverlap.ACCUMULATE, SelfOverlap.DISCARD),
       displayName = { stringResource(it.displayStringRId()) },
       onSelected = { so ->
         onUpdate(
           NodeData.Paint(
-            paint.toBuilder().setSelfOverlap(so).build(),
+            paint.safeCopy(selfOverlap = so),
             texturePortIds = data.texturePortIds,
             colorPortIds = data.colorPortIds,
           )

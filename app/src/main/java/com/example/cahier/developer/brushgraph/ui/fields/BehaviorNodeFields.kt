@@ -39,10 +39,23 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.ink.brush.behavior.BinaryOpNode
+import androidx.ink.brush.behavior.ConstantNode
+import androidx.ink.brush.behavior.DampingNode
+import androidx.ink.brush.behavior.IntegralNode
+import androidx.ink.brush.behavior.InterpolationNode
+import androidx.ink.brush.behavior.Node
+import androidx.ink.brush.behavior.NoiseNode
+import androidx.ink.brush.behavior.PolarTargetNode
+import androidx.ink.brush.behavior.ResponseNode
+import androidx.ink.brush.behavior.SourceNode
+import androidx.ink.brush.behavior.TargetNode
+import androidx.ink.brush.behavior.TerminalNode
+import androidx.ink.brush.behavior.ToolTypeFilterNode
 import com.example.cahier.R
 import com.example.cahier.developer.brushgraph.data.NodeData
 import com.example.cahier.developer.brushgraph.data.displayStringRId
-import ink.proto.BrushBehavior as ProtoBrushBehavior
+import kotlin.reflect.KClass
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -55,7 +68,7 @@ fun BehaviorNodeFields(
   modifier: Modifier = Modifier,
 ) {
   val behaviorNode = data.node
-  val nodeCase = behaviorNode.nodeCase
+  val nodeClass = behaviorNode::class
   var expandedNodeTypes by remember { mutableStateOf(false) }
 
   Column(modifier = modifier) {
@@ -69,7 +82,7 @@ fun BehaviorNodeFields(
         // TODO(b/573149579)
         @Suppress("DEPRECATION")
         OutlinedTextField(
-          value = stringResource(nodeCase.displayStringRId()),
+          value = stringResource(nodeClass.displayStringRId()),
           onValueChange = {},
           readOnly = true,
           label = { Text(stringResource(R.string.bg_node_type)) },
@@ -84,7 +97,7 @@ fun BehaviorNodeFields(
           @Composable
           fun DropdownSection(
             label: String,
-            types: List<ProtoBrushBehavior.Node.NodeCase>,
+            types: List<KClass<out Node>>,
             modifier: Modifier = Modifier,
           ) {
             Row(
@@ -104,7 +117,7 @@ fun BehaviorNodeFields(
               DropdownMenuItem(
                 text = { Text(stringResource(type.displayStringRId())) },
                 onClick = {
-                  if (type != nodeCase) {
+                  if (type != nodeClass) {
                     onUpdate(createDefaultNode(type))
                     onDropdownEditComplete()
                   }
@@ -122,10 +135,7 @@ fun BehaviorNodeFields(
     }
 
     // Developer Comment
-    if (
-      nodeCase == ProtoBrushBehavior.Node.NodeCase.TARGET_NODE ||
-        nodeCase == ProtoBrushBehavior.Node.NodeCase.POLAR_TARGET_NODE
-    ) {
+    if (behaviorNode is TerminalNode) {
       // TODO(b/573149579)
       @Suppress("DEPRECATION")
       OutlinedTextField(
@@ -139,30 +149,27 @@ fun BehaviorNodeFields(
     }
 
     // Dispatch to specific node fields
-    when (nodeCase) {
-      ProtoBrushBehavior.Node.NodeCase.SOURCE_NODE -> {
+    when (behaviorNode) {
+      is SourceNode -> {
         SourceNodeFields(
-          sourceNode = behaviorNode.sourceNode,
-          behaviorNode = behaviorNode,
+          sourceNode = behaviorNode,
           onUpdate = onUpdate,
           onDropdownEditComplete = onDropdownEditComplete,
           onFieldEditComplete = onFieldEditComplete,
         )
       }
 
-      ProtoBrushBehavior.Node.NodeCase.CONSTANT_NODE -> {
+      is ConstantNode -> {
         ConstantNodeFields(
-          constantNode = behaviorNode.constantNode,
-          behaviorNode = behaviorNode,
+          constantNode = behaviorNode,
           onUpdate = onUpdate,
           onFieldEditComplete = onFieldEditComplete,
         )
       }
 
-      ProtoBrushBehavior.Node.NodeCase.NOISE_NODE -> {
+      is NoiseNode -> {
         NoiseNodeFields(
-          noiseNode = behaviorNode.noiseNode,
-          behaviorNode = behaviorNode,
+          noiseNode = behaviorNode,
           onUpdate = onUpdate,
           onFieldEditComplete = onFieldEditComplete,
           onDropdownEditComplete = onDropdownEditComplete,
@@ -170,82 +177,60 @@ fun BehaviorNodeFields(
         )
       }
 
-      ProtoBrushBehavior.Node.NodeCase.TOOL_TYPE_FILTER_NODE -> {
-        ToolTypeFilterNodeFields(
-          filterNode = behaviorNode.toolTypeFilterNode,
-          behaviorNode = behaviorNode,
-          onUpdate = onUpdate,
-        )
+      is ToolTypeFilterNode -> {
+        ToolTypeFilterNodeFields(filterNode = behaviorNode, onUpdate = onUpdate)
       }
 
-      ProtoBrushBehavior.Node.NodeCase.DAMPING_NODE -> {
+      is DampingNode -> {
         DampingNodeFields(
-          dampingNode = behaviorNode.dampingNode,
-          behaviorNode = behaviorNode,
+          dampingNode = behaviorNode,
           onUpdate = onUpdate,
           onFieldEditComplete = onFieldEditComplete,
           onDropdownEditComplete = onDropdownEditComplete,
         )
       }
 
-      ProtoBrushBehavior.Node.NodeCase.RESPONSE_NODE -> {
-        ResponseNodeFields(
-          responseNode = behaviorNode.responseNode,
-          behaviorNode = behaviorNode,
-          onUpdate = onUpdate,
-        )
+      is ResponseNode -> {
+        ResponseNodeFields(responseNode = behaviorNode, onUpdate = onUpdate)
       }
 
-      ProtoBrushBehavior.Node.NodeCase.INTEGRAL_NODE -> {
+      is IntegralNode -> {
         IntegralNodeFields(
-          integralNode = behaviorNode.integralNode,
-          behaviorNode = behaviorNode,
+          integralNode = behaviorNode,
           onUpdate = onUpdate,
           onFieldEditComplete = onFieldEditComplete,
           onDropdownEditComplete = onDropdownEditComplete,
         )
       }
 
-      ProtoBrushBehavior.Node.NodeCase.BINARY_OP_NODE -> {
+      is BinaryOpNode -> {
         BinaryOpNodeFields(
-          binaryNode = behaviorNode.binaryOpNode,
-          behaviorNode = behaviorNode,
+          binaryNode = behaviorNode,
           onUpdate = onUpdate,
           onDropdownEditComplete = onDropdownEditComplete,
         )
       }
 
-      ProtoBrushBehavior.Node.NodeCase.INTERPOLATION_NODE -> {
-        InterpolationNodeFields(
-          interpNode = behaviorNode.interpolationNode,
-          behaviorNode = behaviorNode,
-          onUpdate = onUpdate,
-        )
+      is InterpolationNode -> {
+        InterpolationNodeFields(interpNode = behaviorNode, onUpdate = onUpdate)
       }
 
-      ProtoBrushBehavior.Node.NodeCase.TARGET_NODE -> {
+      is TargetNode -> {
         TargetNodeFields(
-          targetNode = behaviorNode.targetNode,
-          behaviorNode = behaviorNode,
+          targetNode = behaviorNode,
           onUpdate = onUpdate,
           onFieldEditComplete = onFieldEditComplete,
           onDropdownEditComplete = onDropdownEditComplete,
         )
       }
 
-      ProtoBrushBehavior.Node.NodeCase.POLAR_TARGET_NODE -> {
+      is PolarTargetNode -> {
         PolarTargetNodeFields(
-          polarNode = behaviorNode.polarTargetNode,
-          behaviorNode = behaviorNode,
+          polarNode = behaviorNode,
           onUpdate = onUpdate,
           onFieldEditComplete = onFieldEditComplete,
           onDropdownEditComplete = onDropdownEditComplete,
         )
-      }
-
-      else -> {
-        // Fallback or empty view for unsupported nodes
-        Text(stringResource(R.string.bg_err_unsupported_behavior_node_type, nodeCase.toString()))
       }
     }
   }

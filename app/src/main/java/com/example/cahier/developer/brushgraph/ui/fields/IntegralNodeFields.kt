@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.ink.brush.behavior.IntegralNode
 import com.example.cahier.R
 import com.example.cahier.developer.brushgraph.data.NodeData
 import com.example.cahier.developer.brushgraph.data.ProgressDomainContext
@@ -29,12 +30,10 @@ import com.example.cahier.developer.brushgraph.data.displayStringRId
 import com.example.cahier.developer.brushgraph.data.getNumericLimits
 import com.example.cahier.developer.brushgraph.ui.EnumDropdown
 import com.example.cahier.developer.brushgraph.ui.NumericField
-import ink.proto.BrushBehavior as ProtoBrushBehavior
 
 @Composable
 fun IntegralNodeFields(
-  integralNode: ProtoBrushBehavior.IntegralNode,
-  behaviorNode: ProtoBrushBehavior.Node,
+  integralNode: IntegralNode,
   onUpdate: (NodeData) -> Unit,
   onFieldEditComplete: () -> Unit,
   onDropdownEditComplete: () -> Unit,
@@ -57,17 +56,11 @@ fun IntegralNodeFields(
 
           onUpdate(
             NodeData.Behavior(
-              behaviorNode
-                .toBuilder()
-                .setIntegralNode(
-                  integralNode
-                    .toBuilder()
-                    .setIntegrateOver(domain)
-                    .setIntegralValueRangeStart(clampedStart)
-                    .setIntegralValueRangeEnd(clampedEnd)
-                    .build()
-                )
-                .build()
+              integralNode.safeCopy(
+                integrateOver = domain,
+                integralValueRangeStart = clampedStart,
+                integralValueRangeEnd = clampedEnd,
+              )
             )
           )
           onDropdownEditComplete()
@@ -81,14 +74,7 @@ fun IntegralNodeFields(
       limits = limits,
       onValueChangeFinished = onFieldEditComplete,
     ) {
-      onUpdate(
-        NodeData.Behavior(
-          behaviorNode
-            .toBuilder()
-            .setIntegralNode(integralNode.toBuilder().setIntegralValueRangeStart(it).build())
-            .build()
-        )
-      )
+      onUpdate(NodeData.Behavior(integralNode.safeCopy(integralValueRangeStart = it)))
     }
     NumericField(
       title = stringResource(R.string.bg_label_range_end),
@@ -96,14 +82,7 @@ fun IntegralNodeFields(
       limits = limits,
       onValueChangeFinished = onFieldEditComplete,
     ) {
-      onUpdate(
-        NodeData.Behavior(
-          behaviorNode
-            .toBuilder()
-            .setIntegralNode(integralNode.toBuilder().setIntegralValueRangeEnd(it).build())
-            .build()
-        )
-      )
+      onUpdate(NodeData.Behavior(integralNode.safeCopy(integralValueRangeEnd = it)))
     }
 
     Row(modifier = Modifier.fillMaxWidth()) {
@@ -114,16 +93,7 @@ fun IntegralNodeFields(
         modifier = Modifier.weight(1f),
         displayName = { stringResource(it.displayStringRId()) },
         onSelected = { oor ->
-          onUpdate(
-            NodeData.Behavior(
-              behaviorNode
-                .toBuilder()
-                .setIntegralNode(
-                  integralNode.toBuilder().setIntegralOutOfRangeBehavior(oor).build()
-                )
-                .build()
-            )
-          )
+          onUpdate(NodeData.Behavior(integralNode.safeCopy(integralOutOfRangeBehavior = oor)))
         },
       )
     }

@@ -40,19 +40,22 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.ink.brush.Brush
+import androidx.ink.brush.BrushCoat
 import androidx.ink.brush.BrushFamily
+import androidx.ink.brush.BrushPaint
+import androidx.ink.brush.BrushPaint.ColorFunction
+import androidx.ink.brush.BrushPaint.TextureLayer
+import androidx.ink.brush.BrushPaint.TextureLayer.BlendMode
+import androidx.ink.brush.BrushPaint.TextureLayer.SizeUnit
+import androidx.ink.brush.BrushPaint.TextureLayer.Wrap
+import androidx.ink.brush.BrushPaint.TilingTexture
+import androidx.ink.brush.BrushTip
 import androidx.ink.brush.InputToolType
 import androidx.ink.brush.StockBrushes
 import androidx.ink.brush.compose.createWithComposeColor
 import androidx.ink.rendering.android.canvas.CanvasStrokeRenderer
 import androidx.ink.strokes.InProgressStroke
 import androidx.ink.strokes.MutableStrokeInputBatch
-import com.example.cahier.developer.brushgraph.data.toBrushFamily
-import ink.proto.BrushCoat as ProtoBrushCoat
-import ink.proto.BrushFamily as ProtoBrushFamily
-import ink.proto.BrushPaint as ProtoBrushPaint
-import ink.proto.BrushTip as ProtoBrushTip
-import ink.proto.ColorFunction as ProtoColorFunction
 import kotlin.math.sin
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -124,7 +127,7 @@ fun SineWavePreview(
 
 @Composable
 fun CoatPreviewWidget(
-  brushCoat: ProtoBrushCoat,
+  brushCoat: BrushCoat,
   renderer: CanvasStrokeRenderer,
   modifier: Modifier = Modifier,
 ) {
@@ -132,8 +135,7 @@ fun CoatPreviewWidget(
     produceState<BrushFamily>(initialValue = StockBrushes.marker(), key1 = brushCoat) {
       value =
         withContext(Dispatchers.IO) {
-          val familyProto = ProtoBrushFamily.newBuilder().addCoats(brushCoat).build()
-          runCatching { familyProto.toBrushFamily() }.getOrDefault(StockBrushes.marker())
+          runCatching { BrushFamily(coats = listOf(brushCoat)) }.getOrDefault(StockBrushes.marker())
         }
     }
   StrokePreviewWidget(
@@ -147,7 +149,7 @@ fun CoatPreviewWidget(
 
 @Composable
 fun TipPreviewWidget(
-  brushTip: ProtoBrushTip,
+  brushTip: BrushTip,
   renderer: CanvasStrokeRenderer,
   modifier: Modifier = Modifier,
 ) {
@@ -155,11 +157,8 @@ fun TipPreviewWidget(
     produceState<BrushFamily>(initialValue = StockBrushes.marker(), key1 = brushTip) {
       value =
         withContext(Dispatchers.IO) {
-          val familyProto =
-            ProtoBrushFamily.newBuilder()
-              .addCoats(ProtoBrushCoat.newBuilder().setTip(brushTip).build())
-              .build()
-          runCatching { familyProto.toBrushFamily() }.getOrDefault(StockBrushes.marker())
+          runCatching { BrushFamily(coats = listOf(BrushCoat(tip = brushTip))) }
+            .getOrDefault(StockBrushes.marker())
         }
     }
   StrokePreviewWidget(modifier = modifier, family = family, renderer = renderer)
@@ -167,7 +166,7 @@ fun TipPreviewWidget(
 
 @Composable
 fun ColorFunctionPreviewWidget(
-  colorFunction: ProtoColorFunction,
+  colorFunction: ColorFunction,
   renderer: CanvasStrokeRenderer,
   modifier: Modifier = Modifier,
 ) {
@@ -176,17 +175,15 @@ fun ColorFunctionPreviewWidget(
       value =
         withContext(Dispatchers.IO) {
           runCatching {
-              ProtoBrushFamily.newBuilder()
-                .addCoats(
-                  ProtoBrushCoat.newBuilder()
-                    .setTip(ProtoBrushTip.newBuilder().setCornerRounding(0f).build())
-                    .addPaintPreferences(
-                      ProtoBrushPaint.newBuilder().addColorFunctions(colorFunction).build()
+              BrushFamily(
+                coats =
+                  listOf(
+                    BrushCoat(
+                      tip = BrushTip(cornerRounding = 0f),
+                      paintPreferences = listOf(BrushPaint(colorFunctions = listOf(colorFunction))),
                     )
-                    .build()
-                )
-                .build()
-                .toBrushFamily()
+                  )
+              )
             }
             .getOrDefault(StockBrushes.marker())
         }
@@ -202,7 +199,7 @@ fun ColorFunctionPreviewWidget(
 
 @Composable
 fun TextureLayerPreviewWidget(
-  textureLayer: ProtoBrushPaint.TextureLayer,
+  textureLayer: TextureLayer,
   renderer: CanvasStrokeRenderer,
   modifier: Modifier = Modifier,
 ) {
@@ -211,17 +208,15 @@ fun TextureLayerPreviewWidget(
       value =
         withContext(Dispatchers.IO) {
           runCatching {
-              ProtoBrushFamily.newBuilder()
-                .addCoats(
-                  ProtoBrushCoat.newBuilder()
-                    .setTip(ProtoBrushTip.newBuilder().setCornerRounding(0f).build())
-                    .addPaintPreferences(
-                      ProtoBrushPaint.newBuilder().addTextureLayers(textureLayer).build()
+              BrushFamily(
+                coats =
+                  listOf(
+                    BrushCoat(
+                      tip = BrushTip(cornerRounding = 0f),
+                      paintPreferences = listOf(BrushPaint(textureLayers = listOf(textureLayer))),
                     )
-                    .build()
-                )
-                .build()
-                .toBrushFamily()
+                  )
+              )
             }
             .getOrDefault(StockBrushes.marker())
         }
@@ -237,8 +232,8 @@ fun TextureLayerPreviewWidget(
 
 @Composable
 fun TextureWrapPreviewWidget(
-  wrapX: ProtoBrushPaint.TextureLayer.Wrap,
-  wrapY: ProtoBrushPaint.TextureLayer.Wrap,
+  wrapX: Wrap,
+  wrapY: Wrap,
   renderer: CanvasStrokeRenderer,
   modifier: Modifier = Modifier,
   clientTextureId: String = "",
@@ -251,28 +246,25 @@ fun TextureWrapPreviewWidget(
       value =
         withContext(Dispatchers.IO) {
           val textureLayer =
-            ProtoBrushPaint.TextureLayer.newBuilder()
-              .setClientTextureId(clientTextureId)
-              .setSizeX(1f / 3f)
-              .setSizeY(1f / 3f)
-              .setWrapX(wrapX)
-              .setWrapY(wrapY)
-              .setMapping(ProtoBrushPaint.TextureLayer.Mapping.MAPPING_TILING)
-              .setSizeUnit(ProtoBrushPaint.TextureLayer.SizeUnit.SIZE_UNIT_BRUSH_SIZE)
-              .build()
+            TilingTexture(
+              clientTextureId = clientTextureId,
+              sizeX = 1f / 3f,
+              sizeY = 1f / 3f,
+              wrapX = wrapX,
+              wrapY = wrapY,
+              sizeUnit = SizeUnit.BRUSH_SIZE,
+            )
 
           runCatching {
-              ProtoBrushFamily.newBuilder()
-                .addCoats(
-                  ProtoBrushCoat.newBuilder()
-                    .setTip(ProtoBrushTip.newBuilder().setCornerRounding(0f).build())
-                    .addPaintPreferences(
-                      ProtoBrushPaint.newBuilder().addTextureLayers(textureLayer).build()
+              BrushFamily(
+                coats =
+                  listOf(
+                    BrushCoat(
+                      tip = BrushTip(cornerRounding = 0f),
+                      paintPreferences = listOf(BrushPaint(textureLayers = listOf(textureLayer))),
                     )
-                    .build()
-                )
-                .build()
-                .toBrushFamily()
+                  )
+              )
             }
             .getOrDefault(StockBrushes.marker())
         }
@@ -288,7 +280,7 @@ fun TextureWrapPreviewWidget(
 
 @Composable
 fun BlendModePreviewWidget(
-  blendMode: ProtoBrushPaint.TextureLayer.BlendMode,
+  blendMode: BlendMode,
   renderer: CanvasStrokeRenderer,
   modifier: Modifier = Modifier,
   clientTextureId: String = "",
@@ -301,37 +293,33 @@ fun BlendModePreviewWidget(
       value =
         withContext(Dispatchers.IO) {
           val topLayer =
-            ProtoBrushPaint.TextureLayer.newBuilder()
-              .setClientTextureId(clientTextureId)
-              .setBlendMode(blendMode)
-              .setSizeX(1f)
-              .setSizeY(1f)
-              .build()
+            TilingTexture(
+              clientTextureId = clientTextureId,
+              blendMode = blendMode,
+              sizeX = 1f,
+              sizeY = 1f,
+            )
 
           val bottomLayer =
-            ProtoBrushPaint.TextureLayer.newBuilder()
-              .setClientTextureId(clientTextureId)
-              .setOffsetX(0.2f)
-              .setOffsetY(0.2f)
-              .setSizeX(1f)
-              .setSizeY(1f)
-              .build()
+            TilingTexture(
+              clientTextureId = clientTextureId,
+              offsetX = 0.2f,
+              offsetY = 0.2f,
+              sizeX = 1f,
+              sizeY = 1f,
+            )
 
           runCatching {
-              ProtoBrushFamily.newBuilder()
-                .addCoats(
-                  ProtoBrushCoat.newBuilder()
-                    .setTip(ProtoBrushTip.newBuilder().setCornerRounding(0f).build())
-                    .addPaintPreferences(
-                      ProtoBrushPaint.newBuilder()
-                        .addTextureLayers(bottomLayer)
-                        .addTextureLayers(topLayer)
-                        .build()
+              BrushFamily(
+                coats =
+                  listOf(
+                    BrushCoat(
+                      tip = BrushTip(cornerRounding = 0f),
+                      paintPreferences =
+                        listOf(BrushPaint(textureLayers = listOf(bottomLayer, topLayer))),
                     )
-                    .build()
-                )
-                .build()
-                .toBrushFamily()
+                  )
+              )
             }
             .getOrDefault(StockBrushes.marker())
         }

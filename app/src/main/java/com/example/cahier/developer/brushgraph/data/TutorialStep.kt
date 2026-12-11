@@ -15,8 +15,11 @@
  */
 package com.example.cahier.developer.brushgraph.data
 
+import androidx.ink.brush.behavior.BinaryOpNode
+import androidx.ink.brush.behavior.ResponseNode
+import androidx.ink.brush.behavior.SourceNode
+import androidx.ink.brush.behavior.TargetNode
 import com.example.cahier.R
-import ink.proto.BrushBehavior
 
 /** Represents a step in the guided tutorial. */
 data class TutorialStep(
@@ -175,10 +178,7 @@ val TUTORIAL_STEPS: List<TutorialStep> =
       anchor = TutorialAnchor.NODE_CANVAS,
       actionRequired = TutorialAction.SELECT_NODE,
       getTargetNode = { graph ->
-        graph.nodes.find {
-          it.data is NodeData.Behavior &&
-            it.data.node.nodeCase == BrushBehavior.Node.NodeCase.TARGET_NODE
-        }
+        graph.nodes.find { it.data is NodeData.Behavior && it.data.node is TargetNode }
       },
     ),
     TutorialStep(
@@ -205,10 +205,7 @@ val TUTORIAL_STEPS: List<TutorialStep> =
       anchor = TutorialAnchor.NODE_CANVAS,
       actionRequired = TutorialAction.SELECT_NODE,
       getTargetNode = { graph ->
-        graph.nodes.find {
-          it.data is NodeData.Behavior &&
-            it.data.node.nodeCase == BrushBehavior.Node.NodeCase.SOURCE_NODE
-        }
+        graph.nodes.find { it.data is NodeData.Behavior && it.data.node is SourceNode }
       },
     ),
     TutorialStep(
@@ -283,10 +280,7 @@ val TUTORIAL_STEPS: List<TutorialStep> =
       anchor = TutorialAnchor.NODE_CANVAS,
       actionRequired = TutorialAction.MOVE_NODE,
       getTargetNode = { graph ->
-        graph.nodes.find {
-          it.data is NodeData.Behavior &&
-            it.data.node.nodeCase == BrushBehavior.Node.NodeCase.SOURCE_NODE
-        }
+        graph.nodes.find { it.data is NodeData.Behavior && it.data.node is SourceNode }
       },
     ),
     TutorialStep(
@@ -325,10 +319,7 @@ val TUTORIAL_STEPS: List<TutorialStep> =
       anchor = TutorialAnchor.INSPECTOR,
       actionRequired = TutorialAction.EDIT_DROPDOWN,
       getTargetNode = { graph ->
-        graph.nodes.find {
-          it.data is NodeData.Behavior &&
-            it.data.node.nodeCase == BrushBehavior.Node.NodeCase.RESPONSE_NODE
-        }
+        graph.nodes.find { it.data is NodeData.Behavior && it.data.node is ResponseNode }
       },
     ),
     TutorialStep(
@@ -343,10 +334,7 @@ val TUTORIAL_STEPS: List<TutorialStep> =
       anchor = TutorialAnchor.INSPECTOR,
       actionRequired = TutorialAction.ADD_BEHAVIOR,
       getTargetNode = { graph ->
-        graph.nodes.find {
-          it.data is NodeData.Behavior &&
-            it.data.node.nodeCase == BrushBehavior.Node.NodeCase.BINARY_OP_NODE
-        }
+        graph.nodes.find { it.data is NodeData.Behavior && it.data.node is BinaryOpNode }
       },
     ),
     TutorialStep(
@@ -386,10 +374,7 @@ val TUTORIAL_STEPS: List<TutorialStep> =
       anchor = TutorialAnchor.NODE_CANVAS,
       actionRequired = TutorialAction.SELECT_NODE,
       getTargetNode = { graph ->
-        graph.nodes.find {
-          it.data is NodeData.Behavior &&
-            it.data.node.nodeCase == BrushBehavior.Node.NodeCase.BINARY_OP_NODE
-        }
+        graph.nodes.find { it.data is NodeData.Behavior && it.data.node is BinaryOpNode }
       },
     ),
     TutorialStep(
@@ -564,10 +549,7 @@ val TUTORIAL_STEPS: List<TutorialStep> =
       anchor = TutorialAnchor.NODE_CANVAS,
       actionRequired = TutorialAction.CONNECT_NODES,
       getTargetNode = { graph ->
-        graph.nodes.find {
-          it.data is NodeData.Behavior &&
-            it.data.node.nodeCase == BrushBehavior.Node.NodeCase.TARGET_NODE
-        }
+        graph.nodes.find { it.data is NodeData.Behavior && it.data.node is TargetNode }
       },
     ),
     TutorialStep(

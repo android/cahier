@@ -36,6 +36,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.ink.brush.BrushCoat
 import androidx.ink.rendering.android.canvas.CanvasStrokeRenderer
 import com.example.cahier.developer.brushgraph.data.BrushFamilyConverter
 import com.example.cahier.developer.brushgraph.data.BrushGraph
@@ -47,7 +48,6 @@ import com.example.cahier.developer.brushgraph.ui.TextureLayerPreviewWidget
 import com.example.cahier.developer.brushgraph.ui.TipPreviewWidget
 import com.example.cahier.developer.brushgraph.ui.asString
 import com.example.cahier.developer.brushgraph.ui.titleHeight
-import ink.proto.BrushCoat as ProtoBrushCoat
 
 @Composable
 fun NodeHeader(
@@ -100,7 +100,7 @@ fun NodeHeader(
             try {
               BrushFamilyConverter.createCoat(node, graph)
             } catch (e: Exception) {
-              ProtoBrushCoat.getDefaultInstance()
+              BrushCoat()
             }
           }
 

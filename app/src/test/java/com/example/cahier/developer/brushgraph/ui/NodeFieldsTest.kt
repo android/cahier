@@ -16,6 +16,9 @@
 
 package com.example.cahier.developer.brushgraph.ui
 
+import androidx.ink.brush.behavior.SourceNode.Source
+import androidx.ink.brush.behavior.TargetNode.Target
+import com.example.cahier.developer.brushgraph.data.BehaviorNodeDefaults
 import com.example.cahier.developer.brushgraph.ui.fields.NODE_TYPES_OPERATOR
 import com.example.cahier.developer.brushgraph.ui.fields.NODE_TYPES_START
 import com.example.cahier.developer.brushgraph.ui.fields.NODE_TYPES_TERMINAL
@@ -28,7 +31,7 @@ import com.example.cahier.developer.brushgraph.ui.fields.TARGETS_COLOR_OPACITY
 import com.example.cahier.developer.brushgraph.ui.fields.TARGETS_POSITION
 import com.example.cahier.developer.brushgraph.ui.fields.TARGETS_SIZE_SHAPE
 import com.example.cahier.developer.brushgraph.ui.fields.isAngle
-import ink.proto.BrushBehavior as ProtoBrushBehavior
+import java.lang.reflect.Modifier
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -38,9 +41,14 @@ class NodeFieldsTest {
 
   @Test
   fun sources_allValues_areCategorized() {
+    // Source and Target are non-enum classes exposing @JvmField companion constants, so reflect
+    // over static fields to catch any newly added Ink values that are not yet categorized.
     val allSources =
-      ProtoBrushBehavior.Source.values()
-        .filter { it != ProtoBrushBehavior.Source.SOURCE_UNSPECIFIED && it.ordinal >= 0 }
+      Source::class
+        .java
+        .declaredFields
+        .filter { Modifier.isStatic(it.modifiers) && it.type == Source::class.java }
+        .map { it.get(null) as Source }
         .toSet()
 
     val categorizedSources =
@@ -53,12 +61,12 @@ class NodeFieldsTest {
   @Test
   fun targets_allValues_areCategorized() {
     val allTargets =
-      ProtoBrushBehavior.Target.values()
-        .filter {
-          it != ProtoBrushBehavior.Target.TARGET_UNSPECIFIED &&
-            it != ProtoBrushBehavior.Target.TARGET_PAINT_ANIMATION_PROGRESS_OFFSET &&
-            it.ordinal >= 0
-        }
+      Target::class
+        .java
+        .declaredFields
+        .filter { Modifier.isStatic(it.modifiers) && it.type == Target::class.java }
+        .filter { it.name != "PAINT_ANIMATION_PROGRESS_OFFSET" }
+        .map { it.get(null) as Target }
         .toSet()
 
     val categorizedTargets = (TARGETS_SIZE_SHAPE + TARGETS_POSITION + TARGETS_COLOR_OPACITY).toSet()
@@ -68,30 +76,10 @@ class NodeFieldsTest {
 
   @Test
   fun nodeTypes_allValues_areCategorized() {
-    val allBehaviorNodes =
-      listOf(
-          "Source",
-          "Constant",
-          "Noise",
-          "ToolTypeFilter",
-          "Damping",
-          "Response",
-          "Integral",
-          "BinaryOp",
-          "Interpolation",
-          "Target",
-          "PolarTarget",
-        )
-        .toSet()
+    val allBehaviorNodes = BehaviorNodeDefaults.DEFAULT_BEHAVIOR_NODES.keys
 
     val categorizedNodeTypes =
-      (NODE_TYPES_START + NODE_TYPES_OPERATOR + NODE_TYPES_TERMINAL)
-        .map {
-          it.name.removeSuffix("_NODE").split("_").joinToString("") { part ->
-            part.lowercase().replaceFirstChar { it.uppercase() }
-          }
-        }
-        .toSet()
+      (NODE_TYPES_START + NODE_TYPES_OPERATOR + NODE_TYPES_TERMINAL).toSet()
 
     assertEquals(
       "Not all behavior node types are accounted for!",
@@ -102,27 +90,25 @@ class NodeFieldsTest {
 
   @Test
   fun source_isAngle_returnsTrueForAngleSources() {
-    assertTrue(ProtoBrushBehavior.Source.SOURCE_TILT_IN_RADIANS.isAngle())
-    assertTrue(ProtoBrushBehavior.Source.SOURCE_TILT_X_IN_RADIANS.isAngle())
-    assertTrue(ProtoBrushBehavior.Source.SOURCE_TILT_Y_IN_RADIANS.isAngle())
-    assertTrue(ProtoBrushBehavior.Source.SOURCE_DIRECTION_IN_RADIANS.isAngle())
-    assertTrue(ProtoBrushBehavior.Source.SOURCE_ORIENTATION_IN_RADIANS.isAngle())
-    assertTrue(ProtoBrushBehavior.Source.SOURCE_DIRECTION_ABOUT_ZERO_IN_RADIANS.isAngle())
-    assertTrue(ProtoBrushBehavior.Source.SOURCE_ORIENTATION_ABOUT_ZERO_IN_RADIANS.isAngle())
+    assertTrue(Source.TILT_IN_RADIANS.isAngle())
+    assertTrue(Source.TILT_X_IN_RADIANS.isAngle())
+    assertTrue(Source.TILT_Y_IN_RADIANS.isAngle())
+    assertTrue(Source.DIRECTION_IN_RADIANS.isAngle())
+    assertTrue(Source.ORIENTATION_IN_RADIANS.isAngle())
+    assertTrue(Source.DIRECTION_ABOUT_ZERO_IN_RADIANS.isAngle())
+    assertTrue(Source.ORIENTATION_ABOUT_ZERO_IN_RADIANS.isAngle())
 
-    assertFalse(ProtoBrushBehavior.Source.SOURCE_NORMALIZED_PRESSURE.isAngle())
-    assertFalse(
-      ProtoBrushBehavior.Source.SOURCE_SPEED_IN_MULTIPLES_OF_BRUSH_SIZE_PER_SECOND.isAngle()
-    )
+    assertFalse(Source.NORMALIZED_PRESSURE.isAngle())
+    assertFalse(Source.SPEED_IN_MULTIPLES_OF_BRUSH_SIZE_PER_SECOND.isAngle())
   }
 
   @Test
   fun target_isAngle_returnsTrueForAngleTargets() {
-    assertTrue(ProtoBrushBehavior.Target.TARGET_ROTATION_OFFSET_IN_RADIANS.isAngle())
-    assertTrue(ProtoBrushBehavior.Target.TARGET_HUE_OFFSET_IN_RADIANS.isAngle())
-    assertTrue(ProtoBrushBehavior.Target.TARGET_SLANT_OFFSET_IN_RADIANS.isAngle())
+    assertTrue(Target.ROTATION_OFFSET_IN_RADIANS.isAngle())
+    assertTrue(Target.HUE_OFFSET_IN_RADIANS.isAngle())
+    assertTrue(Target.SLANT_OFFSET_IN_RADIANS.isAngle())
 
-    assertFalse(ProtoBrushBehavior.Target.TARGET_WIDTH_MULTIPLIER.isAngle())
-    assertFalse(ProtoBrushBehavior.Target.TARGET_OPACITY_MULTIPLIER.isAngle())
+    assertFalse(Target.WIDTH_MULTIPLIER.isAngle())
+    assertFalse(Target.OPACITY_MULTIPLIER.isAngle())
   }
 }

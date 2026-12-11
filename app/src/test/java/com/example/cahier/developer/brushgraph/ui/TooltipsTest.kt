@@ -16,215 +16,135 @@
 
 package com.example.cahier.developer.brushgraph.ui
 
+import androidx.ink.brush.BrushPaint.StampingTexture
+import androidx.ink.brush.BrushPaint.TextureLayer.BlendMode
+import androidx.ink.brush.BrushPaint.TextureLayer.SizeUnit
+import androidx.ink.brush.BrushPaint.TextureLayer.Wrap
+import androidx.ink.brush.BrushPaint.TilingTexture
+import androidx.ink.brush.BrushPaint.TilingTexture.Origin
+import androidx.ink.brush.SelfOverlap
+import androidx.ink.brush.behavior.BinaryOpNode.BinaryOp
+import androidx.ink.brush.behavior.EasingFunction.Predefined
+import androidx.ink.brush.behavior.EasingFunction.StepPosition
+import androidx.ink.brush.behavior.InterpolationNode.Interpolation
+import androidx.ink.brush.behavior.OutOfRange
+import androidx.ink.brush.behavior.PolarTargetNode.PolarTarget
+import androidx.ink.brush.behavior.ProgressDomain
+import androidx.ink.brush.behavior.SourceNode.Source
+import androidx.ink.brush.behavior.TargetNode.Target
 import com.example.cahier.R
+import com.example.cahier.developer.brushgraph.data.BehaviorNodeDefaults
 import com.example.cahier.developer.brushgraph.data.NodeData
-import com.google.testing.junit.testparameterinjector.TestParameter
-import com.google.testing.junit.testparameterinjector.TestParameterInjector
-import ink.proto.BrushBehavior as ProtoBrushBehavior
-import ink.proto.BrushBehaviorKt
-import ink.proto.BrushPaint as ProtoBrushPaint
-import ink.proto.BrushTip as ProtoBrushTip
-import ink.proto.ColorFunction as ProtoColorFunction
-import ink.proto.PredefinedEasingFunction as ProtoPredefinedEasingFunction
-import ink.proto.StepPosition as ProtoStepPosition
+import java.lang.reflect.Modifier
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 
-@RunWith(TestParameterInjector::class)
+/** Verifies that all supported brush graph values map to distinct tooltip resources. */
+@RunWith(RobolectricTestRunner::class)
 class TooltipsTest {
 
-  /**
-   * Set of tests that simply verifies that all the values for various types have tooltips written
-   * for them.
-   */
+  private inline fun <reified T : Any> allStaticInstances(): List<T> =
+    T::class
+      .java
+      .declaredFields
+      .filter { Modifier.isStatic(it.modifiers) && it.type == T::class.java }
+      .map {
+        it.isAccessible = true
+        it.get(null) as T
+      }
+
+  private inline fun <reified T : Any> assertAllTooltipsUnique(noinline getTooltip: (T) -> Int) =
+    assertAllTooltipsUnique(allStaticInstances<T>(), getTooltip)
+
+  private fun <T> assertAllTooltipsUnique(values: List<T>, getTooltip: (T) -> Int) {
+    assertTrue("Expected at least one value to check", values.isNotEmpty())
+    val duplicates = values.groupBy(getTooltip).filterValues { it.size > 1 }
+    assertTrue("Duplicate tooltips found: $duplicates", duplicates.isEmpty())
+  }
+
   @Test
   fun nodeDataTooltips_checked_areUnique() {
     val nodes =
       listOf(
-        NodeData.Tip(ProtoBrushTip.getDefaultInstance()),
-        NodeData.Paint(ProtoBrushPaint.getDefaultInstance()),
-        NodeData.TextureLayer(ProtoBrushPaint.TextureLayer.getDefaultInstance()),
-        NodeData.ColorFunction(ProtoColorFunction.getDefaultInstance()),
+        NodeData.Tip(),
+        NodeData.Paint(),
+        NodeData.TextureLayer(),
+        NodeData.ColorFunction(),
         NodeData.Coat(),
         NodeData.Family(),
+      ) + BehaviorNodeDefaults.DEFAULT_BEHAVIOR_NODES.values.map { NodeData.Behavior(it.value) }
+    assertAllTooltipsUnique(nodes, NodeData::getTooltip)
+  }
 
-        // Behavior nodes
-        NodeData.Behavior(
-          BrushBehaviorKt.node { sourceNode = ProtoBrushBehavior.SourceNode.getDefaultInstance() }
-        ),
-        NodeData.Behavior(
-          BrushBehaviorKt.node {
-            constantNode = ProtoBrushBehavior.ConstantNode.getDefaultInstance()
-          }
-        ),
-        NodeData.Behavior(
-          BrushBehaviorKt.node { noiseNode = ProtoBrushBehavior.NoiseNode.getDefaultInstance() }
-        ),
-        NodeData.Behavior(
-          BrushBehaviorKt.node {
-            toolTypeFilterNode = ProtoBrushBehavior.ToolTypeFilterNode.getDefaultInstance()
-          }
-        ),
-        NodeData.Behavior(
-          BrushBehaviorKt.node { dampingNode = ProtoBrushBehavior.DampingNode.getDefaultInstance() }
-        ),
-        NodeData.Behavior(
-          BrushBehaviorKt.node {
-            responseNode = ProtoBrushBehavior.ResponseNode.getDefaultInstance()
-          }
-        ),
-        NodeData.Behavior(
-          BrushBehaviorKt.node {
-            binaryOpNode = ProtoBrushBehavior.BinaryOpNode.getDefaultInstance()
-          }
-        ),
-        NodeData.Behavior(
-          BrushBehaviorKt.node {
-            interpolationNode = ProtoBrushBehavior.InterpolationNode.getDefaultInstance()
-          }
-        ),
-        NodeData.Behavior(
-          BrushBehaviorKt.node {
-            integralNode = ProtoBrushBehavior.IntegralNode.getDefaultInstance()
-          }
-        ),
-        NodeData.Behavior(
-          BrushBehaviorKt.node { targetNode = ProtoBrushBehavior.TargetNode.getDefaultInstance() }
-        ),
-        NodeData.Behavior(
-          BrushBehaviorKt.node {
-            polarTargetNode = ProtoBrushBehavior.PolarTargetNode.getDefaultInstance()
-          }
-        ),
-      )
+  @Test fun sourceEnumsTooltips_checked_areUnique() = assertAllTooltipsUnique(Source::getTooltip)
 
-    for (node in nodes) {
-      assertTooltipIsUnique(node, nodes) { it.getTooltip() }
+  @Test fun targetEnumsTooltips_checked_areUnique() = assertAllTooltipsUnique(Target::getTooltip)
+
+  @Test fun wrapEnumsTooltips_checked_areUnique() = assertAllTooltipsUnique(Wrap::getTooltip)
+
+  @Test
+  fun sizeUnitEnumsTooltips_checked_areUnique() = assertAllTooltipsUnique(SizeUnit::getTooltip)
+
+  @Test fun originEnumsTooltips_checked_areUnique() = assertAllTooltipsUnique(Origin::getTooltip)
+
+  @Test
+  fun mappingEnumsTooltips_checked_areUnique() =
+    assertAllTooltipsUnique(listOf(TilingTexture::class, StampingTexture::class)) {
+      it.getTooltip()
     }
-  }
 
   @Test
-  fun sourceEnumTooltip_checked_isUnique(@TestParameter value: ProtoBrushBehavior.Source) {
-    assertTooltipIsUnique(value, ProtoBrushBehavior.Source.entries) { it.getTooltip() }
-  }
+  fun blendModeEnumsTooltips_checked_areUnique() = assertAllTooltipsUnique(BlendMode::getTooltip)
 
   @Test
-  fun targetEnumTooltip_checked_isUnique(@TestParameter value: ProtoBrushBehavior.Target) {
-    assertTooltipIsUnique(value, ProtoBrushBehavior.Target.entries) { it.getTooltip() }
-  }
+  fun selfOverlapEnumsTooltips_checked_areUnique() =
+    assertAllTooltipsUnique(SelfOverlap::getTooltip)
 
   @Test
-  fun wrapEnumTooltip_checked_isUnique(@TestParameter value: ProtoBrushPaint.TextureLayer.Wrap) {
-    assertTooltipIsUnique(value, ProtoBrushPaint.TextureLayer.Wrap.entries) { it.getTooltip() }
-  }
+  fun polarTargetEnumsTooltips_checked_areUnique() =
+    assertAllTooltipsUnique(PolarTarget::getTooltip)
 
   @Test
-  fun sizeUnitEnumTooltip_checked_isUnique(
-    @TestParameter value: ProtoBrushPaint.TextureLayer.SizeUnit
-  ) {
-    assertTooltipIsUnique(value, ProtoBrushPaint.TextureLayer.SizeUnit.entries) { it.getTooltip() }
-  }
+  fun outOfRangeEnumsTooltips_checked_areUnique() = assertAllTooltipsUnique(OutOfRange::getTooltip)
 
   @Test
-  fun originEnumTooltip_checked_isUnique(
-    @TestParameter value: ProtoBrushPaint.TextureLayer.Origin
-  ) {
-    assertTooltipIsUnique(value, ProtoBrushPaint.TextureLayer.Origin.entries) { it.getTooltip() }
-  }
+  fun binaryOpEnumsTooltips_checked_areUnique() = assertAllTooltipsUnique(BinaryOp::getTooltip)
 
   @Test
-  fun mappingEnumTooltip_checked_isUnique(
-    @TestParameter value: ProtoBrushPaint.TextureLayer.Mapping
-  ) {
-    assertTooltipIsUnique(value, ProtoBrushPaint.TextureLayer.Mapping.entries) { it.getTooltip() }
-  }
+  fun progressDomainEnumsTooltips_checked_areUnique() =
+    assertAllTooltipsUnique(ProgressDomain::getTooltip)
 
   @Test
-  fun blendModeEnumTooltip_checked_isUnique(
-    @TestParameter value: ProtoBrushPaint.TextureLayer.BlendMode
-  ) {
-    assertTooltipIsUnique(value, ProtoBrushPaint.TextureLayer.BlendMode.entries) { it.getTooltip() }
-  }
+  fun interpolationEnumsTooltips_checked_areUnique() =
+    assertAllTooltipsUnique(Interpolation::getTooltip)
 
   @Test
-  fun selfOverlapEnumTooltip_checked_isUnique(@TestParameter value: ProtoBrushPaint.SelfOverlap) {
-    assertTooltipIsUnique(value, ProtoBrushPaint.SelfOverlap.entries) { it.getTooltip() }
-  }
+  fun predefinedEasingFunctionEnumsTooltips_checked_areUnique() =
+    assertAllTooltipsUnique(Predefined::getTooltip)
 
   @Test
-  fun polarTargetEnumTooltip_checked_isUnique(
-    @TestParameter value: ProtoBrushBehavior.PolarTarget
-  ) {
-    assertTooltipIsUnique(value, ProtoBrushBehavior.PolarTarget.entries) { it.getTooltip() }
-  }
+  fun stepPositionEnumsTooltips_checked_areUnique() =
+    assertAllTooltipsUnique(StepPosition::getTooltip)
 
   @Test
-  fun outOfRangeEnumTooltip_checked_isUnique(@TestParameter value: ProtoBrushBehavior.OutOfRange) {
-    assertTooltipIsUnique(value, ProtoBrushBehavior.OutOfRange.entries) { it.getTooltip() }
-  }
+  fun inputModelTooltips_checked_areUnique() =
+    assertAllTooltipsUnique(
+      listOf(R.string.bg_model_sliding_window, R.string.bg_model_passthrough),
+      ::getInputModelTooltip,
+    )
 
   @Test
-  fun binaryOpEnumTooltip_checked_isUnique(@TestParameter value: ProtoBrushBehavior.BinaryOp) {
-    assertTooltipIsUnique(value, ProtoBrushBehavior.BinaryOp.entries) { it.getTooltip() }
-  }
-
-  @Test
-  fun progressDomainEnumTooltip_checked_isUnique(
-    @TestParameter value: ProtoBrushBehavior.ProgressDomain
-  ) {
-    assertTooltipIsUnique(value, ProtoBrushBehavior.ProgressDomain.entries) { it.getTooltip() }
-  }
-
-  @Test
-  fun interpolationEnumTooltip_checked_isUnique(
-    @TestParameter value: ProtoBrushBehavior.Interpolation
-  ) {
-    assertTooltipIsUnique(value, ProtoBrushBehavior.Interpolation.entries) { it.getTooltip() }
-  }
-
-  @Test
-  fun predefinedEasingFunctionEnumTooltip_checked_isUnique(
-    @TestParameter value: ProtoPredefinedEasingFunction
-  ) {
-    assertTooltipIsUnique(value, ProtoPredefinedEasingFunction.entries) { it.getTooltip() }
-  }
-
-  @Test
-  fun stepPositionEnumTooltip_checked_isUnique(@TestParameter value: ProtoStepPosition) {
-    assertTooltipIsUnique(value, ProtoStepPosition.entries) { it.getTooltip() }
-  }
-
-  @Test
-  fun inputModelTooltips_checked_areUnique() {
-    val models = listOf(R.string.bg_model_sliding_window, R.string.bg_model_passthrough)
-    for (modelResId in models) {
-      assertTooltipIsUnique(modelResId, models, ::getInputModelTooltip)
-    }
-  }
-
-  @Test
-  fun colorFunctionTooltips_checked_areUnique() {
-    val options =
+  fun colorFunctionTooltips_checked_areUnique() =
+    assertAllTooltipsUnique(
       listOf(
         R.string.bg_target_opacity_multiplier,
         R.string.bg_replace_color,
         R.string.bg_target_chroma_multiplier,
         R.string.bg_target_hue_offset,
         R.string.bg_target_lightness_offset,
-      )
-    for (optionResId in options) {
-      assertTooltipIsUnique(optionResId, options, ::getColorFunctionTooltip)
-    }
-  }
-
-  /** Asserts that no value in [allValues] other than [value] has the same tooltip as [value]. */
-  private fun <T> assertTooltipIsUnique(value: T, allValues: List<T>, getTooltip: (T) -> Int) {
-    val tooltip = getTooltip(value)
-    val valuesWithSameTooltip = allValues.filter { it != value && getTooltip(it) == tooltip }
-    assertTrue(
-      "Tooltip for $value is also used by $valuesWithSameTooltip",
-      valuesWithSameTooltip.isEmpty(),
+      ),
+      ::getColorFunctionTooltip,
     )
-  }
 }
