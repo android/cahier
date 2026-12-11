@@ -32,3 +32,18 @@ All submissions, including submissions by project members, require review. We
 use GitHub pull requests for this purpose. Consult
 [GitHub Help](https://help.github.com/articles/about-pull-requests/) for more
 information on using pull requests.
+
+### Code style and formatting
+
+*   Follow the
+    [Android Kotlin Style Guide](https://developer.android.com/kotlin/style-guide)
+    for naming, structure, and documentation.
+*   Format all Kotlin source and Gradle script files with
+    [ktfmt](https://github.com/Kotlin/ktfmt) using **Google style**
+    (`--google-style`, 2-space indentation):
+    *   **Gradle:** Run `./gradlew spotlessApply` to format files and
+        `./gradlew spotlessCheck` to verify formatting.
+    *   **Android Studio / IntelliJ IDEA:** Install the **ktfmt** plugin from
+        the JetBrains Marketplace and select **Google (internal)** in *Settings
+        → Editor → ktfmt Settings*.
+    *   **CLI:** Run `ktfmt --google-style <files...>`.

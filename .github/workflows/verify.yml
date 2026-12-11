@@ -30,6 +30,9 @@ jobs:
       - name: Make gradlew executable
         run: chmod +x ./gradlew
 
+      - name: Check formatting
+        run: ./gradlew spotlessCheck
+
       - name: Build debug app
         run: ./gradlew :app:assembleDebug
   test:

@@ -31,6 +31,8 @@ roomCompiler = "2.8.5"
 material3AdaptiveNavigationSuiteAndroidVersion = "1.5.0"
 inputMotionprediction = "1.0.1"
 protobufPlugin = "0.10.1"
+spotless = "8.12.0"
+ktfmt = "0.62"
 
 # AI Brush Designer CLI
 
@@ -142,3 +144,4 @@ kotlinSerialization = { id = "org.jetbrains.kotlin.plugin.serialization", versio
 ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
 protobuf = { id = "com.google.protobuf", version.ref = "protobufPlugin" }
 roborazzi = { id = "io.github.takahirom.roborazzi", version.ref = "roborazzi" }
+spotless = { id = "com.diffplug.spotless", version.ref = "spotless" }
