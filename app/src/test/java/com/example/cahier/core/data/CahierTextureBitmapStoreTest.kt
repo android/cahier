@@ -19,11 +19,22 @@ package com.example.cahier.core.data
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Color
+import androidx.ink.brush.BrushFamily
+import androidx.ink.brush.BrushPaint
+import androidx.ink.brush.BrushPaint.TilingTexture
+import androidx.ink.brush.Version
+import androidx.ink.storage.BrushFamilyDecodeCallback
+import androidx.ink.storage.decode
+import androidx.ink.storage.encode
 import androidx.test.core.app.ApplicationProvider
+import com.example.cahier.R
 import com.google.common.truth.Truth.assertThat
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -36,6 +47,49 @@ class CahierTextureBitmapStoreTest {
     Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888).apply { eraseColor(color) }
 
   @Test
+  fun builtInTextures_areAllLoadedAndRetrievable() {
+    val allIds = store.getAllIds()
+    assertThat(allIds).hasSize(6)
+    for (baseName in
+      listOf(
+        "music-clef-g",
+        "music-note-sixteenth",
+        "pencil",
+        "emoji-heart",
+        "emoji-star",
+        "emoji-poop",
+      )) {
+      val id = store.builtInTextureId(baseName)
+      assertThat(allIds).contains(id)
+      assertThat(store[id]).isNotNull()
+      assertThat(TextureIds.withoutHash(id)).isEqualTo(baseName)
+      assertThat(id).isNotEqualTo(baseName)
+    }
+  }
+
+  @Test
+  fun loadTexture_distinctBitmapsWithSameName_storesBothUnderDistinctIds() {
+    val red = solidBitmap(Color.RED)
+    val blue = solidBitmap(Color.BLUE)
+
+    val redId = store.loadTexture("custom", red)
+    val blueId = store.loadTexture("custom", blue)
+
+    assertThat(blueId).isNotEqualTo(redId)
+    assertThat(store[redId]!!.sameAs(red)).isTrue()
+    assertThat(store[blueId]!!.sameAs(blue)).isTrue()
+  }
+
+  @Test
+  fun loadTexture_identicalBitmapWithSameName_returnsExistingId() {
+    val redId = store.loadTexture("custom", solidBitmap(Color.RED))
+
+    val redCopyId = store.loadTexture("custom", solidBitmap(Color.RED))
+
+    assertThat(redCopyId).isEqualTo(redId)
+  }
+
+  @Test
   fun loadTexture_newTexture_incrementsGeneration() {
     val generationBefore = store.generation.value
 
@@ -45,7 +99,7 @@ class CahierTextureBitmapStoreTest {
   }
 
   @Test
-  fun loadTexture_identicalBitmapWithSameId_leavesGenerationUnchanged() {
+  fun loadTexture_existingTexture_leavesGenerationUnchanged() {
     store.loadTexture("custom", solidBitmap(Color.RED))
     val generationBefore = store.generation.value
 
@@ -55,32 +109,215 @@ class CahierTextureBitmapStoreTest {
   }
 
   @Test
-  fun loadTexture_differentBitmapWithSameId_replacesTextureAndIncrementsGeneration() {
-    store.loadTexture("custom", solidBitmap(Color.RED))
-    val generationBefore = store.generation.value
-    val blue = solidBitmap(Color.BLUE)
+  fun getEncodedTextureId_loadedTexture_returnsNameWithoutHash() {
+    val id = store.loadTexture("custom", solidBitmap(Color.RED))
 
-    store.loadTexture("custom", blue)
-
-    assertThat(store["custom"]!!.sameAs(blue)).isTrue()
-    assertThat(store.generation.value).isEqualTo(generationBefore + 1)
+    assertThat(store.getEncodedTextureId(id)).isEqualTo("custom")
   }
 
   @Test
-  fun decodeCallback_textureWithBitmap_storesBitmapAndReturnsSameId() {
-    val red = solidBitmap(Color.RED)
+  fun decodeCallback_withoutBitmap_storedId_returnsIdUnchangedWithoutWarning() {
+    val warnings = mutableListOf<AmbiguousTextureResolution>()
+    val callback = store.decodeCallback { warnings.add(it) }
+    val pencilId = store.builtInTextureId("pencil")
 
-    val returnedId = store.decodeCallback().onDecodeTexture("custom", red)
+    val resolvedId = callback.onDecodeTexture(pencilId, null)
 
-    assertThat(returnedId).isEqualTo("custom")
-    assertThat(store["custom"]!!.sameAs(red)).isTrue()
+    assertThat(resolvedId).isEqualTo(pencilId)
+    assertThat(warnings).isEmpty()
   }
 
   @Test
-  fun decodeCallback_textureWithoutBitmap_returnsSameIdAndStoresNothing() {
-    val returnedId = store.decodeCallback().onDecodeTexture("custom", null)
+  fun decodeCallback_withoutBitmap_noMatch_returnsIdUnchangedWithoutWarning() {
+    val warnings = mutableListOf<AmbiguousTextureResolution>()
+    val callback = store.decodeCallback { warnings.add(it) }
 
-    assertThat(returnedId).isEqualTo("custom")
-    assertThat(store["custom"]).isNull()
+    val resolvedId = callback.onDecodeTexture("unknown-texture", null)
+
+    assertThat(resolvedId).isEqualTo("unknown-texture")
+    assertThat(warnings).isEmpty()
+  }
+
+  @Test
+  fun decodeCallback_withoutBitmap_singleMatch_resolvesToMatchWithoutWarning() {
+    val warnings = mutableListOf<AmbiguousTextureResolution>()
+    val callback = store.decodeCallback { warnings.add(it) }
+
+    val resolvedId = callback.onDecodeTexture("emoji-heart", null)
+
+    assertThat(resolvedId).isEqualTo(store.builtInTextureId("emoji-heart"))
+    assertThat(warnings).isEmpty()
+  }
+
+  @Test
+  fun decodeCallback_withoutBitmap_multipleMatchesIncludingBuiltIn_prefersBuiltInAndWarns() {
+    val warnings = mutableListOf<AmbiguousTextureResolution>()
+    val callback = store.decodeCallback { warnings.add(it) }
+    store.loadTexture("pencil", solidBitmap(Color.MAGENTA))
+
+    val resolvedId = callback.onDecodeTexture("pencil", null)
+
+    assertThat(resolvedId).isEqualTo(store.builtInTextureId("pencil"))
+    assertThat(warnings).hasSize(1)
+    assertThat(warnings.single().requestedShortName).isEqualTo("pencil")
+    assertThat(warnings.single().usedDefaultTexture).isTrue()
+  }
+
+  @Test
+  fun decodeCallback_withoutBitmap_multipleMatchesWithoutBuiltIn_prefersMostRecentAndWarns() {
+    val warnings = mutableListOf<AmbiguousTextureResolution>()
+    val callback = store.decodeCallback { warnings.add(it) }
+    store.loadTexture("grain", solidBitmap(Color.CYAN))
+    val newerGrainId = store.loadTexture("grain", solidBitmap(Color.YELLOW))
+
+    val resolvedId = callback.onDecodeTexture("grain", null)
+
+    assertThat(resolvedId).isEqualTo(newerGrainId)
+    assertThat(warnings).hasSize(1)
+    assertThat(warnings.single().chosenTextureId).isEqualTo(newerGrainId)
+    assertThat(warnings.single().usedDefaultTexture).isFalse()
+  }
+
+  @Test
+  fun encode_storedTexture_writesTextureNameWithoutHash() {
+    val pencilId = store.loadTexture("pencil", solidBitmap(Color.RED))
+    val brushFamily =
+      BrushFamily(
+        paint =
+          BrushPaint(
+            textureLayers =
+              listOf(TilingTexture(clientTextureId = pencilId, sizeX = 1f, sizeY = 4f))
+          )
+      )
+
+    val encoded = ByteArrayOutputStream().also { brushFamily.encode(it, store) }.toByteArray()
+
+    val encodedTextureIds = mutableListOf<String>()
+    ByteArrayInputStream(encoded).use {
+      val unused =
+        BrushFamily.decode(
+          it,
+          maxVersion = Version.DEVELOPMENT,
+          getClientTextureId =
+            BrushFamilyDecodeCallback { id, _ ->
+              encodedTextureIds.add(id)
+              id
+            },
+        )
+    }
+    assertThat(encodedTextureIds).containsExactly("pencil")
+  }
+
+  @Test
+  fun decodeCallback_sameTextureNameWithDifferentPixels_keepsEveryTexture() {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    val aliceStore = CahierTextureBitmapStore(context)
+    val aliceBrushFamily =
+      BrushFamily(
+        paint =
+          BrushPaint(
+            textureLayers =
+              listOf(
+                TilingTexture(
+                  clientTextureId = aliceStore.loadTexture("pencil", solidBitmap(Color.RED)),
+                  sizeX = 1f,
+                  sizeY = 4f,
+                )
+              )
+          )
+      )
+    val aliceEncoded =
+      ByteArrayOutputStream().also { aliceBrushFamily.encode(it, aliceStore) }.toByteArray()
+    val bobStore = CahierTextureBitmapStore(context)
+    val bobBrushFamily =
+      BrushFamily(
+        paint =
+          BrushPaint(
+            textureLayers =
+              listOf(
+                TilingTexture(
+                  clientTextureId = bobStore.loadTexture("pencil", solidBitmap(Color.BLUE)),
+                  sizeX = 1f,
+                  sizeY = 4f,
+                )
+              )
+          )
+      )
+    val bobEncoded =
+      ByteArrayOutputStream().also { bobBrushFamily.encode(it, bobStore) }.toByteArray()
+
+    val decodedAlice =
+      ByteArrayInputStream(aliceEncoded).use {
+        BrushFamily.decode(it, Version.DEVELOPMENT, store.decodeCallback())
+      }
+    val decodedBob =
+      ByteArrayInputStream(bobEncoded).use {
+        BrushFamily.decode(it, Version.DEVELOPMENT, store.decodeCallback())
+      }
+
+    assertThat(decodedBob).isNotEqualTo(decodedAlice)
+    // The built-in pencil, Alice's pencil, and Bob's pencil.
+    assertThat(store.getAllIds().count { TextureIds.withoutHash(it) == "pencil" }).isEqualTo(3)
+  }
+
+  @Test
+  fun encodeAndDecode_decodedBrushFamily_returnsEqualBrushFamilyWithoutAddingTextures() {
+    val senderStore = CahierTextureBitmapStore(ApplicationProvider.getApplicationContext<Context>())
+    val sentBrushFamily =
+      BrushFamily(
+        paint =
+          BrushPaint(
+            textureLayers =
+              listOf(
+                TilingTexture(
+                  clientTextureId =
+                    senderStore.loadTexture("pencil", solidBitmap(Color.argb(128, 255, 0, 0))),
+                  sizeX = 1f,
+                  sizeY = 4f,
+                )
+              )
+          )
+      )
+    val sent =
+      ByteArrayOutputStream().also { sentBrushFamily.encode(it, senderStore) }.toByteArray()
+    val decoded =
+      ByteArrayInputStream(sent).use {
+        BrushFamily.decode(it, Version.DEVELOPMENT, store.decodeCallback())
+      }
+    val textureIdsBefore = store.getAllIds()
+
+    val reencoded = ByteArrayOutputStream().also { decoded.encode(it, store) }.toByteArray()
+    val redecoded =
+      ByteArrayInputStream(reencoded).use {
+        BrushFamily.decode(it, Version.DEVELOPMENT, store.decodeCallback())
+      }
+
+    assertThat(redecoded).isEqualTo(decoded)
+    assertThat(store.getAllIds()).isEqualTo(textureIdsBefore)
+  }
+
+  @Test
+  @Config(qualifiers = "xxhdpi")
+  fun decodeCallback_bundledBrushesOnHighDensityDevice_reuseBuiltInTextures() {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    assertThat(context.resources.configuration.densityDpi).isEqualTo(480)
+    val highDensityStore = CahierTextureBitmapStore(context)
+    val builtInIds = highDensityStore.getAllIds()
+    val resolvedTextureIds = mutableSetOf<String>()
+    val recordingCallback = BrushFamilyDecodeCallback { id, bitmap ->
+      highDensityStore.decodeCallback().onDecodeTexture(id, bitmap).also {
+        resolvedTextureIds.add(it)
+      }
+    }
+
+    for (brushResource in listOf(R.raw.music, R.raw.shading_pencil)) {
+      context.resources.openRawResource(brushResource).use {
+        BrushFamily.decode(it, Version.DEVELOPMENT, recordingCallback)
+      }
+    }
+
+    assertThat(resolvedTextureIds).isNotEmpty()
+    assertThat(builtInIds).containsAtLeastElementsIn(resolvedTextureIds)
+    assertThat(highDensityStore.getAllIds()).isEqualTo(builtInIds)
   }
 }

@@ -42,20 +42,27 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.example.cahier.R
 
+/**
+ * Asks for the name to store a texture under. Shows a notice if [isNameInUse], because a different
+ * texture with the same name is then stored alongside the existing one.
+ */
 @Composable
 fun NameTextureDialog(
   show: Boolean,
+  title: String,
   textureNameInput: String,
+  isNameInUse: Boolean,
   onTextureNameInputChange: (String) -> Unit,
   onConfirm: () -> Unit,
   onDismiss: () -> Unit,
   modifier: Modifier = Modifier,
+  confirmEnabled: Boolean = true,
 ) {
   if (show) {
     AlertDialog(
       modifier = modifier,
       onDismissRequest = onDismiss,
-      title = { Text(stringResource(R.string.bg_name_texture)) },
+      title = { Text(title) },
       text = {
         // TODO(b/573149579)
         @Suppress("DEPRECATION")
@@ -63,11 +70,21 @@ fun NameTextureDialog(
           value = textureNameInput,
           onValueChange = onTextureNameInputChange,
           label = { Text(stringResource(R.string.bg_texture_id)) },
+          supportingText =
+            if (isNameInUse) {
+              { Text(stringResource(R.string.bg_notice_texture_name_in_use, textureNameInput)) }
+            } else {
+              null
+            },
           singleLine = true,
           modifier = Modifier.fillMaxWidth(),
         )
       },
-      confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(R.string.bg_ok)) } },
+      confirmButton = {
+        TextButton(onClick = onConfirm, enabled = confirmEnabled) {
+          Text(stringResource(R.string.bg_ok))
+        }
+      },
       dismissButton = {
         TextButton(onClick = onDismiss) { Text(stringResource(R.string.bg_cancel)) }
       },

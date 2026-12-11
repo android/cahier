@@ -29,6 +29,7 @@ import androidx.ink.strokes.Stroke
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.cahier.R
+import com.example.cahier.core.data.AmbiguousTextureResolution
 import com.example.cahier.core.data.BrushRegistry
 import com.example.cahier.core.data.CahierTextureBitmapStore
 import com.example.cahier.core.data.CustomBrush
@@ -216,6 +217,10 @@ constructor(
 
   fun postDebug(displayText: DisplayText) {
     repository.postDebug(displayText)
+  }
+
+  fun postAmbiguousTextureWarning(resolution: AmbiguousTextureResolution) {
+    repository.postAmbiguousTextureWarning(resolution)
   }
 
   fun addNode(data: NodeData): String {
@@ -614,8 +619,14 @@ constructor(
     viewModelScope.launch(ioDispatcher) { customBrushDao.deleteCustomBrush(id) }
   }
 
-  fun loadTexture(id: String, bitmap: Bitmap) {
-    textureStore.loadTexture(id, bitmap)
+  fun loadTexture(id: String, bitmap: Bitmap): String = textureStore.loadTexture(id, bitmap)
+
+  /**
+   * Stores a copy of the texture [textureId] under [newName], and makes every Texture Layer node
+   * that uses [textureId] use the copy instead.
+   */
+  fun copyTextureAs(textureId: String, newName: String) {
+    viewModelScope.launch { repository.copyTextureAs(textureId, newName) }
   }
 
   /** Loads the user brush that [entity] holds into the graph. */

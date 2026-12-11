@@ -20,6 +20,7 @@ import android.content.Context
 import androidx.room.Room
 import coil3.ImageLoader
 import com.example.cahier.core.data.BrushRegistry
+import com.example.cahier.core.data.CahierTextureBitmapStore
 import com.example.cahier.core.data.CustomBrushDao
 import com.example.cahier.core.data.MIGRATION_7_8
 import com.example.cahier.core.data.MIGRATION_8_9
@@ -80,8 +81,12 @@ object AppModule {
 
   @Provides
   @Singleton
-  fun provideNoteRepository(database: NoteDatabase, brushRegistry: BrushRegistry): NotesRepository {
-    return OfflineNotesRepository(database.noteDao(), brushRegistry)
+  fun provideNoteRepository(
+    database: NoteDatabase,
+    brushRegistry: BrushRegistry,
+    textureStore: CahierTextureBitmapStore,
+  ): NotesRepository {
+    return OfflineNotesRepository(database.noteDao(), brushRegistry, textureStore)
   }
 
   @Provides

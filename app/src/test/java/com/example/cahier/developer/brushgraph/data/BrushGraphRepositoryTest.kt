@@ -17,13 +17,26 @@
 package com.example.cahier.developer.brushgraph.data
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Color
+import android.net.Uri
+import androidx.ink.brush.BrushFamily
+import androidx.ink.brush.BrushPaint
+import androidx.ink.brush.BrushPaint.TilingTexture
+import androidx.ink.brush.Version
+import androidx.ink.storage.BrushFamilyDecodeCallback
+import androidx.ink.storage.decode
+import androidx.ink.storage.encode
 import androidx.test.core.app.ApplicationProvider
+import com.example.cahier.R
 import com.example.cahier.core.data.CahierTextureBitmapStore
+import com.example.cahier.core.data.TextureIds
 import com.example.cahier.developer.brushdesigner.data.FakeCustomBrushDao
 import ink.proto.BrushBehavior as ProtoBrushBehavior
 import ink.proto.BrushBehaviorKt
 import ink.proto.BrushTip as ProtoBrushTip
 import ink.proto.brushTip
+import java.io.ByteArrayInputStream
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -41,13 +54,17 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 @RunWith(RobolectricTestRunner::class)
 @OptIn(ExperimentalCoroutinesApi::class)
 class BrushGraphRepositoryTest {
+
+  @get:Rule val tempFolder = TemporaryFolder()
 
   private val testDispatcher = StandardTestDispatcher()
   private val testScope = TestScope(testDispatcher)
@@ -172,6 +189,19 @@ class BrushGraphRepositoryTest {
 
     val issues = repository.graphIssues.first()
     assertTrue(issues.any { it.displayMessage == text && it.severity == ValidationSeverity.DEBUG })
+  }
+
+  @Test
+  fun postWarning_addsWarningIssue() = testScope.runTest {
+    assertTrue(repository.graphIssues.first().isEmpty())
+
+    val text = DisplayText.Literal("warning message")
+    repository.postWarning(text)
+
+    val issues = repository.graphIssues.first()
+    assertTrue(
+      issues.any { it.displayMessage == text && it.severity == ValidationSeverity.WARNING }
+    )
   }
 
   @Test
@@ -329,5 +359,173 @@ class BrushGraphRepositoryTest {
     val reorderedData = reorderedFamilyNode.data as NodeData.Family
     assertEquals(portIds[1], reorderedData.coatPortIds[0])
     assertEquals(portIds[0], reorderedData.coatPortIds[1])
+  }
+
+  @Test
+  fun importBrushFromUri_brushWithStoredTexture_autosavesTextureNameWithoutHash() =
+    testScope.runTest {
+      val context = ApplicationProvider.getApplicationContext<Context>()
+      val senderStore = CahierTextureBitmapStore(context)
+      val brushFamily =
+        BrushFamily(
+          paint =
+            BrushPaint(
+              textureLayers =
+                listOf(
+                  TilingTexture(
+                    clientTextureId = senderStore.builtInTextureId("pencil"),
+                    sizeX = 1f,
+                    sizeY = 4f,
+                  )
+                )
+            )
+        )
+      val brushFile = tempFolder.newFile("brush.brushfamily")
+      brushFile.outputStream().use { brushFamily.encode(it, senderStore) }
+
+      val imported = repository.importBrushFromUri(Uri.fromFile(brushFile).toString())
+
+      assertTrue(imported)
+      val autosaved = fakeDao.getAutoSaveBrush().first()!!
+      val autosavedTextureIds = mutableListOf<String>()
+      ByteArrayInputStream(autosaved.brushBytes).use {
+        val unused =
+          BrushFamily.decode(
+            it,
+            maxVersion = Version.DEVELOPMENT,
+            getClientTextureId =
+              BrushFamilyDecodeCallback { id, _ ->
+                autosavedTextureIds.add(id)
+                id
+              },
+          )
+      }
+      assertEquals(listOf("pencil"), autosavedTextureIds)
+    }
+
+  @Test
+  fun importBrushFromUri_bitmaplessTextureMatchingSeveralStoredTextures_postsAmbiguityWarning() =
+    testScope.runTest {
+      textureStore.loadTexture(
+        "pencil",
+        Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.MAGENTA) },
+      )
+      val brushFamily =
+        BrushFamily(
+          paint =
+            BrushPaint(
+              textureLayers =
+                listOf(TilingTexture(clientTextureId = "pencil", sizeX = 1f, sizeY = 4f))
+            )
+        )
+      val brushFile = tempFolder.newFile("brush.brushfamily")
+      // Encoding without a texture store writes the texture reference without a bitmap.
+      brushFile.outputStream().use { brushFamily.encode(it) }
+
+      val imported = repository.importBrushFromUri(Uri.fromFile(brushFile).toString())
+
+      assertTrue(imported)
+      val expectedMessage =
+        DisplayText.Resource(
+          R.string.bg_warn_ambiguous_texture_resolved,
+          listOf(
+            "pencil",
+            TextureIds.displayName(
+              textureStore.builtInTextureId("pencil"),
+              textureStore.getAllIds(),
+            ),
+          ),
+        )
+      val warnings =
+        repository.graphIssues.value.filter { it.severity == ValidationSeverity.WARNING }
+      assertEquals(listOf(expectedMessage), warnings.map { it.displayMessage })
+    }
+
+  @Test
+  fun copyTextureAs_textureUsedByLayers_storesCopyAndMakesEveryLayerUseIt() = testScope.runTest {
+    val pencilId = textureStore.builtInTextureId("pencil")
+    repository.loadBrushFamily(
+      BrushFamily(
+        paint =
+          BrushPaint(
+            textureLayers =
+              listOf(
+                TilingTexture(clientTextureId = pencilId, sizeX = 1f, sizeY = 4f),
+                TilingTexture(clientTextureId = pencilId, sizeX = 2f, sizeY = 4f),
+              )
+          )
+      )
+    )
+
+    val copyId = repository.copyTextureAs(pencilId, "my-pencil")
+
+    assertEquals("my-pencil", TextureIds.withoutHash(copyId))
+    assertTrue(textureStore[copyId]!!.sameAs(textureStore[pencilId]!!))
+    assertEquals(
+      listOf(copyId, copyId),
+      repository.graph.value.nodes.mapNotNull {
+        (it.data as? NodeData.TextureLayer)?.layer?.clientTextureId
+      },
+    )
+  }
+
+  @Test
+  fun copyTextureAs_oneOfTwoSameNamedTextures_clearsTextureNameConflict() = testScope.runTest {
+    val builtInPencilId = textureStore.builtInTextureId("pencil")
+    val otherPencilId =
+      textureStore.loadTexture(
+        "pencil",
+        Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.MAGENTA) },
+      )
+    repository.loadBrushFamily(
+      BrushFamily(
+        paint =
+          BrushPaint(
+            textureLayers =
+              listOf(
+                TilingTexture(clientTextureId = builtInPencilId, sizeX = 1f, sizeY = 4f),
+                TilingTexture(clientTextureId = otherPencilId, sizeX = 1f, sizeY = 4f),
+              )
+          )
+      )
+    )
+    val conflictMessage =
+      DisplayText.Resource(R.string.bg_err_texture_name_conflict, listOf("pencil"))
+    assertTrue(repository.graphIssues.value.any { it.displayMessage == conflictMessage })
+
+    val copyId = repository.copyTextureAs(otherPencilId, "my-pencil")
+
+    assertFalse(repository.graphIssues.value.any { it.displayMessage == conflictMessage })
+    assertEquals(
+      listOf(builtInPencilId, copyId),
+      BrushFamilyConverter.convertIntoProto(repository.graph.value)
+        .getCoats(0)
+        .getPaintPreferences(0)
+        .textureLayersList
+        .map { it.clientTextureId },
+    )
+  }
+
+  @Test
+  fun copyTextureAs_layerUsesAnotherTexture_leavesLayerUnchanged() = testScope.runTest {
+    val pencilId = textureStore.builtInTextureId("pencil")
+    val heartId = textureStore.builtInTextureId("emoji-heart")
+    repository.loadBrushFamily(
+      BrushFamily(
+        paint =
+          BrushPaint(
+            textureLayers = listOf(TilingTexture(clientTextureId = heartId, sizeX = 1f, sizeY = 4f))
+          )
+      )
+    )
+
+    repository.copyTextureAs(pencilId, "my-pencil")
+
+    assertEquals(
+      listOf(heartId),
+      repository.graph.value.nodes.mapNotNull {
+        (it.data as? NodeData.TextureLayer)?.layer?.clientTextureId
+      },
+    )
   }
 }
