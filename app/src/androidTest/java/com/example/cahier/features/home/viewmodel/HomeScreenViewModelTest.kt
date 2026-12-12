@@ -28,7 +28,6 @@ import com.example.cahier.core.data.FakeNotesRepository
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -45,7 +44,6 @@ import org.junit.runner.RunWith
  * library and so can't run in JVM tests.
  */
 @RunWith(AndroidJUnit4::class)
-@ExperimentalCoroutinesApi
 @HiltAndroidTest
 class HomeScreenViewModelTest {
 
