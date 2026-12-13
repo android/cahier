@@ -22,7 +22,6 @@ import com.example.cahier.core.data.FakeNotesRepository
 import com.example.cahier.core.data.Note
 import com.example.cahier.core.data.NoteType
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -36,7 +35,6 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 
-@ExperimentalCoroutinesApi
 class HomeScreenViewModelTest {
 
   @get:Rule val instantTaskExecutorRule = InstantTaskExecutorRule()

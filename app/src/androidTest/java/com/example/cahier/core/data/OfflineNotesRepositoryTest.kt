@@ -12,7 +12,6 @@ import androidx.test.core.app.ApplicationProvider
 import com.example.cahier.developer.brushdesigner.data.FakeCustomBrushDao
 import java.io.ByteArrayOutputStream
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -32,7 +31,6 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 
-@ExperimentalCoroutinesApi
 class OfflineNotesRepositoryTest {
 
   @get:Rule val instantTaskExecutorRule = InstantTaskExecutorRule()

@@ -26,7 +26,6 @@ import com.example.cahier.core.data.Note
 import com.example.cahier.core.navigation.TextCanvasDestination
 import com.example.cahier.core.utils.FileHelper
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -41,7 +40,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
-@ExperimentalCoroutinesApi
 @RunWith(RobolectricTestRunner::class)
 class CanvasScreenViewModelTest {
 

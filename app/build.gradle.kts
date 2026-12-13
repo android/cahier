@@ -67,6 +67,14 @@ roborazzi { outputDir.set(file("../screenshots")) }
 // Prints each failed unit test's full stack trace, so it shows up in the CI log.
 tasks.withType<Test>().configureEach { testLogging { exceptionFormat = TestExceptionFormat.FULL } }
 
+tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompilationTask<*>>().configureEach {
+  compilerOptions {
+    // Much of kotlinx-coroutines-test requires this opt-in. Opting in here means that the tests do
+    // not each need an annotation for it.
+    optIn.add("kotlinx.coroutines.ExperimentalCoroutinesApi")
+  }
+}
+
 ksp {
   // Room exports the database schema here so that migrations can be tested.
   arg("room.schemaLocation", "$projectDir/schemas")
