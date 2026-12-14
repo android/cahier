@@ -88,8 +88,8 @@ const val TOKEN_USAGE_LOG_TAG = "[TOKEN_USAGE]"
  * Platform-agnostic harness for interacting with Gemini and managing brush design conversations.
  *
  * @param modelName The model code for the Gemini model to use. Find model codes under the model
- *   descriptions available at https://ai.google.dev/gemini-api/docs/models, e.g. gemini-3.5-flash
- *   for https://ai.google.dev/gemini-api/docs/models/gemini-3.5-flash#gemini-35-flash
+ *   descriptions available at https://aistudio.google.com/docs/models, e.g. gemini-4-hydrogen for
+ *   https://aistudio.google.com/docs/models/gemini-4-hydrogen.
  * @param imageConverter Converts the image payload to a Part.
  * @param deployer Platform-specific logic to deploy a brush to the device. See [Deployer] above.
  * @param storage Repository to persist conversation data between sessions. Responsible for storing
@@ -97,7 +97,7 @@ const val TOKEN_USAGE_LOG_TAG = "[TOKEN_USAGE]"
  */
 class Harness<T>(
   private val imageConverter: ImagePayloadConverter<T>,
-  private var modelName: String = "gemini-3.8-flash",
+  private var modelName: String = "gemini-4-hydrogen",
   val storage: Storage = DesktopStorage(File(System.getProperty("user.home"), ".ink-aibd")),
   private val client: Client =
     try {
@@ -143,8 +143,8 @@ class Harness<T>(
    * explicitly set.
    *
    * @param modelName The model code for the Gemini model to use. Find model codes under the model
-   *   descriptions available at https://ai.google.dev/gemini-api/docs/models, e.g. gemini-3.5-flash
-   *   for https://ai.google.dev/gemini-api/docs/models/gemini-3.5-flash#gemini-35-flash
+   *   descriptions available at https://aistudio.google.com/docs/models, e.g. gemini-4-hydrogen for
+   *   https://aistudio.google.com/docs/models/gemini-4-hydrogen.
    */
   fun changeModel(modelName: String) {
     this.modelName = modelName
