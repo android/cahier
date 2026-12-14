@@ -34,6 +34,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.ink.brush.BrushPaint.ColorFunction
+import androidx.ink.brush.BrushPaint.ColorFunction.ChromaMultiplier
+import androidx.ink.brush.BrushPaint.ColorFunction.HueOffset
+import androidx.ink.brush.BrushPaint.ColorFunction.LightnessOffset
+import androidx.ink.brush.BrushPaint.ColorFunction.OpacityMultiplier
+import androidx.ink.brush.BrushPaint.ColorFunction.ReplaceColor
+import androidx.ink.brush.ExperimentalInkCustomBrushApi
 import com.example.cahier.R
 import com.example.cahier.developer.brushgraph.data.NodeData
 import com.example.cahier.developer.brushgraph.data.NumericLimits
@@ -42,12 +49,11 @@ import com.example.cahier.developer.brushgraph.ui.EnumDropdown
 import com.example.cahier.developer.brushgraph.ui.FieldWithTooltip
 import com.example.cahier.developer.brushgraph.ui.NumericField
 import com.example.cahier.developer.brushgraph.ui.getColorFunctionTooltip
-import ink.proto.Color as ProtoColor
-import ink.proto.ColorFunction as ProtoColorFunction
 
+@OptIn(ExperimentalInkCustomBrushApi::class)
 @Composable
 fun ColorFunctionNodeFields(
-  function: ProtoColorFunction,
+  function: ColorFunction,
   onUpdate: (NodeData) -> Unit,
   onChooseColor: (Color, (Color) -> Unit) -> Unit,
   onDropdownEditComplete: () -> Unit,
@@ -79,37 +85,23 @@ fun ColorFunctionNodeFields(
             onUpdate(
               when (resId) {
                 R.string.bg_target_opacity_multiplier -> {
-                  NodeData.ColorFunction(
-                    ProtoColorFunction.newBuilder().setOpacityMultiplier(1f).build()
-                  )
+                  NodeData.ColorFunction(OpacityMultiplier(1f))
                 }
 
                 R.string.bg_replace_color -> {
-                  NodeData.ColorFunction(
-                    ProtoColorFunction.newBuilder()
-                      .setReplaceColor(
-                        ProtoColor.newBuilder().setR(0f).setG(0f).setB(0f).setA(1f).build()
-                      )
-                      .build()
-                  )
+                  NodeData.ColorFunction(ReplaceColor.withColorLong(Color.Black.value.toLong()))
                 }
 
                 R.string.bg_target_hue_offset -> {
-                  NodeData.ColorFunction(
-                    ProtoColorFunction.newBuilder().setHueOffsetRadians(0f).build()
-                  )
+                  NodeData.ColorFunction(HueOffset(0f))
                 }
 
                 R.string.bg_target_chroma_multiplier -> {
-                  NodeData.ColorFunction(
-                    ProtoColorFunction.newBuilder().setChromaMultiplier(1f).build()
-                  )
+                  NodeData.ColorFunction(ChromaMultiplier(1f))
                 }
 
                 else -> { // bg_target_lightness_offset
-                  NodeData.ColorFunction(
-                    ProtoColorFunction.newBuilder().setLightnessOffset(0f).build()
-                  )
+                  NodeData.ColorFunction(LightnessOffset(0f))
                 }
               }
             )
@@ -119,84 +111,75 @@ fun ColorFunctionNodeFields(
       )
     }
 
-    if (function.hasOpacityMultiplier()) {
-      NumericField(
-        title = stringResource(R.string.bg_label_opacity_multiplier),
-        value = function.opacityMultiplier,
-        limits = NumericLimits(0f, 2f, 0.01f, "x"),
-        onValueChanged = {
-          onUpdate(NodeData.ColorFunction(function.toBuilder().setOpacityMultiplier(it).build()))
-        },
-        onValueChangeFinished = onFieldEditComplete,
-      )
-    } else if (function.hasChromaMultiplier()) {
-      NumericField(
-        title = stringResource(R.string.bg_label_chroma_multiplier),
-        value = function.chromaMultiplier,
-        limits = NumericLimits(0f, 2f, 0.01f, "x"),
-        onValueChanged = {
-          onUpdate(NodeData.ColorFunction(function.toBuilder().setChromaMultiplier(it).build()))
-        },
-        onValueChangeFinished = onFieldEditComplete,
-      )
-    } else if (function.hasHueOffsetRadians()) {
-      NumericField(
-        title = stringResource(R.string.bg_label_hue_offset),
-        value = function.hueOffsetRadians,
-        limits = NumericLimits.radiansShownAsDegrees(-360f, 360f),
-        onValueChanged = {
-          onUpdate(NodeData.ColorFunction(function.toBuilder().setHueOffsetRadians(it).build()))
-        },
-        onValueChangeFinished = onFieldEditComplete,
-      )
-    } else if (function.hasLightnessOffset()) {
-      NumericField(
-        title = stringResource(R.string.bg_label_lightness_offset),
-        value = function.lightnessOffset,
-        limits = NumericLimits.floatShownAsPercent(-100f, 100f),
-        onValueChanged = {
-          onUpdate(NodeData.ColorFunction(function.toBuilder().setLightnessOffset(it).build()))
-        },
-        onValueChangeFinished = onFieldEditComplete,
-      )
-    } else if (function.hasReplaceColor()) {
-      val color = function.replaceColor
-      val composeColor = Color(red = color.r, green = color.g, blue = color.b, alpha = color.a)
-      Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.padding(vertical = 8.dp),
-      ) {
-        Text(stringResource(R.string.bg_color_label), style = MaterialTheme.typography.bodyMedium)
-        Surface(
-          onClick = {
-            onChooseColor(composeColor) { newColor ->
-              onUpdate(
-                NodeData.ColorFunction(
-                  function
-                    .toBuilder()
-                    .setReplaceColor(
-                      ProtoColor.newBuilder()
-                        .setR(newColor.red)
-                        .setG(newColor.green)
-                        .setB(newColor.blue)
-                        .setA(newColor.alpha)
-                        .build()
-                    )
-                    .build()
-                )
-              )
-            }
-          },
-          shape = RoundedCornerShape(4.dp),
-          color = composeColor,
-          border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-          modifier = Modifier.size(40.dp),
-        ) {}
-        Spacer(Modifier.width(8.dp))
-        Text(
-          text = String.format("ARGB #%08X", (composeColor.toArgb())),
-          style = MaterialTheme.typography.bodySmall,
+    when (function) {
+      is OpacityMultiplier -> {
+        NumericField(
+          title = stringResource(R.string.bg_label_opacity_multiplier),
+          value = function.multiplier,
+          limits = NumericLimits(0f, 2f, 0.01f, "x"),
+          onValueChanged = { onUpdate(NodeData.ColorFunction(function.safeCopy(multiplier = it))) },
+          onValueChangeFinished = onFieldEditComplete,
         )
+      }
+
+      is ChromaMultiplier -> {
+        NumericField(
+          title = stringResource(R.string.bg_label_chroma_multiplier),
+          value = function.multiplier,
+          limits = NumericLimits(0f, 2f, 0.01f, "x"),
+          onValueChanged = { onUpdate(NodeData.ColorFunction(function.safeCopy(multiplier = it))) },
+          onValueChangeFinished = onFieldEditComplete,
+        )
+      }
+
+      is HueOffset -> {
+        NumericField(
+          title = stringResource(R.string.bg_label_hue_offset),
+          value = function.offsetDegrees,
+          limits = NumericLimits.degrees(-360f, 360f),
+          onValueChanged = {
+            onUpdate(NodeData.ColorFunction(function.safeCopy(offsetDegrees = it)))
+          },
+          onValueChangeFinished = onFieldEditComplete,
+        )
+      }
+
+      is LightnessOffset -> {
+        NumericField(
+          title = stringResource(R.string.bg_label_lightness_offset),
+          value = function.offset,
+          limits = NumericLimits.floatShownAsPercent(-100f, 100f),
+          onValueChanged = { onUpdate(NodeData.ColorFunction(function.safeCopy(offset = it))) },
+          onValueChangeFinished = onFieldEditComplete,
+        )
+      }
+
+      is ReplaceColor -> {
+        val composeColor = Color(function.colorLong.toULong())
+        Row(
+          verticalAlignment = Alignment.CenterVertically,
+          modifier = Modifier.padding(vertical = 8.dp),
+        ) {
+          Text(stringResource(R.string.bg_color_label), style = MaterialTheme.typography.bodyMedium)
+          Surface(
+            onClick = {
+              onChooseColor(composeColor) { newColor ->
+                onUpdate(
+                  NodeData.ColorFunction(function.safeCopy(colorLong = newColor.value.toLong()))
+                )
+              }
+            },
+            shape = RoundedCornerShape(4.dp),
+            color = composeColor,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+            modifier = Modifier.size(40.dp),
+          ) {}
+          Spacer(Modifier.width(8.dp))
+          Text(
+            text = String.format("ARGB #%08X", (composeColor.toArgb())),
+            style = MaterialTheme.typography.bodySmall,
+          )
+        }
       }
     }
   }

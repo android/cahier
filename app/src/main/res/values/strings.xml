@@ -220,6 +220,7 @@
     <string name="bg_select_all">Select All</string>
     <string name="bg_duplicate">Duplicate</string>
     <string name="bg_unknown_curve_type">Unknown curve type</string>
+    <string name="bg_unknown_texture_layer_type">Unknown texture layer type</string>
     <string name="bg_points">Points</string>
     <string name="bg_step_position">Step Position</string>
     <string name="bg_predefined_function">Predefined Function</string>
@@ -295,7 +296,6 @@
     <string name="bg_err_unused_output">%1$s output is not used.</string>
     <string name="bg_err_self_overlap_incompatible_op">Self overlap discard is incompatible with an opacity multiplier target on the coat tip.</string>
     <string name="bg_err_op_incompatible_self_overlap">Targeting opacity multiplier is incompatible with self overlap discard on the coat paint.</string>
-    <string name="bg_err_source_range_equal">Source node \"%1$s\" cannot have equal range start and end values.</string>
     <string name="bg_err_cycle_detected">Cycle detected involving node %1$s.</string>
 
     <string name="bg_err_coat_node_not_found">Coat node %1$s not found</string>

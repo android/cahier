@@ -15,9 +15,14 @@
  */
 package com.example.cahier.developer.brushgraph.data
 
+import androidx.ink.brush.SelfOverlap
+import androidx.ink.brush.behavior.BinaryOpNode
+import androidx.ink.brush.behavior.InterpolationNode
+import androidx.ink.brush.behavior.PolarTargetNode
+import androidx.ink.brush.behavior.TargetNode
+import androidx.ink.brush.behavior.TargetNode.Target
+import androidx.ink.brush.behavior.TerminalNode
 import com.example.cahier.R
-import ink.proto.BrushBehavior as ProtoBrushBehavior
-import ink.proto.BrushPaint as ProtoBrushPaint
 
 /**
  * The severity of a validation issue. Errors and Warnings are generally associated with specific
@@ -137,86 +142,93 @@ object GraphValidator {
         }
 
         is NodeData.Behavior -> {
-          val nodeCase = data.node.nodeCase
+          val behaviorNode = data.node
           val labels = data.inputLabels()
           val ids =
             if (data.inputPortIds.isEmpty()) {
-              when (nodeCase) {
-                ProtoBrushBehavior.Node.NodeCase.BINARY_OP_NODE -> listOf("input_0", "input_1")
-
-                ProtoBrushBehavior.Node.NodeCase.POLAR_TARGET_NODE -> listOf("angle_0", "mag_0")
-
-                ProtoBrushBehavior.Node.NodeCase.INTERPOLATION_NODE ->
-                  listOf("value", "start", "end")
-
+              when (behaviorNode) {
+                is BinaryOpNode -> listOf("input_0", "input_1")
+                is PolarTargetNode -> listOf("angle_0", "mag_0")
+                is InterpolationNode -> listOf("value", "start", "end")
                 else -> if (labels.size == 1) listOf("Input") else emptyList()
               }
             } else data.inputPortIds
 
-          if (nodeCase == ProtoBrushBehavior.Node.NodeCase.INTERPOLATION_NODE) {
-            val labels =
-              listOf(R.string.bg_port_value, R.string.bg_port_start, R.string.bg_port_end)
-            for (i in 0 until minOf(ids.size, labels.size)) {
-              if (!connectedPortIds.contains(ids[i])) {
+          when (behaviorNode) {
+            is InterpolationNode -> {
+              val interpLabels =
+                listOf(R.string.bg_port_value, R.string.bg_port_start, R.string.bg_port_end)
+              for (i in 0 until minOf(ids.size, interpLabels.size)) {
+                if (ids[i] !in connectedPortIds) {
+                  issues.add(
+                    GraphValidationException(
+                      displayMessage =
+                        DisplayText.Resource(
+                          R.string.bg_err_interp_missing_input,
+                          listOf(DisplayText.Resource(interpLabels[i])),
+                        ),
+                      nodeId = node.id,
+                      severity =
+                        if (active) ValidationSeverity.ERROR else ValidationSeverity.WARNING,
+                    )
+                  )
+                }
+              }
+            }
+            is PolarTargetNode -> {
+              val chunkedIds = ids.chunked(2)
+              val hasValidSet = chunkedIds.any { set ->
+                set.size == 2 && set.all { it in connectedPortIds }
+              }
+              if (!hasValidSet) {
                 issues.add(
                   GraphValidationException(
-                    displayMessage =
-                      DisplayText.Resource(
-                        R.string.bg_err_interp_missing_input,
-                        listOf(DisplayText.Resource(labels[i])),
-                      ),
+                    displayMessage = DisplayText.Resource(R.string.bg_err_polar_missing_inputs),
                     nodeId = node.id,
                     severity = if (active) ValidationSeverity.ERROR else ValidationSeverity.WARNING,
                   )
                 )
               }
             }
-          } else if (nodeCase == ProtoBrushBehavior.Node.NodeCase.POLAR_TARGET_NODE) {
-            val chunkedIds = ids.chunked(2)
-            val hasValidSet = chunkedIds.any { set ->
-              set.size == 2 && set.all { connectedPortIds.contains(it) }
+            is BinaryOpNode -> {
+              val numInputs = ids.count { it in connectedPortIds }
+              when {
+                numInputs < 2 -> {
+                  issues.add(
+                    GraphValidationException(
+                      displayMessage = DisplayText.Resource(R.string.bg_err_binary_min_inputs),
+                      nodeId = node.id,
+                      severity =
+                        if (active) ValidationSeverity.ERROR else ValidationSeverity.WARNING,
+                    )
+                  )
+                }
+                numInputs > 26 -> {
+                  issues.add(
+                    GraphValidationException(
+                      displayMessage = DisplayText.Resource(R.string.bg_err_binary_max_inputs),
+                      nodeId = node.id,
+                      severity =
+                        if (active) ValidationSeverity.ERROR else ValidationSeverity.WARNING,
+                    )
+                  )
+                }
+              }
             }
-            if (!hasValidSet) {
-              issues.add(
-                GraphValidationException(
-                  displayMessage = DisplayText.Resource(R.string.bg_err_polar_missing_inputs),
-                  nodeId = node.id,
-                  severity = if (active) ValidationSeverity.ERROR else ValidationSeverity.WARNING,
+            else -> {
+              if (connectedPortIds.isEmpty() && data.inputLabels().isNotEmpty()) {
+                issues.add(
+                  GraphValidationException(
+                    displayMessage =
+                      DisplayText.Resource(
+                        R.string.bg_err_node_missing_input,
+                        listOf(DisplayText.Resource(data.title())),
+                      ),
+                    nodeId = node.id,
+                    severity = if (active) ValidationSeverity.ERROR else ValidationSeverity.WARNING,
+                  )
                 )
-              )
-            }
-          } else if (nodeCase == ProtoBrushBehavior.Node.NodeCase.BINARY_OP_NODE) {
-            val numInputs = ids.count { connectedPortIds.contains(it) }
-            if (numInputs < 2) {
-              issues.add(
-                GraphValidationException(
-                  displayMessage = DisplayText.Resource(R.string.bg_err_binary_min_inputs),
-                  nodeId = node.id,
-                  severity = if (active) ValidationSeverity.ERROR else ValidationSeverity.WARNING,
-                )
-              )
-            } else if (numInputs > 26) {
-              issues.add(
-                GraphValidationException(
-                  displayMessage = DisplayText.Resource(R.string.bg_err_binary_max_inputs),
-                  nodeId = node.id,
-                  severity = if (active) ValidationSeverity.ERROR else ValidationSeverity.WARNING,
-                )
-              )
-            }
-          } else {
-            if (connectedPortIds.isEmpty() && data.inputLabels().isNotEmpty()) {
-              issues.add(
-                GraphValidationException(
-                  displayMessage =
-                    DisplayText.Resource(
-                      R.string.bg_err_node_missing_input,
-                      listOf(DisplayText.Resource(data.title())),
-                    ),
-                  nodeId = node.id,
-                  severity = if (active) ValidationSeverity.ERROR else ValidationSeverity.WARNING,
-                )
-              )
+              }
             }
           }
         }
@@ -332,21 +344,20 @@ object GraphValidator {
       }
 
       if (node.data is NodeData.Coat) {
-        val incomingEdges =
+        val coatIncomingEdges =
           graph.edges.filter {
             !it.isDisabled && it.toNodeId == node.id && activeNodeIds.contains(it.fromNodeId)
           }
-        val tipEdge = incomingEdges.find { it.toPortId == node.data.tipPortId }
+        val tipEdge = coatIncomingEdges.find { it.toPortId == node.data.tipPortId }
 
         val connectedPaints =
           node.data.paintPortIds
-            .mapNotNull { portId -> incomingEdges.find { it.toPortId == portId } }
+            .mapNotNull { portId -> coatIncomingEdges.find { it.toPortId == portId } }
             .mapNotNull { edge -> graph.nodes.find { it.id == edge.fromNodeId } }
 
         if (tipEdge != null && connectedPaints.isNotEmpty()) {
           val discardPaints = connectedPaints.filter {
-            it.data is NodeData.Paint &&
-              it.data.paint.selfOverlap == ProtoBrushPaint.SelfOverlap.SELF_OVERLAP_DISCARD
+            it.data is NodeData.Paint && it.data.paint.selfOverlap == SelfOverlap.DISCARD
           }
 
           if (discardPaints.isNotEmpty()) {
@@ -375,23 +386,6 @@ object GraphValidator {
                 )
               }
             }
-          }
-        }
-      }
-
-      if (node.data is NodeData.Behavior) {
-        val behaviorNode = node.data.node
-        if (behaviorNode.nodeCase == ProtoBrushBehavior.Node.NodeCase.SOURCE_NODE) {
-          val sourceNode = behaviorNode.sourceNode
-          if (sourceNode.sourceValueRangeStart == sourceNode.sourceValueRangeEnd) {
-            issues.add(
-              GraphValidationException(
-                displayMessage =
-                  DisplayText.Resource(R.string.bg_err_source_range_equal, node.data.subtitles()),
-                nodeId = node.id,
-                severity = if (isActive) ValidationSeverity.ERROR else ValidationSeverity.WARNING,
-              )
-            )
           }
         }
       }
@@ -474,11 +468,7 @@ object GraphValidator {
       }
 
       is NodeData.Tip -> {
-        if (
-          !(fromData is NodeData.Behavior) ||
-            (fromData.node.nodeCase != ProtoBrushBehavior.Node.NodeCase.TARGET_NODE &&
-              fromData.node.nodeCase != ProtoBrushBehavior.Node.NodeCase.POLAR_TARGET_NODE)
-        ) {
+        if (fromData !is NodeData.Behavior || fromData.node !is TerminalNode) {
           DisplayText.Resource(R.string.bg_err_tip_only_accepts_target)
         } else {
           null
@@ -507,23 +497,19 @@ object GraphValidator {
       is NodeData.ColorFunction -> DisplayText.Resource(R.string.bg_err_color_cannot_accept_inputs)
       else -> {
         // 'to' is a behavior node.
-        if (
-          fromData is NodeData.Behavior &&
-            (fromData.node.nodeCase == ProtoBrushBehavior.Node.NodeCase.TARGET_NODE ||
-              fromData.node.nodeCase == ProtoBrushBehavior.Node.NodeCase.POLAR_TARGET_NODE)
-        ) {
-          // Targets can only connect to Tip.
-          DisplayText.Resource(
-            R.string.bg_err_behavior_cannot_accept,
-            listOf(DisplayText.Resource(toData.title()), DisplayText.Resource(fromData.title())),
-          )
-        } else if (!fromIsStructural && !toIsStructural) {
-          null
-        } else {
-          DisplayText.Resource(
-            R.string.bg_err_behavior_cannot_accept_structural,
-            listOf(DisplayText.Resource(toData.title()), DisplayText.Resource(fromData.title())),
-          )
+        when {
+          fromData is NodeData.Behavior && fromData.node is TerminalNode ->
+            // Targets can only connect to Tip.
+            DisplayText.Resource(
+              R.string.bg_err_behavior_cannot_accept,
+              listOf(DisplayText.Resource(toData.title()), DisplayText.Resource(fromData.title())),
+            )
+          !fromIsStructural && !toIsStructural -> null
+          else ->
+            DisplayText.Resource(
+              R.string.bg_err_behavior_cannot_accept_structural,
+              listOf(DisplayText.Resource(toData.title()), DisplayText.Resource(fromData.title())),
+            )
         }
       }
     }
@@ -613,10 +599,7 @@ object GraphValidator {
 
     if (node.data is NodeData.Behavior) {
       val brushNode = node.data.node
-      if (
-        brushNode.hasTargetNode() &&
-          brushNode.targetNode.target == ProtoBrushBehavior.Target.TARGET_OPACITY_MULTIPLIER
-      ) {
+      if (brushNode is TargetNode && brushNode.target == Target.OPACITY_MULTIPLIER) {
         results.add(node)
       }
     }

@@ -45,44 +45,46 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke as DrawStroke
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.ink.brush.behavior.EasingFunction
+import androidx.ink.brush.behavior.EasingFunction.CubicBezier
+import androidx.ink.brush.behavior.EasingFunction.Linear
+import androidx.ink.brush.behavior.EasingFunction.Predefined
+import androidx.ink.brush.behavior.EasingFunction.StepPosition
+import androidx.ink.brush.behavior.EasingFunction.Steps
+import androidx.ink.brush.behavior.ResponseNode
+import androidx.ink.geometry.ImmutableVec
 import com.example.cahier.R
 import com.example.cahier.developer.brushgraph.data.NodeData
 import com.example.cahier.developer.brushgraph.data.NumericLimits
 import com.example.cahier.developer.brushgraph.data.displayStringRId
 import com.example.cahier.developer.brushgraph.ui.EnumDropdown
 import com.example.cahier.developer.brushgraph.ui.NumericField
-import ink.proto.BrushBehavior as ProtoBrushBehavior
-import ink.proto.CubicBezierEasingFunction as ProtoCubicBezier
-import ink.proto.LinearEasingFunction
-import ink.proto.PredefinedEasingFunction as ProtoPredefinedEasingFunction
-import ink.proto.StepPosition as ProtoStepPosition
-import ink.proto.StepsEasingFunction as ProtoSteps
 import kotlin.math.ceil
 import kotlin.math.floor
+import kotlin.reflect.KClass
 
 @Composable
 fun ResponseNodeFields(
-  responseNode: ProtoBrushBehavior.ResponseNode,
-  behaviorNode: ProtoBrushBehavior.Node,
+  responseNode: ResponseNode,
   onUpdate: (NodeData) -> Unit,
   modifier: Modifier = Modifier,
 ) {
   Column(modifier = modifier) {
-    CurvePreviewWidget(responseNode = responseNode, modifier = Modifier.padding(bottom = 8.dp))
+    CurvePreviewWidget(
+      responseCurve = responseNode.responseCurve,
+      modifier = Modifier.padding(bottom = 8.dp),
+    )
     ResponseCurveWidget(
-      responseNode = responseNode,
-      onResponseNodeChanged = {
-        onUpdate(NodeData.Behavior(behaviorNode.toBuilder().setResponseNode(it).build()))
+      responseCurve = responseNode.responseCurve,
+      onResponseCurveChanged = {
+        onUpdate(NodeData.Behavior(responseNode.safeCopy(responseCurve = it)))
       },
     )
   }
 }
 
 @Composable
-fun CurvePreviewWidget(
-  responseNode: ProtoBrushBehavior.ResponseNode,
-  modifier: Modifier = Modifier,
-) {
+fun CurvePreviewWidget(responseCurve: EasingFunction, modifier: Modifier = Modifier) {
   BoxWithConstraints(
     modifier =
       modifier.height(120.dp).fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.outlineVariant)
@@ -107,24 +109,22 @@ fun CurvePreviewWidget(
       drawLine(outlineVariantColor, Offset(0f, centerY - scaleY), Offset(widthPx, centerY - scaleY))
 
       val path = Path()
-      when (responseNode.responseCurveCase) {
-        ProtoBrushBehavior.ResponseNode.ResponseCurveCase.CUBIC_BEZIER_RESPONSE_CURVE -> {
-          val c = responseNode.cubicBezierResponseCurve
+      when (responseCurve) {
+        is CubicBezier -> {
           path.moveTo(0f, centerY)
           path.cubicTo(
-            c.x1 * widthPx,
-            centerY - c.y1 * scaleY,
-            c.x2 * widthPx,
-            centerY - c.y2 * scaleY,
+            responseCurve.p1.x * widthPx,
+            centerY - responseCurve.p1.y * scaleY,
+            responseCurve.p2.x * widthPx,
+            centerY - responseCurve.p2.y * scaleY,
             widthPx,
             centerY - scaleY,
           )
         }
 
-        ProtoBrushBehavior.ResponseNode.ResponseCurveCase.STEPS_RESPONSE_CURVE -> {
-          val s = responseNode.stepsResponseCurve
-          val steps = s.stepCount.coerceAtLeast(1)
-          val position = s.stepPosition
+        is Steps -> {
+          val steps = responseCurve.stepCount.coerceAtLeast(1)
+          val position = responseCurve.stepPosition
           path.moveTo(0f, centerY)
           val numSamples = 200
           for (i in 0..numSamples) {
@@ -136,35 +136,32 @@ fun CurvePreviewWidget(
           }
         }
 
-        ProtoBrushBehavior.ResponseNode.ResponseCurveCase.LINEAR_RESPONSE_CURVE -> {
-          val l = responseNode.linearResponseCurve
-          val xs = l.xList
-          val ys = l.yList
+        is Linear -> {
+          val points = responseCurve.points
           path.moveTo(0f, centerY)
-          if (xs.isEmpty()) {
+          if (points.isEmpty()) {
             path.lineTo(widthPx, centerY - scaleY)
           } else {
-            for (i in xs.indices) {
-              path.lineTo(xs[i] * widthPx, centerY - ys[i] * scaleY)
+            for (pt in points) {
+              path.lineTo(pt.x * widthPx, centerY - pt.y * scaleY)
             }
             path.lineTo(widthPx, centerY - scaleY)
           }
         }
 
-        ProtoBrushBehavior.ResponseNode.ResponseCurveCase.PREDEFINED_RESPONSE_CURVE -> {
-          val func = responseNode.predefinedResponseCurve
-          when (func) {
-            ProtoPredefinedEasingFunction.PREDEFINED_EASING_LINEAR -> {
+        is Predefined -> {
+          when (responseCurve) {
+            Predefined.LINEAR -> {
               path.moveTo(0f, centerY)
               path.lineTo(widthPx, centerY - scaleY)
             }
 
-            ProtoPredefinedEasingFunction.PREDEFINED_EASING_STEP_START -> {
+            Predefined.STEP_START -> {
               path.moveTo(0f, centerY - scaleY)
               path.lineTo(widthPx, centerY - scaleY)
             }
 
-            ProtoPredefinedEasingFunction.PREDEFINED_EASING_STEP_END -> {
+            Predefined.STEP_END -> {
               path.moveTo(0f, centerY)
               path.lineTo(widthPx, centerY)
               path.lineTo(widthPx, centerY - scaleY)
@@ -176,29 +173,29 @@ fun CurvePreviewWidget(
               val y2: Float
               val x1: Float
 
-              when (func) {
-                ProtoPredefinedEasingFunction.PREDEFINED_EASING_EASE -> {
+              when (responseCurve) {
+                Predefined.EASE -> {
                   x1 = 0.25f
                   y1 = 0.1f
                   x2 = 0.25f
                   y2 = 1f
                 }
 
-                ProtoPredefinedEasingFunction.PREDEFINED_EASING_EASE_IN -> {
+                Predefined.EASE_IN -> {
                   x1 = 0.42f
                   y1 = 0f
                   x2 = 1f
                   y2 = 1f
                 }
 
-                ProtoPredefinedEasingFunction.PREDEFINED_EASING_EASE_OUT -> {
+                Predefined.EASE_OUT -> {
                   x1 = 0f
                   y1 = 0f
                   x2 = 0.58f
                   y2 = 1f
                 }
 
-                ProtoPredefinedEasingFunction.PREDEFINED_EASING_EASE_IN_OUT -> {
+                Predefined.EASE_IN_OUT -> {
                   x1 = 0.42f
                   y1 = 0f
                   x2 = 0.58f
@@ -235,18 +232,18 @@ fun CurvePreviewWidget(
   }
 }
 
-private fun evaluateSteps(x: Float, n: Int, position: ProtoStepPosition): Float {
+private fun evaluateSteps(x: Float, n: Int, position: StepPosition): Float {
   val xClamped = x.coerceIn(0f, 1f)
   return when (position) {
-    ProtoStepPosition.STEP_POSITION_JUMP_START -> {
+    StepPosition.JUMP_START -> {
       ceil(xClamped * n).coerceAtLeast(1f) / n
     }
 
-    ProtoStepPosition.STEP_POSITION_JUMP_BOTH -> {
+    StepPosition.JUMP_BOTH -> {
       floor(xClamped * (n + 1) + 1f) / (n + 1)
     }
 
-    ProtoStepPosition.STEP_POSITION_JUMP_NONE -> {
+    StepPosition.JUMP_NONE -> {
       if (n <= 1) xClamped else floor(xClamped * (n - 1)) / (n - 1)
     }
 
@@ -258,64 +255,37 @@ private fun evaluateSteps(x: Float, n: Int, position: ProtoStepPosition): Float 
 
 @Composable
 fun ResponseCurveWidget(
-  responseNode: ProtoBrushBehavior.ResponseNode,
-  onResponseNodeChanged: (ProtoBrushBehavior.ResponseNode) -> Unit,
+  responseCurve: EasingFunction,
+  onResponseCurveChanged: (EasingFunction) -> Unit,
   modifier: Modifier = Modifier,
 ) {
-  val currentCase = responseNode.responseCurveCase
-  val tabs =
-    listOf(
-      ProtoBrushBehavior.ResponseNode.ResponseCurveCase.PREDEFINED_RESPONSE_CURVE,
-      ProtoBrushBehavior.ResponseNode.ResponseCurveCase.CUBIC_BEZIER_RESPONSE_CURVE,
-      ProtoBrushBehavior.ResponseNode.ResponseCurveCase.STEPS_RESPONSE_CURVE,
-      ProtoBrushBehavior.ResponseNode.ResponseCurveCase.LINEAR_RESPONSE_CURVE,
-    )
+  val currentClass: KClass<out EasingFunction> = responseCurve::class
+  val tabs: List<KClass<out EasingFunction>> =
+    listOf(Predefined::class, CubicBezier::class, Steps::class, Linear::class)
 
-  val selectedTabIndex = tabs.indexOf(currentCase).coerceAtLeast(0)
+  val selectedTabIndex = tabs.indexOf(currentClass).coerceAtLeast(0)
 
   Column(modifier = modifier) {
     // TODO(b/573252376)
     @Suppress("DEPRECATION")
     TabRow(selectedTabIndex = selectedTabIndex) {
-      tabs.forEachIndexed { index, case ->
+      tabs.forEachIndexed { index, curveClass ->
         Tab(
           selected = selectedTabIndex == index,
           onClick = {
-            if (currentCase != case) {
-              val builder = responseNode.toBuilder()
-              when (case) {
-                ProtoBrushBehavior.ResponseNode.ResponseCurveCase.PREDEFINED_RESPONSE_CURVE ->
-                  builder.setPredefinedResponseCurve(
-                    ProtoPredefinedEasingFunction.PREDEFINED_EASING_LINEAR
-                  )
-
-                ProtoBrushBehavior.ResponseNode.ResponseCurveCase.CUBIC_BEZIER_RESPONSE_CURVE ->
-                  builder.setCubicBezierResponseCurve(
-                    ProtoCubicBezier.newBuilder()
-                      .setX1(0.5f)
-                      .setY1(0f)
-                      .setX2(0.5f)
-                      .setY2(1f)
-                      .build()
-                  )
-
-                ProtoBrushBehavior.ResponseNode.ResponseCurveCase.STEPS_RESPONSE_CURVE ->
-                  builder.setStepsResponseCurve(
-                    ProtoSteps.newBuilder()
-                      .setStepCount(3)
-                      .setStepPosition(ProtoStepPosition.STEP_POSITION_JUMP_START)
-                      .build()
-                  )
-
-                ProtoBrushBehavior.ResponseNode.ResponseCurveCase.LINEAR_RESPONSE_CURVE ->
-                  builder.setLinearResponseCurve(LinearEasingFunction.getDefaultInstance())
-
-                else -> {}
-              }
-              onResponseNodeChanged(builder.build())
+            if (currentClass != curveClass) {
+              val newCurve: EasingFunction =
+                when (curveClass) {
+                  Predefined::class -> Predefined.LINEAR
+                  CubicBezier::class -> CubicBezier(ImmutableVec(0.5f, 0f), ImmutableVec(0.5f, 1f))
+                  Steps::class -> Steps(3, StepPosition.JUMP_START)
+                  Linear::class -> Linear(emptyList())
+                  else -> responseCurve
+                }
+              onResponseCurveChanged(newCurve)
             }
           },
-          text = { Text(stringResource(case.displayStringRId())) },
+          text = { Text(stringResource(curveClass.displayStringRId())) },
         )
       }
     }
@@ -324,26 +294,14 @@ fun ResponseCurveWidget(
       modifier =
         Modifier.padding(vertical = 8.dp).border(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
-      when (currentCase) {
-        ProtoBrushBehavior.ResponseNode.ResponseCurveCase.CUBIC_BEZIER_RESPONSE_CURVE ->
-          CubicBezierWidget(responseNode.cubicBezierResponseCurve) {
-            onResponseNodeChanged(responseNode.toBuilder().setCubicBezierResponseCurve(it).build())
-          }
+      when (responseCurve) {
+        is CubicBezier -> CubicBezierWidget(responseCurve) { onResponseCurveChanged(it) }
 
-        ProtoBrushBehavior.ResponseNode.ResponseCurveCase.STEPS_RESPONSE_CURVE ->
-          StepsWidget(responseNode.stepsResponseCurve) {
-            onResponseNodeChanged(responseNode.toBuilder().setStepsResponseCurve(it).build())
-          }
+        is Steps -> StepsWidget(responseCurve) { onResponseCurveChanged(it) }
 
-        ProtoBrushBehavior.ResponseNode.ResponseCurveCase.PREDEFINED_RESPONSE_CURVE ->
-          PredefinedFunctionWidget(responseNode.predefinedResponseCurve) {
-            onResponseNodeChanged(responseNode.toBuilder().setPredefinedResponseCurve(it).build())
-          }
+        is Predefined -> PredefinedFunctionWidget(responseCurve) { onResponseCurveChanged(it) }
 
-        ProtoBrushBehavior.ResponseNode.ResponseCurveCase.LINEAR_RESPONSE_CURVE ->
-          LinearWidget(responseNode.linearResponseCurve) {
-            onResponseNodeChanged(responseNode.toBuilder().setLinearResponseCurve(it).build())
-          }
+        is Linear -> LinearWidget(responseCurve) { onResponseCurveChanged(it) }
 
         else ->
           Text(stringResource(R.string.bg_unknown_curve_type), modifier = Modifier.padding(16.dp))
@@ -353,38 +311,35 @@ fun ResponseCurveWidget(
 }
 
 @Composable
-fun LinearWidget(
-  curve: LinearEasingFunction,
-  modifier: Modifier = Modifier,
-  onCurveChanged: (LinearEasingFunction) -> Unit,
-) {
+fun LinearWidget(curve: Linear, modifier: Modifier = Modifier, onCurveChanged: (Linear) -> Unit) {
+  val points = curve.points
   Column(modifier = modifier.padding(8.dp)) {
     Row(verticalAlignment = Alignment.CenterVertically) {
       Text(text = stringResource(R.string.bg_points), style = MaterialTheme.typography.titleSmall)
       IconButton(
         onClick = {
-          val builder = curve.toBuilder()
-          val newX = if (curve.xCount > 0) (curve.getX(curve.xCount - 1) + 1f) / 2f else 0.5f
-          val newY = if (curve.yCount > 0) (curve.getY(curve.yCount - 1) + 1f) / 2f else 0.5f
-          builder.addX(newX).addY(newY).build()
-          onCurveChanged(builder.build())
+          val newX = if (points.isNotEmpty()) (points.last().x + 1f) / 2f else 0.5f
+          val newY = if (points.isNotEmpty()) (points.last().y + 1f) / 2f else 0.5f
+          onCurveChanged(curve.safeCopy(points + ImmutableVec(newX.coerceIn(0f, 1f), newY)))
         }
       ) {
         Icon(Icons.Default.Add, contentDescription = stringResource(R.string.bg_cd_add_point))
       }
     }
 
-    for (i in 0 until curve.xCount) {
+    for (i in points.indices) {
       Row(verticalAlignment = Alignment.CenterVertically) {
         Column(modifier = Modifier.weight(1f)) {
+          val minX = if (i > 0) points[i - 1].x else 0f
+          val maxX = if (i < points.lastIndex) points[i + 1].x else 1f
           NumericField(
             title = "X",
-            value = curve.getX(i),
-            limits = NumericLimits(0f, 1f, 0.01f),
+            value = points[i].x,
+            limits = NumericLimits(minX, maxX, 0.01f),
             onValueChanged = { newValue ->
-              val builder = curve.toBuilder()
-              builder.setX(i, newValue)
-              onCurveChanged(builder.build())
+              val newPoints = points.toMutableList()
+              newPoints[i] = ImmutableVec(newValue, points[i].y)
+              onCurveChanged(curve.safeCopy(newPoints))
             },
           )
         }
@@ -392,26 +347,22 @@ fun LinearWidget(
         Column(modifier = Modifier.weight(1f)) {
           NumericField(
             title = "Y",
-            value = curve.getY(i),
+            value = points[i].y,
             limits = NumericLimits(-2f, 2f, 0.01f),
             onValueChanged = { newValue ->
-              val builder = curve.toBuilder()
-              builder.setY(i, newValue)
-              onCurveChanged(builder.build())
+              val newPoints = points.toMutableList()
+              newPoints[i] = ImmutableVec(points[i].x, newValue)
+              onCurveChanged(curve.safeCopy(newPoints))
             },
           )
         }
         IconButton(
           onClick = {
-            val newXs = curve.xList.toMutableList()
-            val newYs = curve.yList.toMutableList()
-            if (i < newXs.size && i < newYs.size) {
-              newXs.removeAt(i)
-              newYs.removeAt(i)
+            val newPoints = points.toMutableList()
+            if (i < newPoints.size) {
+              newPoints.removeAt(i)
             }
-            onCurveChanged(
-              curve.toBuilder().clearX().addAllX(newXs).clearY().addAllY(newYs).build()
-            )
+            onCurveChanged(curve.safeCopy(newPoints))
           }
         ) {
           Icon(
@@ -426,81 +377,82 @@ fun LinearWidget(
 
 @Composable
 fun CubicBezierWidget(
-  curve: ProtoCubicBezier,
+  curve: CubicBezier,
   modifier: Modifier = Modifier,
-  onCurveChanged: (ProtoCubicBezier) -> Unit,
+  onCurveChanged: (CubicBezier) -> Unit,
 ) {
   Column(modifier = modifier.padding(8.dp)) {
     NumericField(
       title = "x1",
-      value = curve.x1,
+      value = curve.p1.x,
       limits = NumericLimits(0f, 1f, 0.01f),
-      onValueChanged = { onCurveChanged(curve.toBuilder().setX1(it).build()) },
+      onValueChanged = { onCurveChanged(curve.safeCopy(p1 = ImmutableVec(it, curve.p1.y))) },
     )
     NumericField(
       title = "y1",
-      value = curve.y1,
+      value = curve.p1.y,
       limits = NumericLimits(-2f, 2f, 0.01f),
-      onValueChanged = { onCurveChanged(curve.toBuilder().setY1(it).build()) },
+      onValueChanged = { onCurveChanged(curve.safeCopy(p1 = ImmutableVec(curve.p1.x, it))) },
     )
     NumericField(
       title = "x2",
-      value = curve.x2,
+      value = curve.p2.x,
       limits = NumericLimits(0f, 1f, 0.01f),
-      onValueChanged = { onCurveChanged(curve.toBuilder().setX2(it).build()) },
+      onValueChanged = { onCurveChanged(curve.safeCopy(p2 = ImmutableVec(it, curve.p2.y))) },
     )
     NumericField(
       title = "y2",
-      value = curve.y2,
+      value = curve.p2.y,
       limits = NumericLimits(-2f, 2f, 0.01f),
-      onValueChanged = { onCurveChanged(curve.toBuilder().setY2(it).build()) },
+      onValueChanged = { onCurveChanged(curve.safeCopy(p2 = ImmutableVec(curve.p2.x, it))) },
     )
   }
 }
 
 @Composable
-fun StepsWidget(
-  curve: ProtoSteps,
-  modifier: Modifier = Modifier,
-  onCurveChanged: (ProtoSteps) -> Unit,
-) {
+fun StepsWidget(curve: Steps, modifier: Modifier = Modifier, onCurveChanged: (Steps) -> Unit) {
   Column(modifier = modifier.padding(8.dp)) {
     NumericField(
       title = stringResource(R.string.bg_label_step_count),
       value = curve.stepCount.toFloat(),
       limits = NumericLimits(1f, 20f, 1f),
-      onValueChanged = { onCurveChanged(curve.toBuilder().setStepCount(it.toInt()).build()) },
+      onValueChanged = { onCurveChanged(curve.safeCopy(stepCount = it.toInt())) },
     )
     EnumDropdown(
       label = stringResource(R.string.bg_step_position),
       currentValue = curve.stepPosition,
       values =
-        ProtoStepPosition.values()
-          .filter { it != ProtoStepPosition.STEP_POSITION_UNSPECIFIED && it.ordinal >= 0 }
-          .toList(),
+        listOf(
+          StepPosition.JUMP_END,
+          StepPosition.JUMP_START,
+          StepPosition.JUMP_NONE,
+          StepPosition.JUMP_BOTH,
+        ),
       displayName = { stringResource(it.displayStringRId()) },
-      onSelected = { position ->
-        onCurveChanged(curve.toBuilder().setStepPosition(position).build())
-      },
+      onSelected = { position -> onCurveChanged(curve.safeCopy(stepPosition = position)) },
     )
   }
 }
 
 @Composable
 fun PredefinedFunctionWidget(
-  current: ProtoPredefinedEasingFunction,
+  current: Predefined,
   modifier: Modifier = Modifier,
-  onChanged: (ProtoPredefinedEasingFunction) -> Unit,
+  onChanged: (Predefined) -> Unit,
 ) {
   EnumDropdown(
     label = stringResource(R.string.bg_predefined_function),
     currentValue = current,
     values =
-      ProtoPredefinedEasingFunction.values()
-        .filter {
-          it != ProtoPredefinedEasingFunction.PREDEFINED_EASING_UNSPECIFIED && it.ordinal >= 0
-        }
-        .toList(),
+      listOf(
+        Predefined.LINEAR,
+        Predefined.EASE,
+        Predefined.EASE_IN,
+        Predefined.EASE_OUT,
+        Predefined.EASE_IN_OUT,
+        Predefined.STEP_START,
+        Predefined.STEP_END,
+      ),
     modifier = modifier.padding(8.dp),
     displayName = { stringResource(it.displayStringRId()) },
     onSelected = { func -> onChanged(func) },

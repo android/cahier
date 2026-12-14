@@ -43,6 +43,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.ink.brush.behavior.TargetNode
+import androidx.ink.brush.behavior.TargetNode.Target
 import com.example.cahier.R
 import com.example.cahier.developer.brushgraph.data.NodeData
 import com.example.cahier.developer.brushgraph.data.displayStringRId
@@ -50,13 +52,11 @@ import com.example.cahier.developer.brushgraph.data.getNumericLimits
 import com.example.cahier.developer.brushgraph.ui.NumericField
 import com.example.cahier.developer.brushgraph.ui.TooltipDialog
 import com.example.cahier.developer.brushgraph.ui.getTooltip
-import ink.proto.BrushBehavior as ProtoBrushBehavior
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TargetNodeFields(
-  targetNode: ProtoBrushBehavior.TargetNode,
-  behaviorNode: ProtoBrushBehavior.Node,
+  targetNode: TargetNode,
   onUpdate: (NodeData) -> Unit,
   onFieldEditComplete: () -> Unit,
   onDropdownEditComplete: () -> Unit,
@@ -89,11 +89,7 @@ fun TargetNodeFields(
           onDismissRequest = { expandedTarget = false },
         ) {
           @Composable
-          fun TargetSection(
-            label: String,
-            targets: List<ProtoBrushBehavior.Target>,
-            modifier: Modifier = Modifier,
-          ) {
+          fun TargetSection(label: String, targets: List<Target>, modifier: Modifier = Modifier) {
             Row(
               verticalAlignment = Alignment.CenterVertically,
               modifier = modifier.padding(vertical = 4.dp, horizontal = 8.dp),
@@ -125,26 +121,20 @@ fun TargetNodeFields(
                     currentDisplayStart.coerceIn(newLimits.min, newLimits.max)
                   val clampedDisplayEnd = currentDisplayEnd.coerceIn(newLimits.min, newLimits.max)
 
-                  val newProtoStart =
+                  val newStart =
                     if (target.isAngle()) Math.toRadians(clampedDisplayStart.toDouble()).toFloat()
                     else clampedDisplayStart
-                  val newProtoEnd =
+                  val newEnd =
                     if (target.isAngle()) Math.toRadians(clampedDisplayEnd.toDouble()).toFloat()
                     else clampedDisplayEnd
 
                   onUpdate(
                     NodeData.Behavior(
-                      behaviorNode
-                        .toBuilder()
-                        .setTargetNode(
-                          targetNode
-                            .toBuilder()
-                            .setTarget(target)
-                            .setTargetModifierRangeStart(newProtoStart)
-                            .setTargetModifierRangeEnd(newProtoEnd)
-                            .build()
-                        )
-                        .build()
+                      targetNode.safeCopy(
+                        target = target,
+                        targetModifierRangeStart = newStart,
+                        targetModifierRangeEnd = newEnd,
+                      )
                     )
                   )
                   onDropdownEditComplete()
@@ -182,14 +172,7 @@ fun TargetNodeFields(
       value = targetNode.targetModifierRangeStart,
       limits = limits,
       onValueChanged = {
-        onUpdate(
-          NodeData.Behavior(
-            behaviorNode
-              .toBuilder()
-              .setTargetNode(targetNode.toBuilder().setTargetModifierRangeStart(it).build())
-              .build()
-          )
-        )
+        onUpdate(NodeData.Behavior(targetNode.safeCopy(targetModifierRangeStart = it)))
       },
       onValueChangeFinished = onFieldEditComplete,
     )
@@ -198,14 +181,7 @@ fun TargetNodeFields(
       value = targetNode.targetModifierRangeEnd,
       limits = limits,
       onValueChanged = {
-        onUpdate(
-          NodeData.Behavior(
-            behaviorNode
-              .toBuilder()
-              .setTargetNode(targetNode.toBuilder().setTargetModifierRangeEnd(it).build())
-              .build()
-          )
-        )
+        onUpdate(NodeData.Behavior(targetNode.safeCopy(targetModifierRangeEnd = it)))
       },
       onValueChangeFinished = onFieldEditComplete,
     )

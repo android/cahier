@@ -16,19 +16,22 @@
 
 package com.example.cahier.developer.brushgraph.data
 
+import androidx.ink.brush.BrushBehavior
+import androidx.ink.brush.BrushCoat
+import androidx.ink.brush.BrushFamily
+import androidx.ink.brush.BrushPaint
+import androidx.ink.brush.BrushPaint.ColorFunction.OpacityMultiplier
+import androidx.ink.brush.BrushPaint.TilingTexture
+import androidx.ink.brush.BrushTip
+import androidx.ink.brush.ExperimentalInkCustomBrushApi
+import androidx.ink.brush.behavior.PolarTargetNode
+import androidx.ink.brush.behavior.PolarTargetNode.PolarTarget
+import androidx.ink.brush.behavior.SourceNode
+import androidx.ink.brush.behavior.SourceNode.Source
+import androidx.ink.brush.behavior.TargetNode
+import androidx.ink.brush.behavior.TargetNode.Target
+import androidx.ink.storage.decode
 import com.example.cahier.R
-import ink.proto.BrushBehavior
-import ink.proto.BrushBehaviorKt
-import ink.proto.BrushFamily
-import ink.proto.BrushPaintKt
-import ink.proto.BrushTip
-import ink.proto.ColorFunction
-import ink.proto.brushBehavior
-import ink.proto.brushCoat
-import ink.proto.brushFamily
-import ink.proto.brushPaint
-import ink.proto.brushTip
-import java.util.zip.GZIPInputStream
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -40,60 +43,36 @@ import org.robolectric.RuntimeEnvironment
 class BrushGraphConverterTest {
 
   @Test
-  fun fromProtoBrushFamily_identicalNodes_areDeduplicated() {
-    val behaviorProto = brushBehavior {
-      nodes += BrushBehaviorKt.node {
-        sourceNode = BrushBehaviorKt.sourceNode {
-          source = BrushBehavior.Source.SOURCE_NORMALIZED_PRESSURE
-        }
-      }
-      nodes += BrushBehaviorKt.node { targetNode = BrushBehavior.TargetNode.getDefaultInstance() }
-      nodes += BrushBehaviorKt.node {
-        sourceNode = BrushBehaviorKt.sourceNode {
-          source = BrushBehavior.Source.SOURCE_NORMALIZED_PRESSURE
-        }
-      }
-      nodes += BrushBehaviorKt.node { targetNode = BrushBehavior.TargetNode.getDefaultInstance() }
-    }
+  fun fromBrushFamily_identicalNodes_areDeduplicated() {
+    val sourceNode1 = SourceNode(Source.NORMALIZED_PRESSURE, 0f, 1f)
+    val targetNode1 = TargetNode(Target.WIDTH_MULTIPLIER, 0f, 1f, sourceNode1)
+    val sourceNode2 = SourceNode(Source.NORMALIZED_PRESSURE, 0f, 1f)
+    val targetNode2 = TargetNode(Target.WIDTH_MULTIPLIER, 0f, 1f, sourceNode2)
 
-    val tipProto = brushTip { behaviors += behaviorProto }
+    val behavior = BrushBehavior(terminalNodes = listOf(targetNode1, targetNode2))
+    val tip = BrushTip(behaviors = listOf(behavior))
+    val family = BrushFamily(coats = listOf(BrushCoat(tip = tip)))
 
-    val familyProto = brushFamily { coats += brushCoat { tip = tipProto } }
-
-    val graph = BrushGraphConverter.fromProtoBrushFamily(familyProto)
+    val graph = BrushGraphConverter.fromBrushFamily(family)
 
     val behaviorNodes = graph.nodes.filter { it.data is NodeData.Behavior }
     assertEquals(2, behaviorNodes.size)
   }
 
   @Test
-  fun fromProtoBrushFamily_identicalNodesAcrossBehaviors_areDeduplicated() {
-    val behaviorProto1 = brushBehavior {
-      nodes += BrushBehaviorKt.node {
-        sourceNode = BrushBehaviorKt.sourceNode {
-          source = BrushBehavior.Source.SOURCE_NORMALIZED_PRESSURE
-        }
-      }
-      nodes += BrushBehaviorKt.node { targetNode = BrushBehavior.TargetNode.getDefaultInstance() }
-    }
+  fun fromBrushFamily_identicalNodesAcrossBehaviors_areDeduplicated() {
+    val sourceNode1 = SourceNode(Source.NORMALIZED_PRESSURE, 0f, 1f)
+    val targetNode1 = TargetNode(Target.WIDTH_MULTIPLIER, 0f, 1f, sourceNode1)
+    val behavior1 = BrushBehavior(terminalNodes = listOf(targetNode1))
 
-    val behaviorProto2 = brushBehavior {
-      nodes += BrushBehaviorKt.node {
-        sourceNode = BrushBehaviorKt.sourceNode {
-          source = BrushBehavior.Source.SOURCE_NORMALIZED_PRESSURE
-        }
-      }
-      nodes += BrushBehaviorKt.node { targetNode = BrushBehavior.TargetNode.getDefaultInstance() }
-    }
+    val sourceNode2 = SourceNode(Source.NORMALIZED_PRESSURE, 0f, 1f)
+    val targetNode2 = TargetNode(Target.WIDTH_MULTIPLIER, 0f, 1f, sourceNode2)
+    val behavior2 = BrushBehavior(terminalNodes = listOf(targetNode2))
 
-    val tipProto = brushTip {
-      behaviors += behaviorProto1
-      behaviors += behaviorProto2
-    }
+    val tip = BrushTip(behaviors = listOf(behavior1, behavior2))
+    val family = BrushFamily(coats = listOf(BrushCoat(tip = tip)))
 
-    val familyProto = brushFamily { coats += brushCoat { tip = tipProto } }
-
-    val graph = BrushGraphConverter.fromProtoBrushFamily(familyProto)
+    val graph = BrushGraphConverter.fromBrushFamily(family)
 
     val behaviorNodes = graph.nodes.filter { it.data is NodeData.Behavior }
     assertEquals(2, behaviorNodes.size)
@@ -107,80 +86,62 @@ class BrushGraphConverterTest {
   }
 
   @Test
-  fun fromProtoBrushFamily_polarTargetNodes_areDeduplicated() {
-    val sourceNodeProto = BrushBehaviorKt.node {
-      sourceNode = BrushBehaviorKt.sourceNode {
-        source = BrushBehavior.Source.SOURCE_NORMALIZED_PRESSURE
-      }
-    }
+  fun fromBrushFamily_polarTargetNodes_areDeduplicated() {
+    val sourceNode = SourceNode(Source.NORMALIZED_PRESSURE, 0f, 1f)
+    val polarTargetNode =
+      PolarTargetNode(
+        PolarTarget.POSITION_OFFSET_RELATIVE_IN_RADIANS_AND_MULTIPLES_OF_BRUSH_SIZE,
+        angleRangeStart = 0f,
+        angleRangeEnd = 6.28f,
+        angleInput = sourceNode,
+        magnitudeRangeStart = 0f,
+        magnitudeRangeEnd = 1f,
+        magnitudeInput = sourceNode,
+      )
 
-    val polarTargetNodeProto = BrushBehaviorKt.node {
-      polarTargetNode = BrushBehavior.PolarTargetNode.getDefaultInstance()
-    }
+    val behavior1 = BrushBehavior(terminalNodes = listOf(polarTargetNode))
+    val tip = BrushTip(behaviors = listOf(behavior1, behavior1))
+    val family = BrushFamily(coats = listOf(BrushCoat(tip = tip)))
 
-    val behaviorProto1 = brushBehavior {
-      nodes += sourceNodeProto
-      nodes += sourceNodeProto
-      nodes += polarTargetNodeProto
-    }
-
-    val tipProto = brushTip {
-      behaviors += behaviorProto1
-      behaviors += behaviorProto1
-    }
-
-    val familyProto = brushFamily { coats += brushCoat { tip = tipProto } }
-
-    val graph = BrushGraphConverter.fromProtoBrushFamily(familyProto)
+    val graph = BrushGraphConverter.fromBrushFamily(family)
 
     val behaviorNodes = graph.nodes.filter { it.data is NodeData.Behavior }
     assertEquals(2, behaviorNodes.size)
   }
 
   @Test
-  fun fromProtoBrushFamily_textureLayerNodes_areDeduplicated() {
-    val textureLayer1 = BrushPaintKt.textureLayer { clientTextureId = "texture_1" }
+  fun fromBrushFamily_textureLayerNodes_areDeduplicated() {
+    val textureLayer1 = TilingTexture(clientTextureId = "texture_1", sizeX = 20f, sizeY = 20f)
 
-    val paintProto1 = brushPaint { textureLayers += textureLayer1 }
+    val paint1 = BrushPaint(textureLayers = listOf(textureLayer1))
+    val paint2 = BrushPaint(textureLayers = listOf(textureLayer1))
 
-    val paintProto2 = brushPaint { textureLayers += textureLayer1 }
+    val family = BrushFamily(coats = listOf(BrushCoat(paintPreferences = listOf(paint1, paint2))))
 
-    val familyProto = brushFamily {
-      coats += brushCoat {
-        paintPreferences += paintProto1
-        paintPreferences += paintProto2
-      }
-    }
-
-    val graph = BrushGraphConverter.fromProtoBrushFamily(familyProto)
+    val graph = BrushGraphConverter.fromBrushFamily(family)
 
     val textureNodes = graph.nodes.filter { it.data is NodeData.TextureLayer }
     assertEquals(1, textureNodes.size)
   }
 
   @Test
-  fun fromProtoBrushFamily_colorFunctionNodes_areDeduplicated() {
-    val colorFunction1 = ColorFunction.getDefaultInstance()
+  fun fromBrushFamily_colorFunctionNodes_areDeduplicated() {
+    val colorFunction1 = OpacityMultiplier(1f)
 
-    val paintProto1 = brushPaint { colorFunctions += colorFunction1 }
+    val paint1 = BrushPaint(colorFunctions = listOf(colorFunction1))
+    val paint2 = BrushPaint(colorFunctions = listOf(colorFunction1))
 
-    val paintProto2 = brushPaint { colorFunctions += colorFunction1 }
+    val family = BrushFamily(coats = listOf(BrushCoat(paintPreferences = listOf(paint1, paint2))))
 
-    val familyProto = brushFamily {
-      coats += brushCoat {
-        paintPreferences += paintProto1
-        paintPreferences += paintProto2
-      }
-    }
-
-    val graph = BrushGraphConverter.fromProtoBrushFamily(familyProto)
+    val graph = BrushGraphConverter.fromBrushFamily(family)
 
     val colorNodes = graph.nodes.filter { it.data is NodeData.ColorFunction }
     assertEquals(1, colorNodes.size)
   }
 
+  @OptIn(ExperimentalInkCustomBrushApi::class)
   @Test
-  fun fromProtoBrushFamily_allCustomBrushesRoundTrip_preservesContent() {
+  fun fromBrushFamily_allCustomBrushesRoundTrip_preservesContent() {
     val brushResources =
       listOf(
         R.raw.calligraphy,
@@ -196,33 +157,42 @@ class BrushGraphConverterTest {
       )
 
     for (resId in brushResources) {
-      val stream = RuntimeEnvironment.getApplication().resources.openRawResource(resId)
-      val gis = GZIPInputStream(stream)
-      val originalProto = BrushFamily.parseFrom(gis)
+      val originalFamily =
+        RuntimeEnvironment.getApplication().resources.openRawResource(resId).use { stream ->
+          BrushFamily.decode(stream)
+        }
 
-      val graph = BrushGraphConverter.fromProtoBrushFamily(originalProto)
-      val roundTrippedProto = BrushFamilyConverter.convertIntoProto(graph)
+      val graph = BrushGraphConverter.fromBrushFamily(originalFamily)
+      val roundTrippedFamily = BrushFamilyConverter.convert(graph)
 
       val resName = RuntimeEnvironment.getApplication().resources.getResourceEntryName(resId)
 
       // Won't be identical, but we check for rough functional equivalency
       assertEquals(
         "Coats count mismatch for $resName",
-        originalProto.coatsCount,
-        roundTrippedProto.coatsCount,
+        originalFamily.coats.size,
+        roundTrippedFamily.coats.size,
       )
       assertEquals(
         "Client ID mismatch for $resName",
-        originalProto.clientBrushFamilyId,
-        roundTrippedProto.clientBrushFamilyId,
+        originalFamily.clientBrushFamilyId,
+        roundTrippedFamily.clientBrushFamilyId,
       )
 
-      for (i in 0 until originalProto.coatsCount) {
-        val originalCoat = originalProto.getCoats(i)
-        val roundTrippedCoat = roundTrippedProto.getCoats(i)
+      for (i in originalFamily.coats.indices) {
+        val originalCoat = originalFamily.coats[i]
+        val roundTrippedCoat = roundTrippedFamily.coats[i]
 
-        val originalTargets = collectTargets(originalCoat.tip)
-        val roundTrippedTargets = collectTargets(roundTrippedCoat.tip)
+        val originalTargets =
+          originalCoat.tip.behaviors
+            .flatMap { it.terminalNodes }
+            .map { it.withPlaceholderInputs() }
+            .toSet()
+        val roundTrippedTargets =
+          roundTrippedCoat.tip.behaviors
+            .flatMap { it.terminalNodes }
+            .map { it.withPlaceholderInputs() }
+            .toSet()
 
         assertEquals(
           "Targets mismatch for brush resource $resName coat $i",
@@ -232,58 +202,52 @@ class BrushGraphConverterTest {
 
         assertEquals(
           "Paint preferences mismatch for brush resource $resName coat $i",
-          originalCoat.paintPreferencesList,
-          roundTrippedCoat.paintPreferencesList,
+          originalCoat.paintPreferences,
+          roundTrippedCoat.paintPreferences,
         )
       }
     }
   }
 
   @Test
-  fun fromProtoBrushFamily_targetNodesWithDifferentComments_areNotDeduplicated() {
-    val targetNodeProto = BrushBehaviorKt.node {
-      targetNode = BrushBehavior.TargetNode.getDefaultInstance()
-    }
+  fun fromBrushFamily_targetNodesWithDifferentComments_areNotDeduplicated() {
+    val sourceNode = SourceNode(Source.NORMALIZED_PRESSURE, 0f, 1f)
+    val targetNode = TargetNode(Target.WIDTH_MULTIPLIER, 0f, 1f, sourceNode)
 
-    val behaviorProto1 = brushBehavior {
-      nodes += targetNodeProto
-      developerComment = "Comment A"
-    }
+    val behavior1 =
+      BrushBehavior(terminalNodes = listOf(targetNode), developerComment = "Comment A")
+    val behavior2 =
+      BrushBehavior(terminalNodes = listOf(targetNode), developerComment = "Comment B")
 
-    val behaviorProto2 = brushBehavior {
-      nodes += targetNodeProto
-      developerComment = "Comment B"
-    }
+    val tip = BrushTip(behaviors = listOf(behavior1, behavior2))
+    val family = BrushFamily(coats = listOf(BrushCoat(tip = tip)))
 
-    val tipProto = brushTip {
-      behaviors += behaviorProto1
-      behaviors += behaviorProto2
-    }
+    val graph = BrushGraphConverter.fromBrushFamily(family)
 
-    val familyProto = brushFamily { coats += brushCoat { tip = tipProto } }
-
-    val graph = BrushGraphConverter.fromProtoBrushFamily(familyProto)
-
-    val behaviorNodes = graph.nodes.filter { it.data is NodeData.Behavior }
-    assertEquals(2, behaviorNodes.size)
-    assertTrue(behaviorNodes.any { (it.data as NodeData.Behavior).developerComment == "Comment A" })
-    assertTrue(behaviorNodes.any { (it.data as NodeData.Behavior).developerComment == "Comment B" })
+    val targetNodes =
+      graph.nodes.filter {
+        val data = it.data
+        data is NodeData.Behavior && data.node is TargetNode
+      }
+    assertEquals(2, targetNodes.size)
+    assertTrue(targetNodes.any { (it.data as NodeData.Behavior).developerComment == "Comment A" })
+    assertTrue(targetNodes.any { (it.data as NodeData.Behavior).developerComment == "Comment B" })
   }
 
-  private fun collectTargets(tip: BrushTip): Set<String> {
-    val targets = mutableSetOf<String>()
-    for (behavior in tip.behaviorsList) {
-      for (node in behavior.nodesList) {
-        when {
-          node.hasTargetNode() -> {
-            targets.add(node.targetNode.toString().trim())
-          }
-          node.hasPolarTargetNode() -> {
-            targets.add(node.polarTargetNode.toString().trim())
-          }
-        }
-      }
-    }
-    return targets
+  @Test
+  fun fromBrushFamily_replacesBehaviorNodeInputsWithPlaceholder() {
+    val sourceNode = SourceNode(Source.NORMALIZED_PRESSURE, 0f, 1f)
+    val targetNode = TargetNode(Target.WIDTH_MULTIPLIER, 0f, 1f, sourceNode)
+    val tip = BrushTip(behaviors = listOf(BrushBehavior(terminalNodes = listOf(targetNode))))
+    val family = BrushFamily(coats = listOf(BrushCoat(tip = tip)))
+
+    val graph = BrushGraphConverter.fromBrushFamily(family)
+
+    val storedTarget =
+      graph.nodes
+        .map { it.data }
+        .filterIsInstance<NodeData.Behavior>()
+        .first { it.node is TargetNode }
+    assertEquals(listOf(BehaviorNodeDefaults.PLACEHOLDER_VALUE_NODE), storedTarget.node.inputs)
   }
 }

@@ -72,5 +72,15 @@ class NumericLimits(
         displayUnit = "°",
         unitScale = (180f / PI.toFloat()),
       )
+
+    /** Values stored and shown in degrees */
+    fun degrees(minDegrees: Float, maxDegrees: Float): NumericLimits =
+      NumericLimits(
+        min = minDegrees,
+        max = maxDegrees,
+        step = 1f,
+        displayUnit = "°",
+        unitScale = 1.0f,
+      )
   }
 }

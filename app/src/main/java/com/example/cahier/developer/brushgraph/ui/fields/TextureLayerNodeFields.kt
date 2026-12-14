@@ -16,6 +16,7 @@
 
 package com.example.cahier.developer.brushgraph.ui.fields
 
+import android.util.Log
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -33,11 +34,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.ink.brush.BrushPaint.StampingTexture
+import androidx.ink.brush.BrushPaint.TextureLayer
+import androidx.ink.brush.BrushPaint.TextureLayer.BlendMode
+import androidx.ink.brush.BrushPaint.TextureLayer.SizeUnit
+import androidx.ink.brush.BrushPaint.TextureLayer.Wrap
+import androidx.ink.brush.BrushPaint.TilingTexture
+import androidx.ink.brush.BrushPaint.TilingTexture.Origin
 import androidx.ink.rendering.android.canvas.CanvasStrokeRenderer
 import com.example.cahier.R
 import com.example.cahier.core.data.TextureIds
 import com.example.cahier.developer.brushgraph.data.NodeData
 import com.example.cahier.developer.brushgraph.data.NumericLimits
+import com.example.cahier.developer.brushgraph.data.clientTextureId
 import com.example.cahier.developer.brushgraph.data.displayStringRId
 import com.example.cahier.developer.brushgraph.ui.BlendModePreviewWidget
 import com.example.cahier.developer.brushgraph.ui.EnumDropdown
@@ -46,17 +55,23 @@ import com.example.cahier.developer.brushgraph.ui.NumericField
 import com.example.cahier.developer.brushgraph.ui.TextureLayerPreviewWidget
 import com.example.cahier.developer.brushgraph.ui.TextureWrapPreviewWidget
 import com.example.cahier.developer.brushgraph.ui.getTooltip
-import ink.proto.BrushPaint as ProtoBrushPaint
+
+private const val TAG = "TextureLayerNodeFields"
 
 @Composable
 fun TextureLayerNodeFields(
-  layer: ProtoBrushPaint.TextureLayer,
+  layer: TextureLayer,
   allTextureIds: Set<String>,
   onLoadTexture: () -> Unit,
   onUpdate: (NodeData.TextureLayer) -> Unit,
   strokeRenderer: CanvasStrokeRenderer,
   modifier: Modifier = Modifier,
 ) {
+  if (layer !is TilingTexture && layer !is StampingTexture) {
+    Text(stringResource(R.string.bg_unknown_texture_layer_type), modifier = modifier.padding(16.dp))
+    return
+  }
+
   Column(modifier = modifier) {
     Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.padding(bottom = 8.dp)) {
       EnumDropdown(
@@ -66,7 +81,16 @@ fun TextureLayerNodeFields(
         modifier = Modifier.weight(1f),
         displayName = { TextureIds.displayName(it, allTextureIds) },
         onSelected = { id ->
-          onUpdate(NodeData.TextureLayer(layer.toBuilder().setClientTextureId(id).build()))
+          val newLayer =
+            when (layer) {
+              is TilingTexture -> layer.safeCopy(clientTextureId = id)
+              is StampingTexture -> layer.safeCopy(clientTextureId = id)
+              else -> {
+                Log.e(TAG, "Unsupported TextureLayer type: ${layer::class}")
+                return@EnumDropdown
+              }
+            }
+          onUpdate(NodeData.TextureLayer(newLayer))
         },
       )
       IconButton(onClick = onLoadTexture, enabled = true) {
@@ -88,38 +112,57 @@ fun TextureLayerNodeFields(
       tooltipTitle =
         stringResource(
           R.string.bg_label_mapping_mode_with_value,
-          stringResource(layer.mapping.displayStringRId()),
+          stringResource(layer::class.displayStringRId()),
         ),
-      tooltipText = stringResource(layer.mapping.getTooltip()),
+      tooltipText = stringResource(layer::class.getTooltip()),
       modifier = Modifier.padding(vertical = 4.dp),
     ) {
+      val mappingFactories =
+        mapOf(
+          TilingTexture::class to
+            {
+              TilingTexture(
+                clientTextureId = layer.clientTextureId,
+                blendMode = layer.blendMode,
+                sizeX = 20f,
+                sizeY = 20f,
+              )
+            },
+          StampingTexture::class to
+            {
+              StampingTexture(clientTextureId = layer.clientTextureId, blendMode = layer.blendMode)
+            },
+        )
       EnumDropdown(
         label = stringResource(R.string.bg_mapping_mode),
-        currentValue = layer.mapping,
-        values =
-          listOf(
-            ProtoBrushPaint.TextureLayer.Mapping.MAPPING_TILING,
-            ProtoBrushPaint.TextureLayer.Mapping.MAPPING_STAMPING,
-          ),
+        currentValue = layer::class,
+        values = mappingFactories.keys.toList(),
         displayName = { stringResource(it.displayStringRId()) },
-        onSelected = { mapping ->
-          onUpdate(NodeData.TextureLayer(layer.toBuilder().setMapping(mapping).build()))
+        onSelected = { mappingClass ->
+          if (mappingClass != layer::class) {
+            val factory = mappingFactories[mappingClass]
+            if (factory == null) {
+              Log.e(TAG, "Unsupported TextureLayer type: $mappingClass")
+            } else {
+              onUpdate(NodeData.TextureLayer(factory()))
+            }
+          }
         },
       )
     }
 
-    if (layer.mapping == ProtoBrushPaint.TextureLayer.Mapping.MAPPING_TILING) {
+    if (layer is TilingTexture) {
       NumericField(
         title = stringResource(R.string.bg_label_size_x),
         value = layer.sizeX,
         limits = NumericLimits(0.1f, 1000f, 0.1f),
-        onValueChanged = { onUpdate(NodeData.TextureLayer(layer.toBuilder().setSizeX(it).build())) },
+        onValueChanged = { onUpdate(NodeData.TextureLayer(layer.safeCopy(sizeX = it))) },
       )
       NumericField(
         title = stringResource(R.string.bg_label_size_y),
         value = layer.sizeY,
         limits = NumericLimits(0.1f, 1000f, 0.1f),
-        onValueChanged = { onUpdate(NodeData.TextureLayer(layer.toBuilder().setSizeY(it).build())) },
+        onValueChanged = { onUpdate(NodeData.TextureLayer(layer.safeCopy(sizeY = it))) },
       )
       FieldWithTooltip(
         tooltipTitle =
@@ -133,132 +176,106 @@ fun TextureLayerNodeFields(
         EnumDropdown(
           label = stringResource(R.string.bg_size_unit),
           currentValue = layer.sizeUnit,
-          values =
-            listOf(
-              ProtoBrushPaint.TextureLayer.SizeUnit.SIZE_UNIT_BRUSH_SIZE,
-              ProtoBrushPaint.TextureLayer.SizeUnit.SIZE_UNIT_STROKE_COORDINATES,
-            ),
+          values = listOf(SizeUnit.BRUSH_SIZE, SizeUnit.STROKE_COORDINATES),
           displayName = { stringResource(it.displayStringRId()) },
-          onSelected = { unit ->
-            onUpdate(NodeData.TextureLayer(layer.toBuilder().setSizeUnit(unit).build()))
+          onSelected = { unit -> onUpdate(NodeData.TextureLayer(layer.safeCopy(sizeUnit = unit))) },
+        )
+      }
+
+      InspectorSectionHeader(
+        stringResource(R.string.bg_section_positioning),
+        stringResource(R.string.bg_section_positioning_sub),
+      )
+
+      FieldWithTooltip(
+        tooltipTitle =
+          stringResource(
+            R.string.bg_label_origin_with_value,
+            stringResource(layer.origin.displayStringRId()),
+          ),
+        tooltipText = stringResource(layer.origin.getTooltip()),
+        modifier = Modifier.padding(vertical = 4.dp),
+      ) {
+        EnumDropdown(
+          label = stringResource(R.string.bg_origin),
+          currentValue = layer.origin,
+          values =
+            listOf(Origin.STROKE_SPACE_ORIGIN, Origin.FIRST_STROKE_INPUT, Origin.LAST_STROKE_INPUT),
+          displayName = { stringResource(it.displayStringRId()) },
+          onSelected = { origin ->
+            onUpdate(NodeData.TextureLayer(layer.safeCopy(origin = origin)))
           },
         )
       }
-    }
-
-    InspectorSectionHeader(
-      stringResource(R.string.bg_section_positioning),
-      stringResource(R.string.bg_section_positioning_sub),
-    )
-
-    FieldWithTooltip(
-      tooltipTitle =
-        stringResource(
-          R.string.bg_label_origin_with_value,
-          stringResource(layer.origin.displayStringRId()),
-        ),
-      tooltipText = stringResource(layer.origin.getTooltip()),
-      modifier = Modifier.padding(vertical = 4.dp),
-    ) {
-      EnumDropdown(
-        label = stringResource(R.string.bg_origin),
-        currentValue = layer.origin,
-        values =
-          listOf(
-            ProtoBrushPaint.TextureLayer.Origin.ORIGIN_STROKE_SPACE_ORIGIN,
-            ProtoBrushPaint.TextureLayer.Origin.ORIGIN_FIRST_STROKE_INPUT,
-            ProtoBrushPaint.TextureLayer.Origin.ORIGIN_LAST_STROKE_INPUT,
-          ),
-        displayName = { stringResource(it.displayStringRId()) },
-        onSelected = { origin ->
-          onUpdate(NodeData.TextureLayer(layer.toBuilder().setOrigin(origin).build()))
-        },
+      NumericField(
+        title = stringResource(R.string.bg_label_offset_x),
+        value = layer.offsetX,
+        limits = NumericLimits(-1f, 1f, 0.01f),
+        onValueChanged = { onUpdate(NodeData.TextureLayer(layer.safeCopy(offsetX = it))) },
       )
-    }
-    NumericField(
-      title = stringResource(R.string.bg_label_offset_x),
-      value = layer.offsetX,
-      limits = NumericLimits(-1f, 1f, 0.01f),
-      onValueChanged = { onUpdate(NodeData.TextureLayer(layer.toBuilder().setOffsetX(it).build())) },
-    )
-    NumericField(
-      title = stringResource(R.string.bg_label_offset_y),
-      value = layer.offsetY,
-      limits = NumericLimits(-1f, 1f, 0.01f),
-      onValueChanged = { onUpdate(NodeData.TextureLayer(layer.toBuilder().setOffsetY(it).build())) },
-    )
-    NumericField(
-      title = stringResource(R.string.bg_label_rotation_degrees),
-      value = layer.rotationInRadians,
-      limits = NumericLimits.radiansShownAsDegrees(0f, 360f),
-      onValueChanged = {
-        onUpdate(NodeData.TextureLayer(layer.toBuilder().setRotationInRadians(it).build()))
-      },
-    )
+      NumericField(
+        title = stringResource(R.string.bg_label_offset_y),
+        value = layer.offsetY,
+        limits = NumericLimits(-1f, 1f, 0.01f),
+        onValueChanged = { onUpdate(NodeData.TextureLayer(layer.safeCopy(offsetY = it))) },
+      )
+      NumericField(
+        title = stringResource(R.string.bg_label_rotation_degrees),
+        value = layer.rotationDegrees,
+        limits = NumericLimits.degrees(0f, 360f),
+        onValueChanged = { onUpdate(NodeData.TextureLayer(layer.safeCopy(rotationDegrees = it))) },
+      )
 
-    InspectorSectionHeader(
-      stringResource(R.string.bg_section_wrapping),
-      stringResource(R.string.bg_section_wrapping_sub),
-    )
+      InspectorSectionHeader(
+        stringResource(R.string.bg_section_wrapping),
+        stringResource(R.string.bg_section_wrapping_sub),
+      )
 
-    Row(verticalAlignment = Alignment.CenterVertically) {
-      Column(modifier = Modifier.weight(1f)) {
-        FieldWithTooltip(
-          tooltipTitle =
-            stringResource(
-              R.string.bg_label_wrap_x_with_value,
-              stringResource(layer.wrapX.displayStringRId()),
-            ),
-          tooltipText = stringResource(layer.wrapX.getTooltip()),
-          modifier = Modifier.padding(vertical = 4.dp),
-        ) {
-          EnumDropdown(
-            label = stringResource(R.string.bg_wrap_x),
-            currentValue = layer.wrapX,
-            values =
-              listOf(
-                ProtoBrushPaint.TextureLayer.Wrap.WRAP_REPEAT,
-                ProtoBrushPaint.TextureLayer.Wrap.WRAP_MIRROR,
-                ProtoBrushPaint.TextureLayer.Wrap.WRAP_CLAMP,
+      Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(modifier = Modifier.weight(1f)) {
+          FieldWithTooltip(
+            tooltipTitle =
+              stringResource(
+                R.string.bg_label_wrap_x_with_value,
+                stringResource(layer.wrapX.displayStringRId()),
               ),
-            displayName = { stringResource(it.displayStringRId()) },
-            onSelected = { wrap ->
-              onUpdate(NodeData.TextureLayer(layer.toBuilder().setWrapX(wrap).build()))
-            },
+            tooltipText = stringResource(layer.wrapX.getTooltip()),
+            modifier = Modifier.padding(vertical = 4.dp),
+          ) {
+            EnumDropdown(
+              label = stringResource(R.string.bg_wrap_x),
+              currentValue = layer.wrapX,
+              values = listOf(Wrap.REPEAT, Wrap.MIRROR, Wrap.CLAMP),
+              displayName = { stringResource(it.displayStringRId()) },
+              onSelected = { wrap -> onUpdate(NodeData.TextureLayer(layer.safeCopy(wrapX = wrap))) },
+            )
+          }
+          FieldWithTooltip(
+            tooltipTitle =
+              stringResource(
+                R.string.bg_label_wrap_y_with_value,
+                stringResource(layer.wrapY.displayStringRId()),
+              ),
+            tooltipText = stringResource(layer.wrapY.getTooltip()),
+            modifier = Modifier.padding(vertical = 4.dp),
+          ) {
+            EnumDropdown(
+              label = stringResource(R.string.bg_wrap_y),
+              currentValue = layer.wrapY,
+              values = listOf(Wrap.REPEAT, Wrap.MIRROR, Wrap.CLAMP),
+              displayName = { stringResource(it.displayStringRId()) },
+              onSelected = { wrap -> onUpdate(NodeData.TextureLayer(layer.safeCopy(wrapY = wrap))) },
+            )
+          }
+        }
+        Box(modifier = Modifier.padding(start = 8.dp)) {
+          TextureWrapPreviewWidget(
+            wrapX = layer.wrapX,
+            wrapY = layer.wrapY,
+            renderer = strokeRenderer,
+            clientTextureId = layer.clientTextureId,
           )
         }
-        FieldWithTooltip(
-          tooltipTitle =
-            stringResource(
-              R.string.bg_label_wrap_y_with_value,
-              stringResource(layer.wrapY.displayStringRId()),
-            ),
-          tooltipText = stringResource(layer.wrapY.getTooltip()),
-          modifier = Modifier.padding(vertical = 4.dp),
-        ) {
-          EnumDropdown(
-            label = stringResource(R.string.bg_wrap_y),
-            currentValue = layer.wrapY,
-            values =
-              listOf(
-                ProtoBrushPaint.TextureLayer.Wrap.WRAP_REPEAT,
-                ProtoBrushPaint.TextureLayer.Wrap.WRAP_MIRROR,
-                ProtoBrushPaint.TextureLayer.Wrap.WRAP_CLAMP,
-              ),
-            displayName = { stringResource(it.displayStringRId()) },
-            onSelected = { wrap ->
-              onUpdate(NodeData.TextureLayer(layer.toBuilder().setWrapY(wrap).build()))
-            },
-          )
-        }
-      }
-      Box(modifier = Modifier.padding(start = 8.dp)) {
-        TextureWrapPreviewWidget(
-          wrapX = layer.wrapX,
-          wrapY = layer.wrapY,
-          renderer = strokeRenderer,
-          clientTextureId = layer.clientTextureId,
-        )
       }
     }
 
@@ -283,22 +300,31 @@ fun TextureLayerNodeFields(
             currentValue = layer.blendMode,
             values =
               listOf(
-                ProtoBrushPaint.TextureLayer.BlendMode.BLEND_MODE_SRC_OVER,
-                ProtoBrushPaint.TextureLayer.BlendMode.BLEND_MODE_SRC,
-                ProtoBrushPaint.TextureLayer.BlendMode.BLEND_MODE_MODULATE,
-                ProtoBrushPaint.TextureLayer.BlendMode.BLEND_MODE_DST_OVER,
-                ProtoBrushPaint.TextureLayer.BlendMode.BLEND_MODE_DST,
-                ProtoBrushPaint.TextureLayer.BlendMode.BLEND_MODE_SRC_IN,
-                ProtoBrushPaint.TextureLayer.BlendMode.BLEND_MODE_DST_IN,
-                ProtoBrushPaint.TextureLayer.BlendMode.BLEND_MODE_SRC_OUT,
-                ProtoBrushPaint.TextureLayer.BlendMode.BLEND_MODE_DST_OUT,
-                ProtoBrushPaint.TextureLayer.BlendMode.BLEND_MODE_SRC_ATOP,
-                ProtoBrushPaint.TextureLayer.BlendMode.BLEND_MODE_DST_ATOP,
-                ProtoBrushPaint.TextureLayer.BlendMode.BLEND_MODE_XOR,
+                BlendMode.SRC_OVER,
+                BlendMode.SRC,
+                BlendMode.MODULATE,
+                BlendMode.DST_OVER,
+                BlendMode.DST,
+                BlendMode.SRC_IN,
+                BlendMode.DST_IN,
+                BlendMode.SRC_OUT,
+                BlendMode.DST_OUT,
+                BlendMode.SRC_ATOP,
+                BlendMode.DST_ATOP,
+                BlendMode.XOR,
               ),
             displayName = { stringResource(it.displayStringRId()) },
             onSelected = { mode ->
-              onUpdate(NodeData.TextureLayer(layer.toBuilder().setBlendMode(mode).build()))
+              val newLayer =
+                when (layer) {
+                  is TilingTexture -> layer.safeCopy(blendMode = mode)
+                  is StampingTexture -> layer.safeCopy(blendMode = mode)
+                  else -> {
+                    Log.e(TAG, "Unsupported TextureLayer type: ${layer::class}")
+                    return@EnumDropdown
+                  }
+                }
+              onUpdate(NodeData.TextureLayer(newLayer))
             },
           )
         }

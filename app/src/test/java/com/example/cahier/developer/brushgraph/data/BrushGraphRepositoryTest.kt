@@ -17,13 +17,13 @@
 package com.example.cahier.developer.brushgraph.data
 
 import android.content.Context
+import androidx.ink.brush.BrushTip
+import androidx.ink.brush.behavior.BinaryOpNode
+import androidx.ink.brush.behavior.SourceNode
+import androidx.ink.brush.behavior.TargetNode
 import androidx.test.core.app.ApplicationProvider
 import com.example.cahier.core.data.CahierTextureBitmapStore
 import com.example.cahier.developer.brushdesigner.data.FakeCustomBrushDao
-import ink.proto.BrushBehavior as ProtoBrushBehavior
-import ink.proto.BrushBehaviorKt
-import ink.proto.BrushTip as ProtoBrushTip
-import ink.proto.brushTip
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -82,7 +82,7 @@ class BrushGraphRepositoryTest {
   fun addNode_updatesGraph() = testScope.runTest {
     val initialNodeCount = repository.graph.first().nodes.size
 
-    val nodeData = NodeData.Tip(ProtoBrushTip.getDefaultInstance())
+    val nodeData = NodeData.Tip(BrushTip())
     val nodeId = repository.addNode(nodeData)
 
     val updatedGraph = repository.graph.first()
@@ -94,7 +94,7 @@ class BrushGraphRepositoryTest {
   fun deleteNode_updatesGraph() = testScope.runTest {
     val initialNodeCount = repository.graph.first().nodes.size
 
-    val nodeData = NodeData.Tip(ProtoBrushTip.getDefaultInstance())
+    val nodeData = NodeData.Tip(BrushTip())
     val nodeId = repository.addNode(nodeData)
 
     val graphAfterAdd = repository.graph.first()
@@ -112,10 +112,7 @@ class BrushGraphRepositoryTest {
   fun validate_detectsWarnings() = testScope.runTest {
     val behaviorNode =
       NodeData.Behavior(
-        node =
-          BrushBehaviorKt.node {
-            binaryOpNode = ProtoBrushBehavior.BinaryOpNode.getDefaultInstance()
-          },
+        node = BehaviorNodeDefaults.defaultBehaviorNode(BinaryOpNode::class),
         inputPortIds = listOf("input1", "input2"),
       )
     repository.addNode(behaviorNode)
@@ -183,7 +180,7 @@ class BrushGraphRepositoryTest {
 
   @Test
   fun addEdge_updatesGraph() = testScope.runTest {
-    val node1 = repository.addNode(NodeData.Tip(ProtoBrushTip.getDefaultInstance()))
+    val node1 = repository.addNode(NodeData.Tip(BrushTip()))
     val node2 = repository.addNode(NodeData.Coat())
 
     repository.addEdge(node1, node2, "tip")
@@ -196,7 +193,7 @@ class BrushGraphRepositoryTest {
 
   @Test
   fun deleteEdge_updatesGraph() = testScope.runTest {
-    val node1 = repository.addNode(NodeData.Tip(ProtoBrushTip.getDefaultInstance()))
+    val node1 = repository.addNode(NodeData.Tip(BrushTip()))
     val node2 = repository.addNode(NodeData.Coat())
     repository.addEdge(node1, node2, "tip")
 
@@ -213,7 +210,7 @@ class BrushGraphRepositoryTest {
 
   @Test
   fun setEdgeDisabled_updatesGraph() = testScope.runTest {
-    val node1 = repository.addNode(NodeData.Tip(ProtoBrushTip.getDefaultInstance()))
+    val node1 = repository.addNode(NodeData.Tip(BrushTip()))
     val node2 = repository.addNode(NodeData.Coat())
     repository.addEdge(node1, node2, "tip")
 
@@ -228,10 +225,10 @@ class BrushGraphRepositoryTest {
 
   @Test
   fun updateNodeData_updatesGraph() = testScope.runTest {
-    val nodeData = NodeData.Tip(ProtoBrushTip.getDefaultInstance())
+    val nodeData = NodeData.Tip(BrushTip())
     val nodeId = repository.addNode(nodeData)
 
-    val newData = NodeData.Tip(brushTip { behaviors += ProtoBrushBehavior.getDefaultInstance() })
+    val newData = NodeData.Tip(BrushTip(scaleX = 0.5f))
     repository.updateNodeData(nodeId, newData)
 
     val graph = repository.graph.first()
@@ -241,7 +238,7 @@ class BrushGraphRepositoryTest {
 
   @Test
   fun setNodeDisabled_updatesGraph() = testScope.runTest {
-    val nodeData = NodeData.Tip(ProtoBrushTip.getDefaultInstance())
+    val nodeData = NodeData.Tip(BrushTip())
     val nodeId = repository.addNode(nodeData)
 
     repository.setNodeDisabled(nodeId, true)
@@ -253,7 +250,7 @@ class BrushGraphRepositoryTest {
 
   @Test
   fun deleteSelectedNodes_updatesGraph() = testScope.runTest {
-    val node1 = repository.addNode(NodeData.Tip(ProtoBrushTip.getDefaultInstance()))
+    val node1 = repository.addNode(NodeData.Tip(BrushTip()))
     val node2 = repository.addNode(NodeData.Coat())
 
     val initialCount = repository.graph.first().nodes.size
@@ -267,7 +264,7 @@ class BrushGraphRepositoryTest {
 
   @Test
   fun duplicateSelectedNodes_updatesGraph() = testScope.runTest {
-    val node1 = repository.addNode(NodeData.Tip(ProtoBrushTip.getDefaultInstance()))
+    val node1 = repository.addNode(NodeData.Tip(BrushTip()))
 
     val initialCount = repository.graph.first().nodes.size
 
@@ -282,10 +279,10 @@ class BrushGraphRepositoryTest {
 
   @Test
   fun addNodeBetween_updatesGraph() = testScope.runTest {
-    val behavior1 = NodeData.Behavior(ProtoBrushBehavior.Node.getDefaultInstance())
+    val behavior1 = NodeData.Behavior(BehaviorNodeDefaults.defaultBehaviorNode(SourceNode::class))
     val behavior2 =
       NodeData.Behavior(
-        ProtoBrushBehavior.Node.getDefaultInstance(),
+        BehaviorNodeDefaults.defaultBehaviorNode(TargetNode::class),
         inputPortIds = listOf("input1"),
       )
     val node1 = repository.addNode(behavior1)

@@ -19,16 +19,15 @@ package com.example.cahier.developer.brushgraph.ui.fields
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.ink.brush.behavior.ConstantNode
 import com.example.cahier.R
 import com.example.cahier.developer.brushgraph.data.NodeData
 import com.example.cahier.developer.brushgraph.data.NumericLimits
 import com.example.cahier.developer.brushgraph.ui.NumericField
-import ink.proto.BrushBehavior as ProtoBrushBehavior
 
 @Composable
 fun ConstantNodeFields(
-  constantNode: ProtoBrushBehavior.ConstantNode,
-  behaviorNode: ProtoBrushBehavior.Node,
+  constantNode: ConstantNode,
   onUpdate: (NodeData) -> Unit,
   onFieldEditComplete: () -> Unit,
   modifier: Modifier = Modifier,
@@ -38,16 +37,7 @@ fun ConstantNodeFields(
     title = stringResource(R.string.bg_port_value),
     value = constantNode.value,
     limits = NumericLimits(-100f, 100f, 0.01f),
-    onValueChanged = {
-      onUpdate(
-        NodeData.Behavior(
-          behaviorNode
-            .toBuilder()
-            .setConstantNode(constantNode.toBuilder().setValue(it).build())
-            .build()
-        )
-      )
-    },
+    onValueChanged = { onUpdate(NodeData.Behavior(constantNode.safeCopy(value = it))) },
     onValueChangeFinished = onFieldEditComplete,
   )
 }

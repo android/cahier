@@ -13,14 +13,43 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+@file:OptIn(ExperimentalInkBarrelTwistApi::class, ExperimentalInkAnimationApi::class)
+
 package com.example.cahier.developer.brushgraph.ui
 
+import androidx.ink.brush.BrushPaint.StampingTexture
+import androidx.ink.brush.BrushPaint.TextureLayer
+import androidx.ink.brush.BrushPaint.TextureLayer.BlendMode
+import androidx.ink.brush.BrushPaint.TextureLayer.SizeUnit
+import androidx.ink.brush.BrushPaint.TextureLayer.Wrap
+import androidx.ink.brush.BrushPaint.TilingTexture
+import androidx.ink.brush.BrushPaint.TilingTexture.Origin
+import androidx.ink.brush.ExperimentalInkAnimationApi
+import androidx.ink.brush.ExperimentalInkBarrelTwistApi
+import androidx.ink.brush.SelfOverlap
+import androidx.ink.brush.behavior.BinaryOpNode
+import androidx.ink.brush.behavior.BinaryOpNode.BinaryOp
+import androidx.ink.brush.behavior.ConstantNode
+import androidx.ink.brush.behavior.DampingNode
+import androidx.ink.brush.behavior.EasingFunction.Predefined
+import androidx.ink.brush.behavior.EasingFunction.StepPosition
+import androidx.ink.brush.behavior.IntegralNode
+import androidx.ink.brush.behavior.InterpolationNode
+import androidx.ink.brush.behavior.InterpolationNode.Interpolation
+import androidx.ink.brush.behavior.NoiseNode
+import androidx.ink.brush.behavior.OutOfRange
+import androidx.ink.brush.behavior.PolarTargetNode
+import androidx.ink.brush.behavior.PolarTargetNode.PolarTarget
+import androidx.ink.brush.behavior.ProgressDomain
+import androidx.ink.brush.behavior.ResponseNode
+import androidx.ink.brush.behavior.SourceNode
+import androidx.ink.brush.behavior.SourceNode.Source
+import androidx.ink.brush.behavior.TargetNode
+import androidx.ink.brush.behavior.TargetNode.Target
+import androidx.ink.brush.behavior.ToolTypeFilterNode
 import com.example.cahier.R
 import com.example.cahier.developer.brushgraph.data.NodeData
-import ink.proto.BrushBehavior as ProtoBrushBehavior
-import ink.proto.BrushPaint as ProtoBrushPaint
-import ink.proto.PredefinedEasingFunction as ProtoPredefinedEasingFunction
-import ink.proto.StepPosition as ProtoStepPosition
+import kotlin.reflect.KClass
 
 /** Extension functions to provide tooltips for nodes and enums. */
 fun NodeData.getTooltip(): Int =
@@ -28,21 +57,19 @@ fun NodeData.getTooltip(): Int =
     is NodeData.Tip -> R.string.bg_tooltip_node_tip
     is NodeData.Paint -> R.string.bg_tooltip_node_paint
     is NodeData.Behavior ->
-      when (this.node.nodeCase) {
-        ProtoBrushBehavior.Node.NodeCase.SOURCE_NODE -> R.string.bg_tooltip_node_source
-        ProtoBrushBehavior.Node.NodeCase.CONSTANT_NODE -> R.string.bg_tooltip_node_constant
-        ProtoBrushBehavior.Node.NodeCase.NOISE_NODE -> R.string.bg_tooltip_node_noise
-        ProtoBrushBehavior.Node.NodeCase.TOOL_TYPE_FILTER_NODE ->
-          R.string.bg_tooltip_node_tool_type_filter
-        ProtoBrushBehavior.Node.NodeCase.DAMPING_NODE -> R.string.bg_tooltip_node_damping
-        ProtoBrushBehavior.Node.NodeCase.RESPONSE_NODE -> R.string.bg_tooltip_node_response
-        ProtoBrushBehavior.Node.NodeCase.BINARY_OP_NODE -> R.string.bg_tooltip_node_binary_op
-        ProtoBrushBehavior.Node.NodeCase.INTERPOLATION_NODE ->
-          R.string.bg_tooltip_node_interpolation
-        ProtoBrushBehavior.Node.NodeCase.INTEGRAL_NODE -> R.string.bg_tooltip_node_integral
-        ProtoBrushBehavior.Node.NodeCase.TARGET_NODE -> R.string.bg_tooltip_node_target
-        ProtoBrushBehavior.Node.NodeCase.POLAR_TARGET_NODE -> R.string.bg_tooltip_node_polar_target
-        else -> R.string.bg_tooltip_node_unknown
+      when (this.node) {
+        is SourceNode -> R.string.bg_tooltip_node_source
+        is ConstantNode -> R.string.bg_tooltip_node_constant
+        is NoiseNode -> R.string.bg_tooltip_node_noise
+        is ToolTypeFilterNode -> R.string.bg_tooltip_node_tool_type_filter
+        is DampingNode -> R.string.bg_tooltip_node_damping
+        is ResponseNode -> R.string.bg_tooltip_node_response
+        is BinaryOpNode -> R.string.bg_tooltip_node_binary_op
+        is InterpolationNode -> R.string.bg_tooltip_node_interpolation
+        is IntegralNode -> R.string.bg_tooltip_node_integral
+        is TargetNode -> R.string.bg_tooltip_node_target
+        is PolarTargetNode -> R.string.bg_tooltip_node_polar_target
+        else -> R.string.bg_node_unknown
       }
 
     is NodeData.TextureLayer -> R.string.bg_tooltip_node_texture_layer
@@ -51,259 +78,210 @@ fun NodeData.getTooltip(): Int =
     is NodeData.Family -> R.string.bg_tooltip_node_family
   }
 
-fun ProtoBrushBehavior.Source.getTooltip(): Int =
+fun Source.getTooltip(): Int =
   when (this) {
-    ProtoBrushBehavior.Source.SOURCE_NORMALIZED_PRESSURE -> R.string.bg_tooltip_source_pressure
-    ProtoBrushBehavior.Source.SOURCE_TILT_IN_RADIANS -> R.string.bg_tooltip_source_tilt
-    ProtoBrushBehavior.Source.SOURCE_SPEED_IN_MULTIPLES_OF_BRUSH_SIZE_PER_SECOND ->
-      R.string.bg_tooltip_source_speed
-    ProtoBrushBehavior.Source.SOURCE_VELOCITY_X_IN_MULTIPLES_OF_BRUSH_SIZE_PER_SECOND ->
-      R.string.bg_tooltip_source_velocity_x
-    ProtoBrushBehavior.Source.SOURCE_VELOCITY_Y_IN_MULTIPLES_OF_BRUSH_SIZE_PER_SECOND ->
-      R.string.bg_tooltip_source_velocity_y
-    ProtoBrushBehavior.Source.SOURCE_NORMALIZED_DIRECTION_X ->
-      R.string.bg_tooltip_source_direction_x
-    ProtoBrushBehavior.Source.SOURCE_NORMALIZED_DIRECTION_Y ->
-      R.string.bg_tooltip_source_direction_y
-    ProtoBrushBehavior.Source.SOURCE_DISTANCE_TRAVELED_IN_MULTIPLES_OF_BRUSH_SIZE ->
+    Source.NORMALIZED_PRESSURE -> R.string.bg_tooltip_source_pressure
+    Source.TILT_IN_RADIANS -> R.string.bg_tooltip_source_tilt
+    Source.SPEED_IN_MULTIPLES_OF_BRUSH_SIZE_PER_SECOND -> R.string.bg_tooltip_source_speed
+    Source.VELOCITY_X_IN_MULTIPLES_OF_BRUSH_SIZE_PER_SECOND -> R.string.bg_tooltip_source_velocity_x
+    Source.VELOCITY_Y_IN_MULTIPLES_OF_BRUSH_SIZE_PER_SECOND -> R.string.bg_tooltip_source_velocity_y
+    Source.NORMALIZED_DIRECTION_X -> R.string.bg_tooltip_source_direction_x
+    Source.NORMALIZED_DIRECTION_Y -> R.string.bg_tooltip_source_direction_y
+    Source.DISTANCE_TRAVELED_IN_MULTIPLES_OF_BRUSH_SIZE ->
       R.string.bg_tooltip_source_distance_traveled
-    ProtoBrushBehavior.Source.SOURCE_TIME_OF_INPUT_IN_SECONDS ->
-      R.string.bg_tooltip_source_time_of_input_s
-    ProtoBrushBehavior.Source.SOURCE_PREDICTED_DISTANCE_TRAVELED_IN_MULTIPLES_OF_BRUSH_SIZE ->
+    Source.TIME_OF_INPUT_IN_SECONDS -> R.string.bg_tooltip_source_time_of_input_s
+    Source.PREDICTED_DISTANCE_TRAVELED_IN_MULTIPLES_OF_BRUSH_SIZE ->
       R.string.bg_tooltip_source_predicted_distance_traveled
-    ProtoBrushBehavior.Source.SOURCE_PREDICTED_TIME_ELAPSED_IN_SECONDS ->
-      R.string.bg_tooltip_source_predicted_time_elapsed_s
-    ProtoBrushBehavior.Source.SOURCE_TILT_X_IN_RADIANS -> R.string.bg_tooltip_source_tilt_x
-    ProtoBrushBehavior.Source.SOURCE_TILT_Y_IN_RADIANS -> R.string.bg_tooltip_source_tilt_y
-    ProtoBrushBehavior.Source.SOURCE_ORIENTATION_IN_RADIANS ->
-      R.string.bg_tooltip_source_orientation
-    ProtoBrushBehavior.Source.SOURCE_ORIENTATION_ABOUT_ZERO_IN_RADIANS ->
-      R.string.bg_tooltip_source_orientation_about_zero
-    ProtoBrushBehavior.Source.SOURCE_DISTANCE_REMAINING_IN_MULTIPLES_OF_BRUSH_SIZE ->
+    Source.PREDICTED_TIME_ELAPSED_IN_SECONDS -> R.string.bg_tooltip_source_predicted_time_elapsed_s
+    Source.TILT_X_IN_RADIANS -> R.string.bg_tooltip_source_tilt_x
+    Source.TILT_Y_IN_RADIANS -> R.string.bg_tooltip_source_tilt_y
+    Source.ORIENTATION_IN_RADIANS -> R.string.bg_tooltip_source_orientation
+    Source.ORIENTATION_ABOUT_ZERO_IN_RADIANS -> R.string.bg_tooltip_source_orientation_about_zero
+    Source.DISTANCE_REMAINING_IN_MULTIPLES_OF_BRUSH_SIZE ->
       R.string.bg_tooltip_source_distance_remaining
-    ProtoBrushBehavior.Source.SOURCE_TIME_SINCE_INPUT_IN_SECONDS ->
-      R.string.bg_tooltip_source_time_since_input_s
-    ProtoBrushBehavior.Source.SOURCE_DIRECTION_IN_RADIANS -> R.string.bg_tooltip_source_direction
-    ProtoBrushBehavior.Source.SOURCE_DIRECTION_ABOUT_ZERO_IN_RADIANS ->
-      R.string.bg_tooltip_source_direction_about_zero
-    ProtoBrushBehavior.Source.SOURCE_ACCELERATION_IN_MULTIPLES_OF_BRUSH_SIZE_PER_SECOND_SQUARED ->
+    Source.TIME_SINCE_INPUT_IN_SECONDS -> R.string.bg_tooltip_source_time_since_input_s
+    Source.DIRECTION_IN_RADIANS -> R.string.bg_tooltip_source_direction
+    Source.DIRECTION_ABOUT_ZERO_IN_RADIANS -> R.string.bg_tooltip_source_direction_about_zero
+    Source.ACCELERATION_IN_MULTIPLES_OF_BRUSH_SIZE_PER_SECOND_SQUARED ->
       R.string.bg_tooltip_source_acceleration
-    ProtoBrushBehavior.Source.SOURCE_ACCELERATION_X_IN_MULTIPLES_OF_BRUSH_SIZE_PER_SECOND_SQUARED ->
+    Source.ACCELERATION_X_IN_MULTIPLES_OF_BRUSH_SIZE_PER_SECOND_SQUARED ->
       R.string.bg_tooltip_source_acceleration_x
-    ProtoBrushBehavior.Source.SOURCE_ACCELERATION_Y_IN_MULTIPLES_OF_BRUSH_SIZE_PER_SECOND_SQUARED ->
+    Source.ACCELERATION_Y_IN_MULTIPLES_OF_BRUSH_SIZE_PER_SECOND_SQUARED ->
       R.string.bg_tooltip_source_acceleration_y
-    ProtoBrushBehavior.Source
-      .SOURCE_ACCELERATION_FORWARD_IN_MULTIPLES_OF_BRUSH_SIZE_PER_SECOND_SQUARED ->
+    Source.ACCELERATION_FORWARD_IN_MULTIPLES_OF_BRUSH_SIZE_PER_SECOND_SQUARED ->
       R.string.bg_tooltip_source_acceleration_forward
-    ProtoBrushBehavior.Source
-      .SOURCE_ACCELERATION_LATERAL_IN_MULTIPLES_OF_BRUSH_SIZE_PER_SECOND_SQUARED ->
+    Source.ACCELERATION_LATERAL_IN_MULTIPLES_OF_BRUSH_SIZE_PER_SECOND_SQUARED ->
       R.string.bg_tooltip_source_acceleration_lateral
-    ProtoBrushBehavior.Source.SOURCE_SPEED_IN_CENTIMETERS_PER_SECOND ->
-      R.string.bg_tooltip_source_speed_absolute
-    ProtoBrushBehavior.Source.SOURCE_VELOCITY_X_IN_CENTIMETERS_PER_SECOND ->
-      R.string.bg_tooltip_source_velocity_x_absolute
-    ProtoBrushBehavior.Source.SOURCE_VELOCITY_Y_IN_CENTIMETERS_PER_SECOND ->
-      R.string.bg_tooltip_source_velocity_y_absolute
-    ProtoBrushBehavior.Source.SOURCE_DISTANCE_TRAVELED_IN_CENTIMETERS ->
-      R.string.bg_tooltip_source_distance_traveled_absolute
-    ProtoBrushBehavior.Source.SOURCE_PREDICTED_DISTANCE_TRAVELED_IN_CENTIMETERS ->
+    Source.SPEED_IN_CENTIMETERS_PER_SECOND -> R.string.bg_tooltip_source_speed_absolute
+    Source.VELOCITY_X_IN_CENTIMETERS_PER_SECOND -> R.string.bg_tooltip_source_velocity_x_absolute
+    Source.VELOCITY_Y_IN_CENTIMETERS_PER_SECOND -> R.string.bg_tooltip_source_velocity_y_absolute
+    Source.DISTANCE_TRAVELED_IN_CENTIMETERS -> R.string.bg_tooltip_source_distance_traveled_absolute
+    Source.PREDICTED_DISTANCE_TRAVELED_IN_CENTIMETERS ->
       R.string.bg_tooltip_source_predicted_distance_traveled_absolute
-    ProtoBrushBehavior.Source.SOURCE_ACCELERATION_IN_CENTIMETERS_PER_SECOND_SQUARED ->
+    Source.ACCELERATION_IN_CENTIMETERS_PER_SECOND_SQUARED ->
       R.string.bg_tooltip_source_acceleration_absolute
-    ProtoBrushBehavior.Source.SOURCE_ACCELERATION_X_IN_CENTIMETERS_PER_SECOND_SQUARED ->
+    Source.ACCELERATION_X_IN_CENTIMETERS_PER_SECOND_SQUARED ->
       R.string.bg_tooltip_source_acceleration_x_absolute
-    ProtoBrushBehavior.Source.SOURCE_ACCELERATION_Y_IN_CENTIMETERS_PER_SECOND_SQUARED ->
+    Source.ACCELERATION_Y_IN_CENTIMETERS_PER_SECOND_SQUARED ->
       R.string.bg_tooltip_source_acceleration_y_absolute
-    ProtoBrushBehavior.Source.SOURCE_ACCELERATION_FORWARD_IN_CENTIMETERS_PER_SECOND_SQUARED ->
+    Source.ACCELERATION_FORWARD_IN_CENTIMETERS_PER_SECOND_SQUARED ->
       R.string.bg_tooltip_source_acceleration_forward_absolute
-    ProtoBrushBehavior.Source.SOURCE_ACCELERATION_LATERAL_IN_CENTIMETERS_PER_SECOND_SQUARED ->
+    Source.ACCELERATION_LATERAL_IN_CENTIMETERS_PER_SECOND_SQUARED ->
       R.string.bg_tooltip_source_acceleration_lateral_absolute
-    ProtoBrushBehavior.Source.SOURCE_DISTANCE_REMAINING_AS_FRACTION_OF_STROKE_LENGTH ->
+    Source.DISTANCE_REMAINING_AS_FRACTION_OF_STROKE_LENGTH ->
       R.string.bg_tooltip_source_distance_remaining_fraction
-    ProtoBrushBehavior.Source.SOURCE_TIME_SINCE_STROKE_END_IN_SECONDS ->
-      R.string.bg_tooltip_source_time_since_stroke_end
-    ProtoBrushBehavior.Source.SOURCE_TIME_FROM_INPUT_TO_STROKE_END_IN_SECONDS ->
+    Source.TIME_SINCE_STROKE_END_IN_SECONDS -> R.string.bg_tooltip_source_time_since_stroke_end
+    Source.TIME_FROM_INPUT_TO_STROKE_END_IN_SECONDS ->
       R.string.bg_tooltip_source_time_from_input_to_stroke_end
-    ProtoBrushBehavior.Source.SOURCE_BARREL_TWIST_ABOUT_ZERO_IN_RADIANS ->
-      R.string.bg_tooltip_source_barrel_twist_about_zero
-    ProtoBrushBehavior.Source.SOURCE_BARREL_TWIST_IN_RADIANS ->
-      R.string.bg_tooltip_source_barrel_twist
-    ProtoBrushBehavior.Source.SOURCE_UNSPECIFIED -> R.string.bg_tooltip_source_unspecified
+    Source.BARREL_TWIST_ABOUT_ZERO_IN_RADIANS -> R.string.bg_tooltip_source_barrel_twist_about_zero
+    Source.BARREL_TWIST_IN_RADIANS -> R.string.bg_tooltip_source_barrel_twist
+    else -> R.string.bg_tooltip_source_unspecified
   }
 
-fun ProtoBrushBehavior.Target.getTooltip(): Int =
+fun Target.getTooltip(): Int =
   when (this) {
-    ProtoBrushBehavior.Target.TARGET_WIDTH_MULTIPLIER -> R.string.bg_tooltip_target_width_multiplier
-    ProtoBrushBehavior.Target.TARGET_HEIGHT_MULTIPLIER ->
-      R.string.bg_tooltip_target_height_multiplier
-    ProtoBrushBehavior.Target.TARGET_SIZE_MULTIPLIER -> R.string.bg_tooltip_target_size_multiplier
-    ProtoBrushBehavior.Target.TARGET_ROTATION_OFFSET_IN_RADIANS ->
-      R.string.bg_tooltip_target_rotation_offset
-    ProtoBrushBehavior.Target.TARGET_CORNER_ROUNDING_OFFSET ->
-      R.string.bg_tooltip_target_corner_rounding_offset
-    ProtoBrushBehavior.Target.TARGET_HUE_OFFSET_IN_RADIANS -> R.string.bg_tooltip_target_hue_offset
-    ProtoBrushBehavior.Target.TARGET_CHROMA_MULTIPLIER ->
-      R.string.bg_tooltip_target_chroma_multiplier
-    ProtoBrushBehavior.Target.TARGET_LIGHTNESS_OFFSET -> R.string.bg_tooltip_target_lightness
-    ProtoBrushBehavior.Target.TARGET_SLANT_OFFSET_IN_RADIANS ->
-      R.string.bg_tooltip_target_slant_offset
-    ProtoBrushBehavior.Target.TARGET_PINCH_OFFSET -> R.string.bg_tooltip_target_pinch_offset
-    ProtoBrushBehavior.Target.TARGET_OPACITY_MULTIPLIER ->
-      R.string.bg_tooltip_target_opacity_multiplier
-    ProtoBrushBehavior.Target.TARGET_POSITION_OFFSET_X_IN_MULTIPLES_OF_BRUSH_SIZE ->
+    Target.WIDTH_MULTIPLIER -> R.string.bg_tooltip_target_width_multiplier
+    Target.HEIGHT_MULTIPLIER -> R.string.bg_tooltip_target_height_multiplier
+    Target.SIZE_MULTIPLIER -> R.string.bg_tooltip_target_size_multiplier
+    Target.ROTATION_OFFSET_IN_RADIANS -> R.string.bg_tooltip_target_rotation_offset
+    Target.CORNER_ROUNDING_OFFSET -> R.string.bg_tooltip_target_corner_rounding_offset
+    Target.HUE_OFFSET_IN_RADIANS -> R.string.bg_tooltip_target_hue_offset
+    Target.CHROMA_MULTIPLIER -> R.string.bg_tooltip_target_chroma_multiplier
+    Target.LIGHTNESS_OFFSET -> R.string.bg_tooltip_target_lightness
+    Target.SLANT_OFFSET_IN_RADIANS -> R.string.bg_tooltip_target_slant_offset
+    Target.PINCH_OFFSET -> R.string.bg_tooltip_target_pinch_offset
+    Target.OPACITY_MULTIPLIER -> R.string.bg_tooltip_target_opacity_multiplier
+    Target.POSITION_OFFSET_X_IN_MULTIPLES_OF_BRUSH_SIZE ->
       R.string.bg_tooltip_target_position_offset_x
-    ProtoBrushBehavior.Target.TARGET_POSITION_OFFSET_Y_IN_MULTIPLES_OF_BRUSH_SIZE ->
+    Target.POSITION_OFFSET_Y_IN_MULTIPLES_OF_BRUSH_SIZE ->
       R.string.bg_tooltip_target_position_offset_y
-    ProtoBrushBehavior.Target.TARGET_POSITION_OFFSET_FORWARD_IN_MULTIPLES_OF_BRUSH_SIZE ->
+    Target.POSITION_OFFSET_FORWARD_IN_MULTIPLES_OF_BRUSH_SIZE ->
       R.string.bg_tooltip_target_position_offset_forward
-    ProtoBrushBehavior.Target.TARGET_POSITION_OFFSET_LATERAL_IN_MULTIPLES_OF_BRUSH_SIZE ->
+    Target.POSITION_OFFSET_LATERAL_IN_MULTIPLES_OF_BRUSH_SIZE ->
       R.string.bg_tooltip_target_position_offset_lateral
-    ProtoBrushBehavior.Target.TARGET_PAINT_ANIMATION_PROGRESS_OFFSET ->
+    Target.PAINT_ANIMATION_PROGRESS_OFFSET ->
       R.string.bg_tooltip_target_paint_animation_progress_offset
-    ProtoBrushBehavior.Target.TARGET_UNSPECIFIED -> R.string.bg_tooltip_target_unspecified
+    else -> R.string.bg_tooltip_target_unspecified
   }
 
-fun ProtoBrushPaint.TextureLayer.Wrap.getTooltip(): Int =
+fun Wrap.getTooltip(): Int =
   when (this) {
-    ProtoBrushPaint.TextureLayer.Wrap.WRAP_REPEAT -> R.string.bg_tooltip_wrap_repeat
-    ProtoBrushPaint.TextureLayer.Wrap.WRAP_MIRROR -> R.string.bg_tooltip_wrap_mirror
-    ProtoBrushPaint.TextureLayer.Wrap.WRAP_CLAMP -> R.string.bg_tooltip_wrap_clamp
-    ProtoBrushPaint.TextureLayer.Wrap.WRAP_UNSPECIFIED -> R.string.bg_tooltip_wrap_unspecified
+    Wrap.REPEAT -> R.string.bg_tooltip_wrap_repeat
+    Wrap.MIRROR -> R.string.bg_tooltip_wrap_mirror
+    Wrap.CLAMP -> R.string.bg_tooltip_wrap_clamp
+    else -> R.string.bg_tooltip_wrap_unspecified
   }
 
-fun ProtoBrushPaint.TextureLayer.SizeUnit.getTooltip(): Int =
+fun SizeUnit.getTooltip(): Int =
   when (this) {
-    ProtoBrushPaint.TextureLayer.SizeUnit.SIZE_UNIT_STROKE_COORDINATES ->
-      R.string.bg_tooltip_size_unit_stroke_coordinates
-    ProtoBrushPaint.TextureLayer.SizeUnit.SIZE_UNIT_BRUSH_SIZE ->
-      R.string.bg_tooltip_size_unit_brush_size
+    SizeUnit.STROKE_COORDINATES -> R.string.bg_tooltip_size_unit_stroke_coordinates
+    SizeUnit.BRUSH_SIZE -> R.string.bg_tooltip_size_unit_brush_size
     else -> R.string.bg_tooltip_size_unit_default
   }
 
-fun ProtoBrushPaint.TextureLayer.Origin.getTooltip(): Int =
+fun Origin.getTooltip(): Int =
   when (this) {
-    ProtoBrushPaint.TextureLayer.Origin.ORIGIN_STROKE_SPACE_ORIGIN ->
-      R.string.bg_tooltip_origin_stroke_space_origin
-    ProtoBrushPaint.TextureLayer.Origin.ORIGIN_FIRST_STROKE_INPUT ->
-      R.string.bg_tooltip_origin_first_stroke_input
-    ProtoBrushPaint.TextureLayer.Origin.ORIGIN_LAST_STROKE_INPUT ->
-      R.string.bg_tooltip_origin_last_stroke_input
+    Origin.STROKE_SPACE_ORIGIN -> R.string.bg_tooltip_origin_stroke_space_origin
+    Origin.FIRST_STROKE_INPUT -> R.string.bg_tooltip_origin_first_stroke_input
+    Origin.LAST_STROKE_INPUT -> R.string.bg_tooltip_origin_last_stroke_input
     else -> R.string.bg_tooltip_origin_default
   }
 
-fun ProtoBrushPaint.TextureLayer.Mapping.getTooltip(): Int =
+fun KClass<out TextureLayer>.getTooltip(): Int =
   when (this) {
-    ProtoBrushPaint.TextureLayer.Mapping.MAPPING_TILING -> R.string.bg_tooltip_mapping_tiling
-    ProtoBrushPaint.TextureLayer.Mapping.MAPPING_STAMPING -> R.string.bg_tooltip_mapping_stamping
+    TilingTexture::class -> R.string.bg_tooltip_mapping_tiling
+    StampingTexture::class -> R.string.bg_tooltip_mapping_stamping
     else -> R.string.bg_tooltip_mapping_default
   }
 
-fun ProtoBrushPaint.TextureLayer.BlendMode.getTooltip(): Int =
+fun BlendMode.getTooltip(): Int =
   when (this) {
-    ProtoBrushPaint.TextureLayer.BlendMode.BLEND_MODE_MODULATE ->
-      R.string.bg_tooltip_blend_mode_modulate
-    ProtoBrushPaint.TextureLayer.BlendMode.BLEND_MODE_DST_IN ->
-      R.string.bg_tooltip_blend_mode_dst_in
-    ProtoBrushPaint.TextureLayer.BlendMode.BLEND_MODE_DST_OUT ->
-      R.string.bg_tooltip_blend_mode_dst_out
-    ProtoBrushPaint.TextureLayer.BlendMode.BLEND_MODE_SRC_ATOP ->
-      R.string.bg_tooltip_blend_mode_src_atop
-    ProtoBrushPaint.TextureLayer.BlendMode.BLEND_MODE_SRC_IN ->
-      R.string.bg_tooltip_blend_mode_src_in
-    ProtoBrushPaint.TextureLayer.BlendMode.BLEND_MODE_SRC_OVER ->
-      R.string.bg_tooltip_blend_mode_src_over
-    ProtoBrushPaint.TextureLayer.BlendMode.BLEND_MODE_DST_OVER ->
-      R.string.bg_tooltip_blend_mode_dst_over
-    ProtoBrushPaint.TextureLayer.BlendMode.BLEND_MODE_SRC -> R.string.bg_tooltip_blend_mode_src
-    ProtoBrushPaint.TextureLayer.BlendMode.BLEND_MODE_DST -> R.string.bg_tooltip_blend_mode_dst
-    ProtoBrushPaint.TextureLayer.BlendMode.BLEND_MODE_SRC_OUT ->
-      R.string.bg_tooltip_blend_mode_src_out
-    ProtoBrushPaint.TextureLayer.BlendMode.BLEND_MODE_DST_ATOP ->
-      R.string.bg_tooltip_blend_mode_dst_atop
-    ProtoBrushPaint.TextureLayer.BlendMode.BLEND_MODE_XOR -> R.string.bg_tooltip_blend_mode_xor
+    BlendMode.MODULATE -> R.string.bg_tooltip_blend_mode_modulate
+    BlendMode.DST_IN -> R.string.bg_tooltip_blend_mode_dst_in
+    BlendMode.DST_OUT -> R.string.bg_tooltip_blend_mode_dst_out
+    BlendMode.SRC_ATOP -> R.string.bg_tooltip_blend_mode_src_atop
+    BlendMode.SRC_IN -> R.string.bg_tooltip_blend_mode_src_in
+    BlendMode.SRC_OVER -> R.string.bg_tooltip_blend_mode_src_over
+    BlendMode.DST_OVER -> R.string.bg_tooltip_blend_mode_dst_over
+    BlendMode.SRC -> R.string.bg_tooltip_blend_mode_src
+    BlendMode.DST -> R.string.bg_tooltip_blend_mode_dst
+    BlendMode.SRC_OUT -> R.string.bg_tooltip_blend_mode_src_out
+    BlendMode.DST_ATOP -> R.string.bg_tooltip_blend_mode_dst_atop
+    BlendMode.XOR -> R.string.bg_tooltip_blend_mode_xor
     else -> R.string.bg_tooltip_blend_mode_default
   }
 
-fun ProtoBrushPaint.SelfOverlap.getTooltip(): Int =
+fun SelfOverlap.getTooltip(): Int =
   when (this) {
-    ProtoBrushPaint.SelfOverlap.SELF_OVERLAP_ANY -> R.string.bg_tooltip_self_overlap_any
-    ProtoBrushPaint.SelfOverlap.SELF_OVERLAP_ACCUMULATE ->
-      R.string.bg_tooltip_self_overlap_accumulate
-    ProtoBrushPaint.SelfOverlap.SELF_OVERLAP_DISCARD -> R.string.bg_tooltip_self_overlap_discard
+    SelfOverlap.ANY -> R.string.bg_tooltip_self_overlap_any
+    SelfOverlap.ACCUMULATE -> R.string.bg_tooltip_self_overlap_accumulate
+    SelfOverlap.DISCARD -> R.string.bg_tooltip_self_overlap_discard
     else -> R.string.bg_tooltip_self_overlap_default
   }
 
-fun ProtoBrushBehavior.PolarTarget.getTooltip(): Int =
+fun PolarTarget.getTooltip(): Int =
   when (this) {
-    ProtoBrushBehavior.PolarTarget
-      .POLAR_POSITION_OFFSET_ABSOLUTE_IN_RADIANS_AND_MULTIPLES_OF_BRUSH_SIZE ->
+    PolarTarget.POSITION_OFFSET_ABSOLUTE_IN_RADIANS_AND_MULTIPLES_OF_BRUSH_SIZE ->
       R.string.bg_tooltip_polar_target_absolute
-    ProtoBrushBehavior.PolarTarget
-      .POLAR_POSITION_OFFSET_RELATIVE_IN_RADIANS_AND_MULTIPLES_OF_BRUSH_SIZE ->
+    PolarTarget.POSITION_OFFSET_RELATIVE_IN_RADIANS_AND_MULTIPLES_OF_BRUSH_SIZE ->
       R.string.bg_tooltip_polar_target_relative
-    ProtoBrushBehavior.PolarTarget.POLAR_UNSPECIFIED -> R.string.bg_tooltip_polar_target_unspecified
+    else -> R.string.bg_tooltip_polar_target_unspecified
   }
 
-fun ProtoBrushBehavior.OutOfRange.getTooltip(): Int =
+fun OutOfRange.getTooltip(): Int =
   when (this) {
-    ProtoBrushBehavior.OutOfRange.OUT_OF_RANGE_CLAMP -> R.string.bg_tooltip_out_of_range_clamp
-    ProtoBrushBehavior.OutOfRange.OUT_OF_RANGE_REPEAT -> R.string.bg_tooltip_out_of_range_repeat
-    ProtoBrushBehavior.OutOfRange.OUT_OF_RANGE_MIRROR -> R.string.bg_tooltip_out_of_range_mirror
-    ProtoBrushBehavior.OutOfRange.OUT_OF_RANGE_UNSPECIFIED ->
-      R.string.bg_tooltip_out_of_range_unspecified
+    OutOfRange.CLAMP -> R.string.bg_tooltip_out_of_range_clamp
+    OutOfRange.REPEAT -> R.string.bg_tooltip_out_of_range_repeat
+    OutOfRange.MIRROR -> R.string.bg_tooltip_out_of_range_mirror
+    else -> R.string.bg_tooltip_out_of_range_unspecified
   }
 
-fun ProtoBrushBehavior.BinaryOp.getTooltip(): Int =
+fun BinaryOp.getTooltip(): Int =
   when (this) {
-    ProtoBrushBehavior.BinaryOp.BINARY_OP_PRODUCT -> R.string.bg_tooltip_binary_op_product
-    ProtoBrushBehavior.BinaryOp.BINARY_OP_SUM -> R.string.bg_tooltip_binary_op_sum
-    ProtoBrushBehavior.BinaryOp.BINARY_OP_MIN -> R.string.bg_tooltip_binary_op_min
-    ProtoBrushBehavior.BinaryOp.BINARY_OP_MAX -> R.string.bg_tooltip_binary_op_max
-    ProtoBrushBehavior.BinaryOp.BINARY_OP_AND_THEN -> R.string.bg_tooltip_binary_op_and_then
-    ProtoBrushBehavior.BinaryOp.BINARY_OP_OR_ELSE -> R.string.bg_tooltip_binary_op_or_else
-    ProtoBrushBehavior.BinaryOp.BINARY_OP_XOR_ELSE -> R.string.bg_tooltip_binary_op_xor_else
+    BinaryOp.PRODUCT -> R.string.bg_tooltip_binary_op_product
+    BinaryOp.SUM -> R.string.bg_tooltip_binary_op_sum
+    BinaryOp.MIN -> R.string.bg_tooltip_binary_op_min
+    BinaryOp.MAX -> R.string.bg_tooltip_binary_op_max
+    BinaryOp.AND_THEN -> R.string.bg_tooltip_binary_op_and_then
+    BinaryOp.OR_ELSE -> R.string.bg_tooltip_binary_op_or_else
+    BinaryOp.XOR_ELSE -> R.string.bg_tooltip_binary_op_xor_else
     else -> R.string.bg_tooltip_binary_op_default
   }
 
-fun ProtoBrushBehavior.ProgressDomain.getTooltip(): Int =
+fun ProgressDomain.getTooltip(): Int =
   when (this) {
-    ProtoBrushBehavior.ProgressDomain.PROGRESS_DOMAIN_TIME_IN_SECONDS ->
-      R.string.bg_tooltip_progress_domain_time
-    ProtoBrushBehavior.ProgressDomain.PROGRESS_DOMAIN_DISTANCE_IN_CENTIMETERS ->
-      R.string.bg_tooltip_progress_domain_distance_cm
-    ProtoBrushBehavior.ProgressDomain.PROGRESS_DOMAIN_DISTANCE_IN_MULTIPLES_OF_BRUSH_SIZE ->
+    ProgressDomain.TIME_IN_SECONDS -> R.string.bg_tooltip_progress_domain_time
+    ProgressDomain.DISTANCE_IN_CENTIMETERS -> R.string.bg_tooltip_progress_domain_distance_cm
+    ProgressDomain.DISTANCE_IN_MULTIPLES_OF_BRUSH_SIZE ->
       R.string.bg_tooltip_progress_domain_distance_size
     else -> R.string.bg_tooltip_progress_domain_default
   }
 
-fun ProtoBrushBehavior.Interpolation.getTooltip(): Int =
+fun Interpolation.getTooltip(): Int =
   when (this) {
-    ProtoBrushBehavior.Interpolation.INTERPOLATION_LERP -> R.string.bg_tooltip_interpolation_lerp
-    ProtoBrushBehavior.Interpolation.INTERPOLATION_INVERSE_LERP ->
-      R.string.bg_tooltip_interpolation_inverse_lerp
+    Interpolation.LERP -> R.string.bg_tooltip_interpolation_lerp
+    Interpolation.INVERSE_LERP -> R.string.bg_tooltip_interpolation_inverse_lerp
     else -> R.string.bg_tooltip_interpolation_default
   }
 
-fun ProtoPredefinedEasingFunction.getTooltip(): Int =
+fun Predefined.getTooltip(): Int =
   when (this) {
-    ProtoPredefinedEasingFunction.PREDEFINED_EASING_LINEAR -> R.string.bg_tooltip_easing_linear
-    ProtoPredefinedEasingFunction.PREDEFINED_EASING_EASE -> R.string.bg_tooltip_easing_ease
-    ProtoPredefinedEasingFunction.PREDEFINED_EASING_EASE_IN -> R.string.bg_tooltip_easing_ease_in
-    ProtoPredefinedEasingFunction.PREDEFINED_EASING_EASE_OUT -> R.string.bg_tooltip_easing_ease_out
-    ProtoPredefinedEasingFunction.PREDEFINED_EASING_EASE_IN_OUT ->
-      R.string.bg_tooltip_easing_ease_in_out
-    ProtoPredefinedEasingFunction.PREDEFINED_EASING_STEP_START ->
-      R.string.bg_tooltip_easing_step_start
-    ProtoPredefinedEasingFunction.PREDEFINED_EASING_STEP_END -> R.string.bg_tooltip_easing_step_end
+    Predefined.LINEAR -> R.string.bg_tooltip_easing_linear
+    Predefined.EASE -> R.string.bg_tooltip_easing_ease
+    Predefined.EASE_IN -> R.string.bg_tooltip_easing_ease_in
+    Predefined.EASE_OUT -> R.string.bg_tooltip_easing_ease_out
+    Predefined.EASE_IN_OUT -> R.string.bg_tooltip_easing_ease_in_out
+    Predefined.STEP_START -> R.string.bg_tooltip_easing_step_start
+    Predefined.STEP_END -> R.string.bg_tooltip_easing_step_end
     else -> R.string.bg_tooltip_easing_default
   }
 
-fun ProtoStepPosition.getTooltip(): Int =
+fun StepPosition.getTooltip(): Int =
   when (this) {
-    ProtoStepPosition.STEP_POSITION_JUMP_START -> R.string.bg_tooltip_step_position_jump_start
-    ProtoStepPosition.STEP_POSITION_JUMP_END -> R.string.bg_tooltip_step_position_jump_end
-    ProtoStepPosition.STEP_POSITION_JUMP_NONE -> R.string.bg_tooltip_step_position_jump_none
-    ProtoStepPosition.STEP_POSITION_JUMP_BOTH -> R.string.bg_tooltip_step_position_jump_both
+    StepPosition.JUMP_START -> R.string.bg_tooltip_step_position_jump_start
+    StepPosition.JUMP_END -> R.string.bg_tooltip_step_position_jump_end
+    StepPosition.JUMP_NONE -> R.string.bg_tooltip_step_position_jump_none
+    StepPosition.JUMP_BOTH -> R.string.bg_tooltip_step_position_jump_both
     else -> R.string.bg_tooltip_step_position_default
   }
 
