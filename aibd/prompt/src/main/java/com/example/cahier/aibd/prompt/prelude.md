@@ -83,3 +83,27 @@ output a valid textproto of a `BrushFamily` representing this description.
     `TargetNode` targeting color (hue, lightness, chroma) or opacity. NEVER use
     `SELF_OVERLAP_DISCARD` on the same `BrushCoat` as a `BrushBehavior`
     targeting color or opacity.
+
+-   Verify post-order (RPN) stack balance across every `BrushBehavior.nodes`
+    list so all node arities match and leave no unconsumed values at the end.
+
+-   Unless the user asks for a stylus-only brush, make core visuals work with
+    touch or mouse input (where pressure, tilt, and orientation may be unset) by
+    driving primary geometry from inputs such as distance traveled or speed.
+
+-   When synchronizing discrete particle coats (`particle_gap_distance_scale`)
+    with periodic waves or pruning cycles, prefer exact binary fractions
+    (multiples of `1/16`, such as `1.4375` and `4.3125`) so float32 rounding
+    does not cause spacing drift along long strokes.
+
+-   When a brush should adapt to the user's selected brush color, prefer
+    relative hue, chroma, and lightness adjustments over fixed colors
+    (`replace_color`). For a constant per-coat adjustment, prefer a
+    `ColorFunction` in `BrushPaint.color_functions` (`hue_offset_radians`,
+    `chroma_multiplier`, or `lightness_offset`); use `BrushBehavior` targets
+    (`TARGET_HUE_OFFSET_IN_RADIANS`, `TARGET_CHROMA_MULTIPLIER`, and
+    `TARGET_LIGHTNESS_OFFSET`) when the color varies dynamically.
+
+-   Unless the user's request implies motion (such as animation, movement, or
+    action), ensure strokes read clearly as finished static geometry as soon as
+    the stroke completes.
