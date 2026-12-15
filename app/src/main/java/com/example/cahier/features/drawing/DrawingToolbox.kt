@@ -28,7 +28,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -53,6 +55,8 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.PopupProperties
@@ -64,6 +68,7 @@ import com.example.cahier.core.data.CustomBrush
 import com.example.cahier.core.ui.BRUSH_SIZES
 import com.example.cahier.core.ui.ColorPickerDropdownMenu
 import com.example.cahier.features.drawing.viewmodel.DrawingCanvasViewModel
+import com.example.cahier.features.drawing.viewmodel.EraserMode
 import kotlinx.coroutines.launch
 
 @Composable
@@ -120,7 +125,7 @@ internal fun ToolboxBrushControls(
   val colorMenuExpanded = rememberSaveable { mutableStateOf(false) }
   val sizeMenuExpanded = rememberSaveable { mutableStateOf(false) }
   val customBrushes by drawingCanvasViewModel.customBrushes.collectAsStateWithLifecycle()
-  val isEraserMode by drawingCanvasViewModel.isEraserMode.collectAsStateWithLifecycle()
+  val eraserMode by drawingCanvasViewModel.eraserMode.collectAsStateWithLifecycle()
 
   if (isVertical) {
     Column(modifier = modifier) {
@@ -131,7 +136,7 @@ internal fun ToolboxBrushControls(
         sizeMenuExpanded = sizeMenuExpanded,
         customBrushes = customBrushes,
         onColorPickerClick = onColorPickerClick,
-        isEraserMode = isEraserMode,
+        isEraserMode = eraserMode != EraserMode.OFF,
       )
     }
   } else {
@@ -143,7 +148,7 @@ internal fun ToolboxBrushControls(
         sizeMenuExpanded = sizeMenuExpanded,
         customBrushes = customBrushes,
         onColorPickerClick = onColorPickerClick,
-        isEraserMode = isEraserMode,
+        isEraserMode = eraserMode != EraserMode.OFF,
       )
     }
   }
@@ -191,7 +196,7 @@ private fun ToolBoxContent(
     IconButton(
       onClick = {
         colorMenuExpanded.value = true
-        drawingCanvasViewModel.setEraserMode(false)
+        drawingCanvasViewModel.setEraserMode(EraserMode.OFF)
       },
       modifier = Modifier.size(48.dp),
     ) {
@@ -276,7 +281,8 @@ private fun ToolboxHistoryControlsContent(
   canRedo: Boolean,
   onClear: () -> Unit,
 ) {
-  val isEraserMode by drawingCanvasViewModel.isEraserMode.collectAsStateWithLifecycle()
+  val eraserMode by drawingCanvasViewModel.eraserMode.collectAsStateWithLifecycle()
+  var eraserMenuExpanded by rememberSaveable { mutableStateOf(false) }
   val coroutineScope = rememberCoroutineScope()
   IconButton(onClick = onUndo, enabled = canUndo, modifier = Modifier.size(48.dp)) {
     Icon(
@@ -290,18 +296,55 @@ private fun ToolboxHistoryControlsContent(
       contentDescription = stringResource(R.string.redo),
     )
   }
-  IconButton(
-    onClick = { drawingCanvasViewModel.setEraserMode(true) },
-    modifier = Modifier.size(48.dp),
-  ) {
-    Icon(
-      painter = painterResource(R.drawable.ink_eraser_24px),
-      contentDescription = stringResource(R.string.eraser),
-      modifier =
+  Box {
+    IconButton(onClick = { eraserMenuExpanded = true }, modifier = Modifier.size(48.dp)) {
+      val eraserIconModifier =
         Modifier.background(
-          color = if (isEraserMode) MaterialTheme.colorScheme.inversePrimary else Color.Transparent
-        ),
-    )
+          color =
+            if (eraserMode != EraserMode.OFF) MaterialTheme.colorScheme.inversePrimary
+            else Color.Transparent,
+          shape = CircleShape,
+        )
+      if (eraserMode == EraserMode.WHOLE_STROKE) {
+        Icon(
+          imageVector = Icons.Default.DeleteSweep,
+          contentDescription = stringResource(R.string.eraser),
+          modifier = eraserIconModifier,
+        )
+      } else {
+        Icon(
+          painter = painterResource(R.drawable.ink_eraser_24px),
+          contentDescription = stringResource(R.string.eraser),
+          modifier = eraserIconModifier,
+        )
+      }
+    }
+    DropdownMenu(
+      expanded = eraserMenuExpanded,
+      onDismissRequest = { eraserMenuExpanded = false },
+      properties = PopupProperties(focusable = true),
+    ) {
+      EraserModeMenuItem(
+        text = stringResource(R.string.partial_stroke_eraser),
+        selected = eraserMode == EraserMode.PARTIAL_STROKE,
+        leadingIcon = {
+          Icon(painter = painterResource(R.drawable.ink_eraser_24px), contentDescription = null)
+        },
+        onClick = {
+          drawingCanvasViewModel.setEraserMode(EraserMode.PARTIAL_STROKE)
+          eraserMenuExpanded = false
+        },
+      )
+      EraserModeMenuItem(
+        text = stringResource(R.string.whole_stroke_eraser),
+        selected = eraserMode == EraserMode.WHOLE_STROKE,
+        leadingIcon = { Icon(imageVector = Icons.Default.DeleteSweep, contentDescription = null) },
+        onClick = {
+          drawingCanvasViewModel.setEraserMode(EraserMode.WHOLE_STROKE)
+          eraserMenuExpanded = false
+        },
+      )
+    }
   }
   IconButton(onClick = { coroutineScope.launch { onClear() } }, modifier = Modifier.size(48.dp)) {
     Icon(
@@ -309,6 +352,27 @@ private fun ToolboxHistoryControlsContent(
       contentDescription = stringResource(R.string.clear),
     )
   }
+}
+
+@Composable
+private fun EraserModeMenuItem(
+  text: String,
+  selected: Boolean,
+  leadingIcon: @Composable () -> Unit,
+  onClick: () -> Unit,
+) {
+  DropdownMenuItem(
+    text = { Text(text = text) },
+    modifier = Modifier.semantics { this.selected = selected },
+    leadingIcon = leadingIcon,
+    trailingIcon =
+      if (selected) {
+        { Icon(Icons.Default.Check, contentDescription = null) }
+      } else {
+        null
+      },
+    onClick = onClick,
+  )
 }
 
 @Composable

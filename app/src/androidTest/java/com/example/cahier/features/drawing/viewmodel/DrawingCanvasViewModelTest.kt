@@ -133,18 +133,21 @@ class DrawingCanvasViewModelTest {
   @Test
   fun initial_state_is_correct() = runTest {
     assertEquals("Drawing Test", viewModel.uiState.value.note.title)
-    assertFalse(viewModel.isEraserMode.value)
+    assertEquals(EraserMode.OFF, viewModel.eraserMode.value)
     assertFalse(viewModel.canUndo.value)
     assertFalse(viewModel.canRedo.value)
   }
 
   @Test
-  fun setEraserMode_updates_isEraserMode_state() = runTest {
-    viewModel.setEraserMode(true)
-    assertTrue(viewModel.isEraserMode.value)
+  fun setEraserMode_updates_eraserMode_state() = runTest {
+    viewModel.setEraserMode(EraserMode.PARTIAL_STROKE)
+    assertEquals(EraserMode.PARTIAL_STROKE, viewModel.eraserMode.value)
 
-    viewModel.setEraserMode(false)
-    assertFalse(viewModel.isEraserMode.value)
+    viewModel.setEraserMode(EraserMode.WHOLE_STROKE)
+    assertEquals(EraserMode.WHOLE_STROKE, viewModel.eraserMode.value)
+
+    viewModel.setEraserMode(EraserMode.OFF)
+    assertEquals(EraserMode.OFF, viewModel.eraserMode.value)
   }
 
   @Test
@@ -236,12 +239,20 @@ class DrawingCanvasViewModelTest {
 
   @Test
   fun changeBrush_disables_eraserMode() = runTest {
-    viewModel.setEraserMode(true)
-    assertTrue("Precondition failed: Eraser mode should be enabled.", viewModel.isEraserMode.value)
+    viewModel.setEraserMode(EraserMode.WHOLE_STROKE)
+    assertEquals(
+      "Precondition failed: Eraser mode should be enabled.",
+      EraserMode.WHOLE_STROKE,
+      viewModel.eraserMode.value,
+    )
 
     viewModel.changeBrush(StockBrushes.marker())
 
-    assertFalse("Calling changeBrush should disable eraser mode.", viewModel.isEraserMode.value)
+    assertEquals(
+      "Calling changeBrush should disable eraser mode.",
+      EraserMode.OFF,
+      viewModel.eraserMode.value,
+    )
   }
 
   @Test
@@ -487,7 +498,7 @@ class DrawingCanvasViewModelTest {
     val stroke = line(Brush(customBrush.brushFamily, 10f, 1f), 0f, 100f, 200f, 100f)
     erasingViewModel.onStrokesFinished(listOf(stroke))
     // The eraser brush belongs to its view model, so eraserLine() cannot be used here.
-    erasingViewModel.setEraserMode(true)
+    erasingViewModel.setEraserMode(EraserMode.PARTIAL_STROKE)
     erasingViewModel.changeBrushSize(20f)
     val eraser = line(erasingViewModel.getCurrentBrush(), 100f, 0f, 100f, 200f)
 
@@ -594,25 +605,99 @@ class DrawingCanvasViewModelTest {
     viewModel.changeBrushSize(15f)
     val penFamily = viewModel.getCurrentBrush().family
 
-    viewModel.setEraserMode(true)
+    viewModel.setEraserMode(EraserMode.PARTIAL_STROKE)
     viewModel.changeBrushSize(40f)
     val eraserBrush = viewModel.getCurrentBrush()
     assertNotEquals(penFamily, eraserBrush.family)
     assertEquals(40f, eraserBrush.size, 0.01f)
 
-    viewModel.setEraserMode(false)
+    viewModel.setEraserMode(EraserMode.OFF)
     assertEquals(penFamily, viewModel.getCurrentBrush().family)
     assertEquals(15f, viewModel.getCurrentBrush().size, 0.01f)
+  }
+
+  @Test
+  fun wholeStrokeErase_acrossMiddleOfStroke_removesEntireStroke() = runTest {
+    val stroke = penLine(0f, 100f, 200f, 100f)
+    viewModel.onStrokesFinished(listOf(stroke))
+
+    viewModel.setEraserMode(EraserMode.WHOLE_STROKE)
+    viewModel.onStrokesFinished(listOf(line(viewModel.getCurrentBrush(), 100f, 0f, 100f, 200f)))
+    defaultDispatcher.scheduler.advanceUntilIdle()
+
+    assertTrue(viewModel.renderedStrokes.isEmpty())
+    assertTrue(notesRepository.getNoteStrokes(noteId).isEmpty())
+  }
+
+  @Test
+  fun wholeStrokeErase_touchingMultipleStrokes_removesAllAndUndoesTogether() = runTest {
+    val stroke1 = penLine(0f, 100f, 200f, 100f)
+    val stroke2 = penLine(0f, 160f, 200f, 160f)
+    viewModel.onStrokesFinished(listOf(stroke1))
+    viewModel.onStrokesFinished(listOf(stroke2))
+
+    viewModel.setEraserMode(EraserMode.WHOLE_STROKE)
+    viewModel.onStrokesFinished(listOf(line(viewModel.getCurrentBrush(), 100f, 50f, 100f, 200f)))
+    defaultDispatcher.scheduler.advanceUntilIdle()
+    assertTrue(viewModel.renderedStrokes.isEmpty())
+
+    viewModel.undo()
+    assertEquals(listOf(stroke1, stroke2), viewModel.renderedStrokes)
+
+    viewModel.redo()
+    assertTrue(viewModel.renderedStrokes.isEmpty())
+  }
+
+  @Test
+  fun wholeStrokeErase_touchingNoStrokes_clearsMaskWithoutAddingUndoStep() = runTest {
+    val stroke = penLine(0f, 100f, 200f, 100f)
+    viewModel.onStrokesFinished(listOf(stroke))
+
+    viewModel.setEraserMode(EraserMode.WHOLE_STROKE)
+    val missEraser = line(viewModel.getCurrentBrush(), 0f, 300f, 200f, 300f)
+    viewModel.onStrokesFinished(listOf(missEraser))
+    assertEquals(listOf(stroke, missEraser), viewModel.renderedStrokes)
+
+    defaultDispatcher.scheduler.advanceUntilIdle()
+    assertEquals(listOf(stroke), viewModel.renderedStrokes)
+
+    viewModel.undo()
+    assertTrue(viewModel.renderedStrokes.isEmpty())
+  }
+
+  @Test
+  fun wholeStrokeErase_afterPendingPartialErase_appliesInFifoOrder() = runTest {
+    val stroke = penLine(0f, 100f, 200f, 100f)
+    viewModel.onStrokesFinished(listOf(stroke))
+    // Split the stroke into left and right pieces, leaving the partial erase pending.
+    viewModel.onStrokesFinished(listOf(eraserLine(100f, 0f, 100f, 200f)))
+
+    // Sweep only over the left piece while the partial erase is still pending.
+    viewModel.setEraserMode(EraserMode.WHOLE_STROKE)
+    viewModel.onStrokesFinished(listOf(line(viewModel.getCurrentBrush(), 30f, 50f, 30f, 150f)))
+
+    defaultDispatcher.scheduler.advanceUntilIdle()
+    assertEquals(1, viewModel.renderedStrokes.size)
+  }
+
+  @Test
+  fun wholeStrokeErase_reusesEraserBrushAndSize() = runTest {
+    viewModel.setEraserMode(EraserMode.PARTIAL_STROKE)
+    viewModel.changeBrushSize(35f)
+    val partialBrush = viewModel.getCurrentBrush()
+
+    viewModel.setEraserMode(EraserMode.WHOLE_STROKE)
+    assertEquals(partialBrush, viewModel.getCurrentBrush())
   }
 
   private fun penLine(x0: Float, y0: Float, x1: Float, y1: Float): Stroke =
     line(Brush(StockBrushes.marker(), 10f, 1f), x0, y0, x1, y1)
 
   private fun eraserLine(x0: Float, y0: Float, x1: Float, y1: Float, size: Float = 20f): Stroke {
-    viewModel.setEraserMode(true)
+    viewModel.setEraserMode(EraserMode.PARTIAL_STROKE)
     viewModel.changeBrushSize(size)
     val eraserBrush = viewModel.getCurrentBrush()
-    viewModel.setEraserMode(false)
+    viewModel.setEraserMode(EraserMode.OFF)
     return line(eraserBrush, x0, y0, x1, y1)
   }
 

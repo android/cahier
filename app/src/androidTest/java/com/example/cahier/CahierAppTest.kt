@@ -16,6 +16,8 @@
 
 package com.example.cahier
 
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -87,6 +89,34 @@ class CahierAppTest {
       .onNodeWithText(composeTestRule.activity.getString(R.string.brush_designer_pick_color))
       .assertExists()
     composeTestRule.onNodeWithText(composeTestRule.activity.getString(R.string.done)).performClick()
+  }
+
+  @Test
+  fun drawingScreen_eraserDropdownSwitchesModes() {
+    composeTestRule.waitUntil(timeoutMillis = 5000) {
+      composeTestRule
+        .onAllNodesWithContentDescription("Add note")
+        .fetchSemanticsNodes()
+        .isNotEmpty()
+    }
+
+    composeTestRule.onNodeWithContentDescription("Add note").performClick()
+    composeTestRule.onNodeWithContentDescription("Drawing note").performClick()
+
+    val partialStroke = composeTestRule.activity.getString(R.string.partial_stroke_eraser)
+    val wholeStroke = composeTestRule.activity.getString(R.string.whole_stroke_eraser)
+
+    composeTestRule.onNodeWithContentDescription("Eraser").performClick()
+    composeTestRule.onNodeWithText(partialStroke).assertIsNotSelected()
+    composeTestRule.onNodeWithText(wholeStroke).assertIsNotSelected().performClick()
+
+    composeTestRule.onNodeWithContentDescription("Eraser").performClick()
+    composeTestRule.onNodeWithText(wholeStroke).assertIsSelected()
+    composeTestRule.onNodeWithText(partialStroke).assertIsNotSelected().performClick()
+
+    composeTestRule.onNodeWithContentDescription("Eraser").performClick()
+    composeTestRule.onNodeWithText(partialStroke).assertIsSelected()
+    composeTestRule.onNodeWithText(wholeStroke).assertIsNotSelected()
   }
 
   @Test

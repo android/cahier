@@ -86,6 +86,14 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
+// TODO(b/562033248): Replace EraserMode with a unified ActiveTool (brush, erasers, select) so
+// switching tools resets the previous mode automatically.
+enum class EraserMode {
+  OFF,
+  PARTIAL_STROKE,
+  WHOLE_STROKE,
+}
+
 @HiltViewModel
 class DrawingCanvasViewModel
 @Inject
@@ -139,8 +147,8 @@ constructor(
   /** The ID of the selected brush if it is a preset or a user brush. Null for a stock brush. */
   private var selectedCustomBrushId: String? = null
 
-  private val _isEraserMode = MutableStateFlow(false)
-  val isEraserMode: StateFlow<Boolean> = _isEraserMode.asStateFlow()
+  private val _eraserMode = MutableStateFlow(EraserMode.OFF)
+  val eraserMode: StateFlow<EraserMode> = _eraserMode.asStateFlow()
 
   private var eraserSize = DEFAULT_ERASER_SIZE
   // TODO(b/562033248): Take the mask color from the theme's canvas background instead of assuming.
@@ -269,8 +277,13 @@ constructor(
         when (edit) {
           is DocumentEdit.Add -> document + edit.strokes
           // Too slow for the UI thread.
-          is DocumentEdit.Erase -> {
-            val erased = withContext(defaultDispatcher) { erase(document, edit.mask) }
+          is DocumentEdit.PartialErase -> {
+            val erased = withContext(defaultDispatcher) { erasePartial(document, edit.mask) }
+            isChanged = erased !== document
+            erased
+          }
+          is DocumentEdit.WholeStrokeErase -> {
+            val erased = withContext(defaultDispatcher) { eraseWholeStrokes(document, edit.mask) }
             isChanged = erased !== document
             erased
           }
@@ -437,7 +450,16 @@ constructor(
       if (stroke.isEraserStroke()) {
         if (drawn.isNotEmpty()) enqueueEdit(DocumentEdit.Add(drawn.toList()))
         drawn.clear()
-        enqueueEdit(DocumentEdit.Erase(stroke))
+        // TODO(b/562033248): Find a better way to handle this; branching on the mode is fragile
+        // (if the mode is changed during handoff), and branching on the brush introduces a
+        // different set of issues.
+        val eraseEdit =
+          if (_eraserMode.value == EraserMode.WHOLE_STROKE) {
+            DocumentEdit.WholeStrokeErase(stroke)
+          } else {
+            DocumentEdit.PartialErase(stroke)
+          }
+        enqueueEdit(eraseEdit)
       } else {
         drawn += CahierStroke(stroke, customBrushIdOf(stroke))
       }
@@ -467,7 +489,7 @@ constructor(
 
   /** Selects a stock brush. */
   fun changeBrush(brushFamily: BrushFamily) {
-    setEraserMode(false)
+    setEraserMode(EraserMode.OFF)
     isBrushSelectedInSession = true
     selectedCustomBrushId = null
     _selectedBrush.update { currentBrush ->
@@ -518,7 +540,7 @@ constructor(
   }
 
   fun changeBrushSize(size: Float) {
-    if (_isEraserMode.value) {
+    if (_eraserMode.value != EraserMode.OFF) {
       eraserSize = size
       return
     }
@@ -526,8 +548,8 @@ constructor(
     _selectedBrush.update { currentBrush -> currentBrush.copy(size = size) }
   }
 
-  fun setEraserMode(enabled: Boolean) {
-    _isEraserMode.update { enabled }
+  fun setEraserMode(mode: EraserMode) {
+    _eraserMode.value = mode
   }
 
   fun clearStrokes() {
@@ -556,7 +578,7 @@ constructor(
   }
 
   fun getCurrentBrush(): Brush {
-    if (!_isEraserMode.value) return _selectedBrush.value
+    if (_eraserMode.value == EraserMode.OFF) return _selectedBrush.value
     return Brush.createWithComposeColor(
       family = eraserBrushFamily,
       color = eraserMaskColor,
@@ -600,7 +622,13 @@ constructor(
 private sealed interface DocumentEdit {
   class Add(val strokes: List<CahierStroke>) : DocumentEdit
 
-  class Erase(val mask: Stroke) : DocumentEdit
+  sealed interface Erase : DocumentEdit {
+    val mask: Stroke
+  }
+
+  class PartialErase(override val mask: Stroke) : Erase
+
+  class WholeStrokeErase(override val mask: Stroke) : Erase
 
   data object Clear : DocumentEdit
 }
@@ -611,7 +639,7 @@ private sealed interface DocumentEdit {
  */
 @OptIn(ExperimentalInkEraserApi::class)
 @SuppressLint("RestrictedApi")
-private fun erase(strokes: List<CahierStroke>, mask: Stroke): List<CahierStroke> {
+private fun erasePartial(strokes: List<CahierStroke>, mask: Stroke): List<CahierStroke> {
   // TODO(b/562033248): Add a broad-phase intersection check (e.g., via a spatial index on the
   // document) instead of testing every stroke linearly.
   val firstTouched = strokes.indexOfFirst { isTouched(it.stroke, mask) }
@@ -632,6 +660,15 @@ private fun erase(strokes: List<CahierStroke>, mask: Stroke): List<CahierStroke>
     }
   }
 }
+
+/**
+ * Returns [strokes] with every stroke intersecting [mask] removed. Returns [strokes] unchanged if
+ * no stroke is touched.
+ */
+private fun eraseWholeStrokes(strokes: List<CahierStroke>, mask: Stroke): List<CahierStroke> =
+  strokes
+    .filterNot { isTouched(it.stroke, mask) }
+    .let { remaining -> if (remaining.size == strokes.size) strokes else remaining }
 
 private fun isTouched(stroke: Stroke, mask: Stroke): Boolean =
   mask.shape.intersects(stroke.shape, AffineTransform.IDENTITY, AffineTransform.IDENTITY)
