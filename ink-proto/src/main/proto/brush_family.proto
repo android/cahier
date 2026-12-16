@@ -1008,6 +1008,12 @@ message BrushBehavior {
     // Stylus barrel twist with values reported in the range (-π, π].
     SOURCE_BARREL_TWIST_ABOUT_ZERO_IN_RADIANS = 43
         [(ink.proto.enum_value_min_version) = 2147483647];
+
+    // The distance left to be traveled from a given modeled input to the
+    // current last modeled input of the stroke in centimeters. This value
+    // changes for each input as the stroke is drawn.
+    SOURCE_DISTANCE_REMAINING_IN_CENTIMETERS = 44
+        [(ink.proto.enum_value_min_version) = 2147483647];
   }
   // LINT.ThenChange(../../brush/brush_behavior.h:source)
 
