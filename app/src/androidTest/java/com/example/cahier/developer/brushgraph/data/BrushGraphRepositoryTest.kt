@@ -25,6 +25,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.cahier.core.data.AUTOSAVE_KEY
 import com.example.cahier.core.data.CahierTextureBitmapStore
 import com.example.cahier.developer.brushdesigner.data.FakeCustomBrushDao
+import com.google.common.truth.Truth.assertThat
 import java.io.File
 import java.io.FileOutputStream
 import kotlinx.coroutines.CoroutineScope
@@ -38,10 +39,6 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -91,11 +88,11 @@ class BrushGraphRepositoryTest {
     val uriString = Uri.fromFile(tempFile).toString()
     val result = repositoryWithoutAutosave.importBrushFromUri(uriString)
 
-    assertTrue(result)
+    assertThat(result).isTrue()
     val savedEntity = fakeDao.getAutoSaveBrush().first()
-    assertNotNull(savedEntity)
-    assertEquals(AUTOSAVE_KEY, savedEntity!!.name)
-    assertTrue(savedEntity.brushBytes.isNotEmpty())
+    assertThat(savedEntity).isNotNull()
+    assertThat(savedEntity!!.name).isEqualTo(AUTOSAVE_KEY)
+    assertThat(savedEntity.brushBytes).isNotEmpty()
 
     tempFile.delete()
   }
@@ -112,8 +109,8 @@ class BrushGraphRepositoryTest {
     val uriString = Uri.fromFile(tempFile).toString()
     val result = repository.importBrushFromUri(uriString)
 
-    assertFalse(result)
-    assertTrue(fakeDao.getAllCustomBrushes().first().isEmpty())
+    assertThat(result).isFalse()
+    assertThat(fakeDao.getAllCustomBrushes().first()).isEmpty()
 
     tempFile.delete()
   }

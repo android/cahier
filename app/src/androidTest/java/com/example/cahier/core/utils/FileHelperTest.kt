@@ -22,14 +22,12 @@ import android.graphics.Bitmap
 import androidx.core.net.toUri
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.google.common.truth.Truth.assertThat
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import java.io.File
 import javax.inject.Inject
 import kotlinx.coroutines.test.runTest
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -61,10 +59,10 @@ class FileHelperTest {
 
     val resultUri = fileHelper.copyUriToInternalStorage(sourceUri)
 
-    assertNotNull(resultUri)
+    assertThat(resultUri).isNotNull()
     val resultFile = File(resultUri?.path!!)
-    assertTrue(resultFile.exists())
-    assertEquals("hello world", resultFile.readText())
+    assertThat(resultFile.exists()).isTrue()
+    assertThat(resultFile.readText()).isEqualTo("hello world")
 
     sourceFile.delete()
     resultFile.delete()
@@ -76,11 +74,11 @@ class FileHelperTest {
 
     val resultUri = fileHelper.saveBitmapToCache(bitmap)
 
-    assertNotNull(resultUri)
-    assertEquals(ContentResolver.SCHEME_CONTENT, resultUri.scheme)
+    assertThat(resultUri).isNotNull()
+    assertThat(resultUri.scheme).isEqualTo(ContentResolver.SCHEME_CONTENT)
 
     val inputStream = contentResolver.openInputStream(resultUri)
-    assertNotNull(inputStream)
+    assertThat(inputStream).isNotNull()
     inputStream?.close()
   }
 
@@ -92,7 +90,7 @@ class FileHelperTest {
     val uri1 = fileHelper.saveBitmapToCache(bitmap1, "shared_image_42.png")
     val uri2 = fileHelper.saveBitmapToCache(bitmap2, "shared_image_42.png")
 
-    assertEquals(uri1, uri2)
+    assertThat(uri2).isEqualTo(uri1)
   }
 
   @Test
@@ -102,8 +100,8 @@ class FileHelperTest {
 
     val resultUri = fileHelper.createShareableUri(internalFile)
 
-    assertNotNull(resultUri)
-    assertEquals(ContentResolver.SCHEME_CONTENT, resultUri.scheme)
+    assertThat(resultUri).isNotNull()
+    assertThat(resultUri.scheme).isEqualTo(ContentResolver.SCHEME_CONTENT)
 
     internalFile.delete()
   }

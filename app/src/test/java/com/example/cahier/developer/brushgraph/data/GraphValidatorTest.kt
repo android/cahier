@@ -18,7 +18,7 @@ package com.example.cahier.developer.brushgraph.data
 
 import androidx.ink.brush.behavior.InterpolationNode
 import com.example.cahier.R
-import org.junit.Assert.assertEquals
+import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -50,9 +50,9 @@ class GraphValidatorTest {
     val issues = listOf(exc1, exc2, exc1)
     val distinctIssues = issues.distinct()
 
-    assertEquals(2, distinctIssues.size)
-    assertEquals(exc1, distinctIssues[0])
-    assertEquals(exc2, distinctIssues[1])
+    assertThat(distinctIssues).hasSize(2)
+    assertThat(distinctIssues[0]).isEqualTo(exc1)
+    assertThat(distinctIssues[1]).isEqualTo(exc2)
   }
 
   @Test
@@ -74,6 +74,6 @@ class GraphValidatorTest {
       it.displayMessage is DisplayText.Resource &&
         it.displayMessage.resId == R.string.bg_err_interp_missing_input
     }
-    assertEquals(3, missingInputIssues.size)
+    assertThat(missingInputIssues).hasSize(3)
   }
 }

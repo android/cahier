@@ -31,10 +31,9 @@ import com.example.cahier.developer.brushgraph.ui.fields.TARGETS_COLOR_OPACITY
 import com.example.cahier.developer.brushgraph.ui.fields.TARGETS_POSITION
 import com.example.cahier.developer.brushgraph.ui.fields.TARGETS_SIZE_SHAPE
 import com.example.cahier.developer.brushgraph.ui.fields.isAngle
+import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
 import java.lang.reflect.Modifier
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NodeFieldsTest {
@@ -55,7 +54,9 @@ class NodeFieldsTest {
       (SOURCES_INPUT + SOURCES_MOVEMENT + SOURCES_DISTANCE + SOURCES_TIME + SOURCES_ACCELERATION)
         .toSet()
 
-    assertEquals("Not all sources are accounted for!", allSources, categorizedSources)
+    assertWithMessage("Not all sources are accounted for!")
+      .that(categorizedSources)
+      .isEqualTo(allSources)
   }
 
   @Test
@@ -71,7 +72,9 @@ class NodeFieldsTest {
 
     val categorizedTargets = (TARGETS_SIZE_SHAPE + TARGETS_POSITION + TARGETS_COLOR_OPACITY).toSet()
 
-    assertEquals("Not all targets are accounted for!", allTargets, categorizedTargets)
+    assertWithMessage("Not all targets are accounted for!")
+      .that(categorizedTargets)
+      .isEqualTo(allTargets)
   }
 
   @Test
@@ -81,34 +84,32 @@ class NodeFieldsTest {
     val categorizedNodeTypes =
       (NODE_TYPES_START + NODE_TYPES_OPERATOR + NODE_TYPES_TERMINAL).toSet()
 
-    assertEquals(
-      "Not all behavior node types are accounted for!",
-      allBehaviorNodes,
-      categorizedNodeTypes,
-    )
+    assertWithMessage("Not all behavior node types are accounted for!")
+      .that(categorizedNodeTypes)
+      .isEqualTo(allBehaviorNodes)
   }
 
   @Test
   fun source_isAngle_returnsTrueForAngleSources() {
-    assertTrue(Source.TILT_IN_RADIANS.isAngle())
-    assertTrue(Source.TILT_X_IN_RADIANS.isAngle())
-    assertTrue(Source.TILT_Y_IN_RADIANS.isAngle())
-    assertTrue(Source.DIRECTION_IN_RADIANS.isAngle())
-    assertTrue(Source.ORIENTATION_IN_RADIANS.isAngle())
-    assertTrue(Source.DIRECTION_ABOUT_ZERO_IN_RADIANS.isAngle())
-    assertTrue(Source.ORIENTATION_ABOUT_ZERO_IN_RADIANS.isAngle())
+    assertThat(Source.TILT_IN_RADIANS.isAngle()).isTrue()
+    assertThat(Source.TILT_X_IN_RADIANS.isAngle()).isTrue()
+    assertThat(Source.TILT_Y_IN_RADIANS.isAngle()).isTrue()
+    assertThat(Source.DIRECTION_IN_RADIANS.isAngle()).isTrue()
+    assertThat(Source.ORIENTATION_IN_RADIANS.isAngle()).isTrue()
+    assertThat(Source.DIRECTION_ABOUT_ZERO_IN_RADIANS.isAngle()).isTrue()
+    assertThat(Source.ORIENTATION_ABOUT_ZERO_IN_RADIANS.isAngle()).isTrue()
 
-    assertFalse(Source.NORMALIZED_PRESSURE.isAngle())
-    assertFalse(Source.SPEED_IN_MULTIPLES_OF_BRUSH_SIZE_PER_SECOND.isAngle())
+    assertThat(Source.NORMALIZED_PRESSURE.isAngle()).isFalse()
+    assertThat(Source.SPEED_IN_MULTIPLES_OF_BRUSH_SIZE_PER_SECOND.isAngle()).isFalse()
   }
 
   @Test
   fun target_isAngle_returnsTrueForAngleTargets() {
-    assertTrue(Target.ROTATION_OFFSET_IN_RADIANS.isAngle())
-    assertTrue(Target.HUE_OFFSET_IN_RADIANS.isAngle())
-    assertTrue(Target.SLANT_OFFSET_IN_RADIANS.isAngle())
+    assertThat(Target.ROTATION_OFFSET_IN_RADIANS.isAngle()).isTrue()
+    assertThat(Target.HUE_OFFSET_IN_RADIANS.isAngle()).isTrue()
+    assertThat(Target.SLANT_OFFSET_IN_RADIANS.isAngle()).isTrue()
 
-    assertFalse(Target.WIDTH_MULTIPLIER.isAngle())
-    assertFalse(Target.OPACITY_MULTIPLIER.isAngle())
+    assertThat(Target.WIDTH_MULTIPLIER.isAngle()).isFalse()
+    assertThat(Target.OPACITY_MULTIPLIER.isAngle()).isFalse()
   }
 }

@@ -36,10 +36,10 @@ import com.example.cahier.core.data.NoteType
 import com.example.cahier.core.ui.LocalTextureStore
 import com.example.cahier.features.home.HomePane
 import com.example.cahier.features.home.viewmodel.HomeScreenViewModel
+import com.google.common.truth.Truth.assertThat
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import kotlinx.coroutines.runBlocking
-import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -89,7 +89,7 @@ class CahierListDetailTest {
       }
     }
     composeTestRule.waitForIdle()
-    assertEquals(existingNoteId, fakeViewModel.uiState.value.note.id)
+    assertThat(fakeViewModel.uiState.value.note.id).isEqualTo(existingNoteId)
 
     composeTestRule
       .onNodeWithContentDescription(context.getString(R.string.add_note))
@@ -100,7 +100,7 @@ class CahierListDetailTest {
     composeTestRule.waitForIdle()
 
     val newNote = notesRepository.getNotes().single { it.id != existingNoteId }
-    assertEquals(newNote.id, fakeViewModel.uiState.value.note.id)
+    assertThat(fakeViewModel.uiState.value.note.id).isEqualTo(newNote.id)
   }
 
   @Test
@@ -119,9 +119,9 @@ class CahierListDetailTest {
       .performClick()
     composeTestRule.waitForIdle()
 
-    assertEquals(1, notesRepository.getNotes().size)
-    assertEquals(Note(), fakeViewModel.uiState.value.note)
-    assertEquals(0, notesRepository.getNoteStrokesCallCount)
+    assertThat(notesRepository.getNotes()).hasSize(1)
+    assertThat(fakeViewModel.uiState.value.note).isEqualTo(Note())
+    assertThat(notesRepository.getNoteStrokesCallCount).isEqualTo(0)
   }
 
   private val mediumWidthWindow = DpSize(width = 1200.dp, height = 900.dp)

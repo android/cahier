@@ -24,6 +24,7 @@ import androidx.ink.brush.behavior.TargetNode
 import androidx.test.core.app.ApplicationProvider
 import com.example.cahier.core.data.CahierTextureBitmapStore
 import com.example.cahier.developer.brushdesigner.data.FakeCustomBrushDao
+import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -35,10 +36,6 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -74,8 +71,8 @@ class BrushGraphRepositoryTest {
   @Test
   fun initialState_isDefaultGraph() = testScope.runTest {
     val graph = repository.graph.first()
-    assertNotNull(graph)
-    assertTrue(graph.nodes.any { it.data is NodeData.Family })
+    assertThat(graph).isNotNull()
+    assertThat(graph.nodes.any { it.data is NodeData.Family }).isTrue()
   }
 
   @Test
@@ -86,8 +83,8 @@ class BrushGraphRepositoryTest {
     val nodeId = repository.addNode(nodeData)
 
     val updatedGraph = repository.graph.first()
-    assertEquals(initialNodeCount + 1, updatedGraph.nodes.size)
-    assertTrue(updatedGraph.nodes.any { it.id == nodeId })
+    assertThat(updatedGraph.nodes).hasSize(initialNodeCount + 1)
+    assertThat(updatedGraph.nodes.map { it.id }).contains(nodeId)
   }
 
   @Test
@@ -98,14 +95,14 @@ class BrushGraphRepositoryTest {
     val nodeId = repository.addNode(nodeData)
 
     val graphAfterAdd = repository.graph.first()
-    assertEquals(initialNodeCount + 1, graphAfterAdd.nodes.size)
-    assertTrue(graphAfterAdd.nodes.any { it.id == nodeId })
+    assertThat(graphAfterAdd.nodes).hasSize(initialNodeCount + 1)
+    assertThat(graphAfterAdd.nodes.map { it.id }).contains(nodeId)
 
     repository.deleteNode(nodeId)
 
     val graphAfterDelete = repository.graph.first()
-    assertEquals(initialNodeCount, graphAfterDelete.nodes.size)
-    assertFalse(graphAfterDelete.nodes.any { it.id == nodeId })
+    assertThat(graphAfterDelete.nodes).hasSize(initialNodeCount)
+    assertThat(graphAfterDelete.nodes.map { it.id }).doesNotContain(nodeId)
   }
 
   @Test
@@ -118,10 +115,10 @@ class BrushGraphRepositoryTest {
     repository.addNode(behaviorNode)
 
     // Orphaned nodes result in warnings, not errors, so the graph is still technically valid.
-    assertTrue(repository.validate())
+    assertThat(repository.validate()).isTrue()
 
     val issues = repository.graphIssues.first()
-    assertTrue(issues.any { it.severity == ValidationSeverity.WARNING })
+    assertThat(issues.map { it.severity }).contains(ValidationSeverity.WARNING)
   }
 
   @Test
@@ -130,52 +127,53 @@ class BrushGraphRepositoryTest {
     repository.deleteNode(coatId?.id!!)
 
     // No coat on the family is an error
-    assertFalse(repository.validate())
+    assertThat(repository.validate()).isFalse()
 
     val issues = repository.graphIssues.first()
-    assertTrue(issues.any { it.severity == ValidationSeverity.ERROR })
+    assertThat(issues.map { it.severity }).contains(ValidationSeverity.ERROR)
   }
 
   @Test
   fun setGraph_updatesGraph() = testScope.runTest {
     val newGraph = BrushGraph(nodes = listOf(GraphNode(id = "node1", data = NodeData.Family())))
     repository.setGraph(newGraph)
-    assertEquals(newGraph, repository.graph.first())
+    assertThat(repository.graph.first()).isEqualTo(newGraph)
   }
 
   @Test
   fun clearGraph_resetsToDefault() = testScope.runTest {
-    assertTrue(repository.graph.first().nodes.size > 1)
+    assertThat(repository.graph.first().nodes.size).isGreaterThan(1)
 
     val newGraph = BrushGraph(nodes = listOf(GraphNode(id = "node1", data = NodeData.Family())))
     repository.setGraph(newGraph)
 
-    assertEquals(repository.graph.first().nodes.size, 1)
+    assertThat(repository.graph.first().nodes).hasSize(1)
 
     repository.clearGraph()
 
     val graph = repository.graph.first()
-    assertTrue(graph.nodes.size > 1)
+    assertThat(graph.nodes.size).isGreaterThan(1)
   }
 
   @Test
   fun postDebug_addsIssue() = testScope.runTest {
-    assertTrue(repository.graphIssues.first().isEmpty())
+    assertThat(repository.graphIssues.first()).isEmpty()
 
     val text = DisplayText.Literal("debug message")
     repository.postDebug(text)
 
     val issues = repository.graphIssues.first()
-    assertTrue(issues.any { it.displayMessage == text && it.severity == ValidationSeverity.DEBUG })
+    assertThat(issues.any { it.displayMessage == text && it.severity == ValidationSeverity.DEBUG })
+      .isTrue()
   }
 
   @Test
   fun clearIssues_removesIssues() = testScope.runTest {
     repository.postDebug(DisplayText.Literal("debug"))
-    assertTrue(repository.graphIssues.first().isNotEmpty())
+    assertThat(repository.graphIssues.first()).isNotEmpty()
 
     repository.clearIssues()
-    assertTrue(repository.graphIssues.first().isEmpty())
+    assertThat(repository.graphIssues.first()).isEmpty()
   }
 
   @Test
@@ -186,9 +184,10 @@ class BrushGraphRepositoryTest {
     repository.addEdge(node1, node2, "tip")
 
     val graph = repository.graph.first()
-    assertTrue(
-      graph.edges.any { it.fromNodeId == node1 && it.toNodeId == node2 && it.toPortId == "tip" }
-    )
+    assertThat(
+        graph.edges.any { it.fromNodeId == node1 && it.toNodeId == node2 && it.toPortId == "tip" }
+      )
+      .isTrue()
   }
 
   @Test
@@ -200,12 +199,12 @@ class BrushGraphRepositoryTest {
     val edge =
       repository.graph.first().edges.find { it.fromNodeId == node1 && it.toNodeId == node2 }!!
 
-    assertTrue(edge in repository.graph.first().edges)
+    assertThat(repository.graph.first().edges).contains(edge)
 
     repository.deleteEdge(edge)
 
     val graph = repository.graph.first()
-    assertFalse(edge in graph.edges)
+    assertThat(graph.edges).doesNotContain(edge)
   }
 
   @Test
@@ -220,7 +219,7 @@ class BrushGraphRepositoryTest {
 
     val graph = repository.graph.first()
     val updatedEdge = graph.edges.find { it.fromNodeId == node1 && it.toNodeId == node2 }
-    assertTrue(updatedEdge?.isDisabled == true)
+    assertThat(updatedEdge?.isDisabled).isTrue()
   }
 
   @Test
@@ -233,7 +232,7 @@ class BrushGraphRepositoryTest {
 
     val graph = repository.graph.first()
     val node = graph.nodes.find { it.id == nodeId }!!
-    assertEquals(newData, node.data)
+    assertThat(node.data).isEqualTo(newData)
   }
 
   @Test
@@ -245,7 +244,7 @@ class BrushGraphRepositoryTest {
 
     val graph = repository.graph.first()
     val node = graph.nodes.find { it.id == nodeId }!!
-    assertTrue(node.isDisabled)
+    assertThat(node.isDisabled).isTrue()
   }
 
   @Test
@@ -258,8 +257,8 @@ class BrushGraphRepositoryTest {
     repository.deleteSelectedNodes(setOf(node1, node2))
 
     val graph = repository.graph.first()
-    assertEquals(initialCount - 2, graph.nodes.size)
-    assertFalse(graph.nodes.any { it.id == node1 || it.id == node2 })
+    assertThat(graph.nodes).hasSize(initialCount - 2)
+    assertThat(graph.nodes.map { it.id }).containsNoneOf(node1, node2)
   }
 
   @Test
@@ -271,10 +270,10 @@ class BrushGraphRepositoryTest {
     val idMap = repository.duplicateSelectedNodes(setOf(node1))
 
     val graph = repository.graph.first()
-    assertEquals(initialCount + 1, graph.nodes.size)
-    assertTrue(node1 in idMap)
+    assertThat(graph.nodes).hasSize(initialCount + 1)
+    assertThat(idMap).containsKey(node1)
     val duplicatedId = idMap[node1]!!
-    assertTrue(graph.nodes.any { it.id == duplicatedId })
+    assertThat(graph.nodes.map { it.id }).contains(duplicatedId)
   }
 
   @Test
@@ -293,14 +292,14 @@ class BrushGraphRepositoryTest {
       repository.graph.first().edges.find { it.fromNodeId == node1 && it.toNodeId == node2 }!!
     val newNodeId = repository.addNodeBetween(edge)
 
-    assertNotNull(newNodeId)
+    assertThat(newNodeId).isNotNull()
     val graph = repository.graph.first()
 
     val edge1 = graph.edges.find { it.fromNodeId == node1 && it.toNodeId == newNodeId }
     val edge2 = graph.edges.find { it.fromNodeId == newNodeId && it.toNodeId == node2 }
-    assertNotNull(edge1)
-    assertNotNull(edge2)
-    assertFalse(edge in graph.edges)
+    assertThat(edge1).isNotNull()
+    assertThat(edge2).isNotNull()
+    assertThat(graph.edges).doesNotContain(edge)
   }
 
   @Test
@@ -316,13 +315,13 @@ class BrushGraphRepositoryTest {
     val updatedFamilyNode = repository.graph.first().nodes.find { it.id == familyNode.id }!!
     val updatedData = updatedFamilyNode.data as NodeData.Family
     val portIds = updatedData.coatPortIds
-    assertEquals(3, portIds.size)
+    assertThat(portIds).hasSize(3)
 
     repository.reorderPorts(familyNode.id, 0, 1)
 
     val reorderedFamilyNode = repository.graph.first().nodes.find { it.id == familyNode.id }!!
     val reorderedData = reorderedFamilyNode.data as NodeData.Family
-    assertEquals(portIds[1], reorderedData.coatPortIds[0])
-    assertEquals(portIds[0], reorderedData.coatPortIds[1])
+    assertThat(reorderedData.coatPortIds[0]).isEqualTo(portIds[1])
+    assertThat(reorderedData.coatPortIds[1]).isEqualTo(portIds[0])
   }
 }

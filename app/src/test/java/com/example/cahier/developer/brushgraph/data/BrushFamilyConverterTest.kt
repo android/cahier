@@ -28,10 +28,8 @@ import androidx.ink.brush.behavior.SourceNode
 import androidx.ink.brush.behavior.SourceNode.Source
 import androidx.ink.brush.behavior.TargetNode
 import com.example.cahier.R
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
+import com.google.common.truth.Truth.assertThat
 import org.junit.Assert.assertThrows
-import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -90,7 +88,7 @@ class BrushFamilyConverterTest {
     val issues = GraphValidator.validateAll(graph)
 
     // Target node should not report errors because it is disabled.
-    assertTrue(issues.none { it.nodeId == "target_node" })
+    assertThat(issues.map { it.nodeId }).doesNotContain("target_node")
   }
 
   @Test
@@ -147,7 +145,7 @@ class BrushFamilyConverterTest {
     val issues = GraphValidator.validateAll(graph)
 
     // Should pass because Damping passes through!
-    assertTrue(issues.none { it.severity == ValidationSeverity.ERROR })
+    assertThat(issues.map { it.severity }).doesNotContain(ValidationSeverity.ERROR)
   }
 
   @Test
@@ -203,7 +201,7 @@ class BrushFamilyConverterTest {
 
     val issues = GraphValidator.validateAll(graph)
 
-    assertTrue(issues.none { it.severity == ValidationSeverity.ERROR })
+    assertThat(issues.map { it.severity }).doesNotContain(ValidationSeverity.ERROR)
   }
 
   @Test
@@ -259,9 +257,10 @@ class BrushFamilyConverterTest {
 
     val issues = GraphValidator.validateAll(graph)
 
-    assertFalse(
-      issues.any { it.message?.contains("Missing source for pass-through connection") == true }
-    )
+    assertThat(
+        issues.any { it.message?.contains("Missing source for pass-through connection") == true }
+      )
+      .isFalse()
   }
 
   @Test
@@ -313,20 +312,22 @@ class BrushFamilyConverterTest {
 
     val issues = GraphValidator.validateAll(graph)
 
-    assertTrue(
-      issues.any {
-        it.nodeId == "tip" &&
-          it.displayMessage is DisplayText.Resource &&
-          it.displayMessage.resId == R.string.bg_err_unused_output
-      }
-    )
-    assertTrue(
-      issues.any {
-        it.nodeId == "paint" &&
-          it.displayMessage is DisplayText.Resource &&
-          it.displayMessage.resId == R.string.bg_err_unused_output
-      }
-    )
+    assertThat(
+        issues.any {
+          it.nodeId == "tip" &&
+            it.displayMessage is DisplayText.Resource &&
+            it.displayMessage.resId == R.string.bg_err_unused_output
+        }
+      )
+      .isTrue()
+    assertThat(
+        issues.any {
+          it.nodeId == "paint" &&
+            it.displayMessage is DisplayText.Resource &&
+            it.displayMessage.resId == R.string.bg_err_unused_output
+        }
+      )
+      .isTrue()
   }
 
   @Test
@@ -407,11 +408,11 @@ class BrushFamilyConverterTest {
     val brushFamily = BrushFamilyConverter.convert(graph)
 
     val tip = brushFamily.coats[0].tip
-    assertEquals(1, tip.behaviors.size)
+    assertThat(tip.behaviors).hasSize(1)
     val behavior = tip.behaviors[0]
 
     val sourceNodeCount = behavior.allNodes().count { it is SourceNode }
-    assertEquals(2, sourceNodeCount)
+    assertThat(sourceNodeCount).isEqualTo(2)
   }
 
   @Test
@@ -490,8 +491,8 @@ class BrushFamilyConverterTest {
     val behavior = tip.behaviors[0]
     val nodes = behavior.allNodes()
 
-    assertEquals(5, nodes.size)
-    assertTrue(nodes[3] is InterpolationNode)
+    assertThat(nodes).hasSize(5)
+    assertThat(nodes[3]).isInstanceOf(InterpolationNode::class.java)
   }
 
   @Test
@@ -544,7 +545,7 @@ class BrushFamilyConverterTest {
     val brushFamily = BrushFamilyConverter.convert(graph)
 
     val coat = brushFamily.coats[0]
-    assertEquals(2, coat.paintPreferences.size)
+    assertThat(coat.paintPreferences).hasSize(2)
   }
 
   @Test
@@ -573,7 +574,7 @@ class BrushFamilyConverterTest {
 
     val brushFamily = BrushFamilyConverter.convert(graph)
 
-    assertEquals(1, brushFamily.coats[0].paintPreferences.size)
+    assertThat(brushFamily.coats[0].paintPreferences).hasSize(1)
   }
 
   @Test
@@ -682,7 +683,7 @@ class BrushFamilyConverterTest {
     val brushFamily = BrushFamilyConverter.convert(graph)
 
     val tip = brushFamily.coats[0].tip
-    assertEquals(2, tip.behaviors.size)
+    assertThat(tip.behaviors).hasSize(2)
   }
 
   @Test
@@ -768,17 +769,17 @@ class BrushFamilyConverterTest {
     val coat = brushFamily.coats[0]
     val tip = coat.tip
 
-    assertEquals(1, tip.behaviors.size)
+    assertThat(tip.behaviors).hasSize(1)
     val behavior = tip.behaviors[0]
     val nodes = behavior.allNodes()
-    assertEquals(6, nodes.size)
+    assertThat(nodes).hasSize(6)
 
-    assertTrue(nodes[0] is SourceNode)
-    assertTrue(nodes[1] is SourceNode)
-    assertTrue(nodes[2] is BinaryOpNode)
-    assertTrue(nodes[3] is SourceNode)
-    assertTrue(nodes[4] is BinaryOpNode)
-    assertTrue(nodes[5] is TargetNode)
+    assertThat(nodes[0]).isInstanceOf(SourceNode::class.java)
+    assertThat(nodes[1]).isInstanceOf(SourceNode::class.java)
+    assertThat(nodes[2]).isInstanceOf(BinaryOpNode::class.java)
+    assertThat(nodes[3]).isInstanceOf(SourceNode::class.java)
+    assertThat(nodes[4]).isInstanceOf(BinaryOpNode::class.java)
+    assertThat(nodes[5]).isInstanceOf(TargetNode::class.java)
   }
 
   @Test
@@ -853,19 +854,19 @@ class BrushFamilyConverterTest {
     val coat = brushFamily.coats[0]
     val tip = coat.tip
 
-    assertEquals(2, tip.behaviors.size)
+    assertThat(tip.behaviors).hasSize(2)
 
     val nodes1 = tip.behaviors[0].allNodes()
     val nodes2 = tip.behaviors[1].allNodes()
 
-    assertEquals(2, nodes1.size)
-    assertEquals(2, nodes2.size)
+    assertThat(nodes1).hasSize(2)
+    assertThat(nodes2).hasSize(2)
 
-    assertTrue(nodes1[0] is SourceNode)
-    assertTrue(nodes1[1] is TargetNode)
+    assertThat(nodes1[0]).isInstanceOf(SourceNode::class.java)
+    assertThat(nodes1[1]).isInstanceOf(TargetNode::class.java)
 
-    assertTrue(nodes2[0] is SourceNode)
-    assertTrue(nodes2[1] is TargetNode)
+    assertThat(nodes2[0]).isInstanceOf(SourceNode::class.java)
+    assertThat(nodes2[1]).isInstanceOf(TargetNode::class.java)
   }
 
   @Test
@@ -917,7 +918,7 @@ class BrushFamilyConverterTest {
     val brushFamily = BrushFamilyConverter.convert(graph)
 
     val tip = brushFamily.coats[0].tip
-    assertEquals(1, tip.behaviors.size)
-    assertEquals("Target Metadata Comment", tip.behaviors[0].developerComment)
+    assertThat(tip.behaviors).hasSize(1)
+    assertThat(tip.behaviors[0].developerComment).isEqualTo("Target Metadata Comment")
   }
 }

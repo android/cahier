@@ -10,6 +10,7 @@ import androidx.ink.strokes.ImmutableStrokeInputBatch
 import androidx.ink.strokes.Stroke
 import androidx.test.core.app.ApplicationProvider
 import com.example.cahier.developer.brushdesigner.data.FakeCustomBrushDao
+import com.google.common.truth.Truth.assertThat
 import java.io.ByteArrayOutputStream
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -21,7 +22,6 @@ import kotlinx.coroutines.test.setMain
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import org.junit.After
-import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -68,7 +68,7 @@ class OfflineNotesRepositoryTest {
 
     val resultStrokes = repository.getNoteStrokes(1L)
 
-    assertEquals(1, resultStrokes.size)
+    assertThat(resultStrokes).hasSize(1)
   }
 
   @Test
@@ -93,11 +93,12 @@ class OfflineNotesRepositoryTest {
 
     val resultStrokes = repository.getNoteStrokes(noteId = 1L)
 
-    assertEquals(
-      listOf(StockBrushes.marker(), preset.brushFamily),
-      resultStrokes.map { it.stroke.brush.family },
-    )
-    assertEquals(listOf(null, "Calligraphy"), resultStrokes.map { it.customBrushId })
+    assertThat(resultStrokes.map { it.stroke.brush.family })
+      .containsExactly(StockBrushes.marker(), preset.brushFamily)
+      .inOrder()
+    assertThat(resultStrokes.map { it.customBrushId })
+      .containsExactly(null, "Calligraphy")
+      .inOrder()
   }
 
   @Test
@@ -110,8 +111,8 @@ class OfflineNotesRepositoryTest {
 
     val resultStroke = repository.getNoteStrokes(1L).single()
 
-    assertEquals(StockBrushes.dashedLine(), resultStroke.stroke.brush.family)
-    assertEquals("id", resultStroke.customBrushId)
+    assertThat(resultStroke.stroke.brush.family).isEqualTo(StockBrushes.dashedLine())
+    assertThat(resultStroke.customBrushId).isEqualTo("id")
   }
 
   @Test
@@ -121,8 +122,8 @@ class OfflineNotesRepositoryTest {
 
     val resultStroke = repository.getNoteStrokes(1L).single()
 
-    assertEquals(StockBrushes.marker(), resultStroke.stroke.brush.family)
-    assertEquals("id", resultStroke.customBrushId)
+    assertThat(resultStroke.stroke.brush.family).isEqualTo(StockBrushes.marker())
+    assertThat(resultStroke.customBrushId).isEqualTo("id")
   }
 
   @Test
@@ -150,10 +151,8 @@ class OfflineNotesRepositoryTest {
 
     val savedNote = argumentCaptor<Note>().also { verify(noteDao).updateNote(it.capture()) }
     val savedStrokes = Json.decodeFromString<List<String>>(savedNote.firstValue.strokesData!!)
-    assertEquals(
-      listOf(STORED_MARKER, STORED_CALLIGRAPHY).map { Json.parseToJsonElement(it) },
-      savedStrokes.map { Json.parseToJsonElement(it).jsonObject["brush"] },
-    )
+    assertThat(savedStrokes.map { Json.parseToJsonElement(it).jsonObject["brush"] })
+      .isEqualTo(listOf(STORED_MARKER, STORED_CALLIGRAPHY).map { Json.parseToJsonElement(it) })
   }
 
   @Test
@@ -173,7 +172,7 @@ class OfflineNotesRepositoryTest {
 
     val result = repository.getAllNotesStream().first()
 
-    assertEquals(2, result.size)
+    assertThat(result).hasSize(2)
     verify(noteDao).getAllNotes()
   }
 

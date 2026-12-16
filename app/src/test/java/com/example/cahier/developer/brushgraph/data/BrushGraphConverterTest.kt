@@ -32,8 +32,8 @@ import androidx.ink.brush.behavior.TargetNode
 import androidx.ink.brush.behavior.TargetNode.Target
 import androidx.ink.storage.decode
 import com.example.cahier.R
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
+import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -56,7 +56,7 @@ class BrushGraphConverterTest {
     val graph = BrushGraphConverter.fromBrushFamily(family)
 
     val behaviorNodes = graph.nodes.filter { it.data is NodeData.Behavior }
-    assertEquals(2, behaviorNodes.size)
+    assertThat(behaviorNodes).hasSize(2)
   }
 
   @Test
@@ -75,14 +75,14 @@ class BrushGraphConverterTest {
     val graph = BrushGraphConverter.fromBrushFamily(family)
 
     val behaviorNodes = graph.nodes.filter { it.data is NodeData.Behavior }
-    assertEquals(2, behaviorNodes.size)
+    assertThat(behaviorNodes).hasSize(2)
 
     val tipNode = graph.nodes.find { it.data is NodeData.Tip }!!
     val edgesToTip = graph.edges.filter { it.toNodeId == tipNode.id }
-    assertEquals(1, edgesToTip.size)
+    assertThat(edgesToTip).hasSize(1)
 
     val tipData = tipNode.data as NodeData.Tip
-    assertEquals(1, tipData.behaviorPortIds.size)
+    assertThat(tipData.behaviorPortIds).hasSize(1)
   }
 
   @Test
@@ -106,7 +106,7 @@ class BrushGraphConverterTest {
     val graph = BrushGraphConverter.fromBrushFamily(family)
 
     val behaviorNodes = graph.nodes.filter { it.data is NodeData.Behavior }
-    assertEquals(2, behaviorNodes.size)
+    assertThat(behaviorNodes).hasSize(2)
   }
 
   @Test
@@ -121,7 +121,7 @@ class BrushGraphConverterTest {
     val graph = BrushGraphConverter.fromBrushFamily(family)
 
     val textureNodes = graph.nodes.filter { it.data is NodeData.TextureLayer }
-    assertEquals(1, textureNodes.size)
+    assertThat(textureNodes).hasSize(1)
   }
 
   @Test
@@ -136,7 +136,7 @@ class BrushGraphConverterTest {
     val graph = BrushGraphConverter.fromBrushFamily(family)
 
     val colorNodes = graph.nodes.filter { it.data is NodeData.ColorFunction }
-    assertEquals(1, colorNodes.size)
+    assertThat(colorNodes).hasSize(1)
   }
 
   @OptIn(ExperimentalInkCustomBrushApi::class)
@@ -168,16 +168,12 @@ class BrushGraphConverterTest {
       val resName = RuntimeEnvironment.getApplication().resources.getResourceEntryName(resId)
 
       // Won't be identical, but we check for rough functional equivalency
-      assertEquals(
-        "Coats count mismatch for $resName",
-        originalFamily.coats.size,
-        roundTrippedFamily.coats.size,
-      )
-      assertEquals(
-        "Client ID mismatch for $resName",
-        originalFamily.clientBrushFamilyId,
-        roundTrippedFamily.clientBrushFamilyId,
-      )
+      assertWithMessage("Coats count mismatch for $resName")
+        .that(roundTrippedFamily.coats)
+        .hasSize(originalFamily.coats.size)
+      assertWithMessage("Client ID mismatch for $resName")
+        .that(roundTrippedFamily.clientBrushFamilyId)
+        .isEqualTo(originalFamily.clientBrushFamilyId)
 
       for (i in originalFamily.coats.indices) {
         val originalCoat = originalFamily.coats[i]
@@ -194,17 +190,13 @@ class BrushGraphConverterTest {
             .map { it.withPlaceholderInputs() }
             .toSet()
 
-        assertEquals(
-          "Targets mismatch for brush resource $resName coat $i",
-          originalTargets,
-          roundTrippedTargets,
-        )
+        assertWithMessage("Targets mismatch for brush resource $resName coat $i")
+          .that(roundTrippedTargets)
+          .isEqualTo(originalTargets)
 
-        assertEquals(
-          "Paint preferences mismatch for brush resource $resName coat $i",
-          originalCoat.paintPreferences,
-          roundTrippedCoat.paintPreferences,
-        )
+        assertWithMessage("Paint preferences mismatch for brush resource $resName coat $i")
+          .that(roundTrippedCoat.paintPreferences)
+          .isEqualTo(originalCoat.paintPreferences)
       }
     }
   }
@@ -229,9 +221,11 @@ class BrushGraphConverterTest {
         val data = it.data
         data is NodeData.Behavior && data.node is TargetNode
       }
-    assertEquals(2, targetNodes.size)
-    assertTrue(targetNodes.any { (it.data as NodeData.Behavior).developerComment == "Comment A" })
-    assertTrue(targetNodes.any { (it.data as NodeData.Behavior).developerComment == "Comment B" })
+    assertThat(targetNodes).hasSize(2)
+    assertThat(targetNodes.map { (it.data as NodeData.Behavior).developerComment })
+      .contains("Comment A")
+    assertThat(targetNodes.map { (it.data as NodeData.Behavior).developerComment })
+      .contains("Comment B")
   }
 
   @Test
@@ -248,6 +242,7 @@ class BrushGraphConverterTest {
         .map { it.data }
         .filterIsInstance<NodeData.Behavior>()
         .first { it.node is TargetNode }
-    assertEquals(listOf(BehaviorNodeDefaults.PLACEHOLDER_VALUE_NODE), storedTarget.node.inputs)
+    assertThat(storedTarget.node.inputs)
+      .containsExactly(BehaviorNodeDefaults.PLACEHOLDER_VALUE_NODE)
   }
 }

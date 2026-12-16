@@ -19,10 +19,10 @@ package com.example.cahier.core.data
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
-import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
 
@@ -49,7 +49,7 @@ class NoteDaoTest {
     val note = Note(id = 1, title = "Test Note", text = "This is a test.")
     noteDao.addNote(note)
     val allNotes = noteDao.getAllNotes().first()
-    assertEquals(allNotes[0], note)
+    assertThat(allNotes[0]).isEqualTo(note)
   }
 
   @Test
@@ -60,7 +60,7 @@ class NoteDaoTest {
     val updatedNote = Note(id = 1, title = "Updated Title")
     noteDao.updateNote(updatedNote)
     val retrievedNote = noteDao.getNote(1).first()
-    assertEquals(retrievedNote?.title, "Updated Title")
+    assertThat(retrievedNote?.title).isEqualTo("Updated Title")
   }
 
   @Test
@@ -70,6 +70,6 @@ class NoteDaoTest {
     noteDao.addNote(note)
     noteDao.deleteNote(note)
     val allNotes = noteDao.getAllNotes().first()
-    assertEquals(0, allNotes.size)
+    assertThat(allNotes).isEmpty()
   }
 }

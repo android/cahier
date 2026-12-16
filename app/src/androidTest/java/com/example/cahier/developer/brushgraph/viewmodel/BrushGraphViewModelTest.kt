@@ -38,6 +38,7 @@ import com.example.cahier.developer.brushgraph.data.GraphEdge
 import com.example.cahier.developer.brushgraph.data.GraphNode
 import com.example.cahier.developer.brushgraph.data.GraphPoint
 import com.example.cahier.developer.brushgraph.data.NodeData
+import com.google.common.truth.Truth.assertThat
 import java.io.ByteArrayOutputStream
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -52,10 +53,6 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -99,27 +96,27 @@ class BrushGraphViewModelTest {
   fun initialState_isCorrect() = testScope.runTest {
     val state = viewModel.uiState.first()
     val defaultGraph = repository.createDefaultGraph()
-    assertEquals(defaultGraph.nodes.size, state.graph.nodes.size)
-    assertEquals(defaultGraph.edges.size, state.graph.edges.size)
+    assertThat(state.graph.nodes).hasSize(defaultGraph.nodes.size)
+    assertThat(state.graph.edges).hasSize(defaultGraph.edges.size)
 
     val expectedTypes = defaultGraph.nodes.map { it.data::class }.toSet()
     val actualTypes = state.graph.nodes.map { it.data::class }.toSet()
-    assertEquals(expectedTypes, actualTypes)
+    assertThat(actualTypes).isEqualTo(expectedTypes)
 
-    assertFalse(state.isSelectionMode)
-    assertTrue(state.selectedNodeIds.isEmpty())
-    assertNull(state.selectedNodeId)
-    assertNull(state.selectedEdge)
-    assertNull(state.activeEdgeSourceId)
-    assertNull(state.detachedEdge)
+    assertThat(state.isSelectionMode).isFalse()
+    assertThat(state.selectedNodeIds).isEmpty()
+    assertThat(state.selectedNodeId).isNull()
+    assertThat(state.selectedEdge).isNull()
+    assertThat(state.activeEdgeSourceId).isNull()
+    assertThat(state.detachedEdge).isNull()
 
-    assertFalse(state.isErrorPaneOpen)
-    assertFalse(state.textFieldsLocked)
-    assertFalse(state.isDarkCanvas)
-    assertTrue(state.isPreviewExpanded)
-    assertTrue(state.testAutoUpdateStrokes)
+    assertThat(state.isErrorPaneOpen).isFalse()
+    assertThat(state.textFieldsLocked).isFalse()
+    assertThat(state.isDarkCanvas).isFalse()
+    assertThat(state.isPreviewExpanded).isTrue()
+    assertThat(state.testAutoUpdateStrokes).isTrue()
 
-    assertTrue(state.graphIssues.isEmpty())
+    assertThat(state.graphIssues).isEmpty()
   }
 
   @Test
@@ -131,8 +128,8 @@ class BrushGraphViewModelTest {
     testScope.advanceUntilIdle()
 
     val state = viewModel.uiState.first()
-    assertEquals(nodeId, state.selectedNodeId)
-    assertTrue(state.graph.nodes.any { it.id == nodeId })
+    assertThat(state.selectedNodeId).isEqualTo(nodeId)
+    assertThat(state.graph.nodes.map { it.id }).contains(nodeId)
   }
 
   @Test
@@ -147,8 +144,8 @@ class BrushGraphViewModelTest {
     viewModel.enterSelectionMode(nodeId)
 
     val state = viewModel.uiState.first()
-    assertTrue(state.isSelectionMode)
-    assertEquals(setOf(nodeId), state.selectedNodeIds)
+    assertThat(state.isSelectionMode).isTrue()
+    assertThat(state.selectedNodeIds).containsExactly(nodeId)
   }
 
   @Test
@@ -165,8 +162,8 @@ class BrushGraphViewModelTest {
     viewModel.toggleNodeSelection(nodeId)
 
     val state = viewModel.uiState.first()
-    assertFalse(state.isSelectionMode)
-    assertTrue(state.selectedNodeIds.isEmpty())
+    assertThat(state.isSelectionMode).isFalse()
+    assertThat(state.selectedNodeIds).isEmpty()
   }
 
   @Test
@@ -181,12 +178,12 @@ class BrushGraphViewModelTest {
     viewModel.onNodeClick(nodeId)
 
     var state = viewModel.uiState.first()
-    assertEquals(nodeId, state.selectedNodeId)
+    assertThat(state.selectedNodeId).isEqualTo(nodeId)
 
     viewModel.onNodeClick(nodeId)
 
     state = viewModel.uiState.first()
-    assertNull(state.selectedNodeId)
+    assertThat(state.selectedNodeId).isNull()
   }
 
   @Test
@@ -203,9 +200,9 @@ class BrushGraphViewModelTest {
     viewModel.dismissPanes()
 
     val state = viewModel.uiState.first()
-    assertNull(state.selectedNodeId)
-    assertNull(state.selectedEdge)
-    assertFalse(state.isErrorPaneOpen)
+    assertThat(state.selectedNodeId).isNull()
+    assertThat(state.selectedEdge).isNull()
+    assertThat(state.isErrorPaneOpen).isFalse()
   }
 
   @Test
@@ -228,7 +225,7 @@ class BrushGraphViewModelTest {
     viewModel.selectAllNodes()
 
     val state = viewModel.uiState.first()
-    assertEquals(setOf(node1, node2), state.selectedNodeIds)
+    assertThat(state.selectedNodeIds).containsExactly(node1, node2)
   }
 
   @Test
@@ -241,13 +238,13 @@ class BrushGraphViewModelTest {
     testScope.advanceUntilIdle()
 
     viewModel.enterSelectionMode(nodeId)
-    assertTrue(viewModel.uiState.first().isSelectionMode)
+    assertThat(viewModel.uiState.first().isSelectionMode).isTrue()
 
     viewModel.exitSelectionMode()
 
     val state = viewModel.uiState.first()
-    assertFalse(state.isSelectionMode)
-    assertTrue(state.selectedNodeIds.isEmpty())
+    assertThat(state.isSelectionMode).isFalse()
+    assertThat(state.selectedNodeIds).isEmpty()
   }
 
   @Test
@@ -257,103 +254,103 @@ class BrushGraphViewModelTest {
     viewModel.onEdgeClick(edge)
 
     var state = viewModel.uiState.first()
-    assertEquals(edge, state.selectedEdge)
+    assertThat(state.selectedEdge).isEqualTo(edge)
 
     viewModel.onEdgeClick(edge)
 
     state = viewModel.uiState.first()
-    assertNull(state.selectedEdge)
+    assertThat(state.selectedEdge).isNull()
   }
 
   @Test
   fun toggleErrorPane_togglesState() = testScope.runTest {
-    assertFalse(viewModel.uiState.first().isErrorPaneOpen)
+    assertThat(viewModel.uiState.first().isErrorPaneOpen).isFalse()
 
     viewModel.toggleErrorPane()
-    assertTrue(viewModel.uiState.first().isErrorPaneOpen)
+    assertThat(viewModel.uiState.first().isErrorPaneOpen).isTrue()
 
     viewModel.toggleErrorPane()
-    assertFalse(viewModel.uiState.first().isErrorPaneOpen)
+    assertThat(viewModel.uiState.first().isErrorPaneOpen).isFalse()
   }
 
   @Test
   fun updateTestBrushColor_updatesState() = testScope.runTest {
     val color = Color.Green
     viewModel.updateTestBrushColor(color)
-    assertEquals(color, viewModel.uiState.first().testBrushColor)
+    assertThat(viewModel.uiState.first().testBrushColor).isEqualTo(color)
   }
 
   @Test
   fun updateTestBrushSize_updatesState() = testScope.runTest {
     val size = 15f
     viewModel.updateTestBrushSize(size)
-    assertEquals(size, viewModel.uiState.first().testBrushSize, 0.01f)
+    assertThat(viewModel.uiState.first().testBrushSize).isWithin(0.01f).of(size)
   }
 
   @Test
   fun setTestAutoUpdateStrokes_updatesState() = testScope.runTest {
-    assertTrue(viewModel.uiState.first().testAutoUpdateStrokes)
+    assertThat(viewModel.uiState.first().testAutoUpdateStrokes).isTrue()
 
     viewModel.setTestAutoUpdateStrokes(false)
-    assertFalse(viewModel.uiState.first().testAutoUpdateStrokes)
+    assertThat(viewModel.uiState.first().testAutoUpdateStrokes).isFalse()
   }
 
   @Test
   fun updateZoom_updatesState() = testScope.runTest {
     val zoom = 2f
     viewModel.updateZoom(zoom)
-    assertEquals(zoom, viewModel.uiState.first().zoom, 0.01f)
+    assertThat(viewModel.uiState.first().zoom).isWithin(0.01f).of(zoom)
   }
 
   @Test
   fun updateOffset_updatesState() = testScope.runTest {
     val offset = GraphPoint(10f, 20f)
     viewModel.updateOffset(offset)
-    assertEquals(offset, viewModel.uiState.first().offset)
+    assertThat(viewModel.uiState.first().offset).isEqualTo(offset)
   }
 
   @Test
   fun toggleTextFieldsLocked_updatesState() = testScope.runTest {
-    assertFalse(viewModel.uiState.first().textFieldsLocked)
+    assertThat(viewModel.uiState.first().textFieldsLocked).isFalse()
 
     viewModel.toggleTextFieldsLocked()
-    assertTrue(viewModel.uiState.first().textFieldsLocked)
+    assertThat(viewModel.uiState.first().textFieldsLocked).isTrue()
   }
 
   @Test
   fun toggleCanvasTheme_updatesState() = testScope.runTest {
-    assertFalse(viewModel.uiState.first().isDarkCanvas)
+    assertThat(viewModel.uiState.first().isDarkCanvas).isFalse()
 
     viewModel.toggleCanvasTheme()
-    assertTrue(viewModel.uiState.first().isDarkCanvas)
+    assertThat(viewModel.uiState.first().isDarkCanvas).isTrue()
   }
 
   @Test
   fun togglePreviewExpanded_updatesState() = testScope.runTest {
-    assertTrue(viewModel.uiState.first().isPreviewExpanded)
+    assertThat(viewModel.uiState.first().isPreviewExpanded).isTrue()
 
     viewModel.togglePreviewExpanded()
-    assertFalse(viewModel.uiState.first().isPreviewExpanded)
+    assertThat(viewModel.uiState.first().isPreviewExpanded).isFalse()
   }
 
   @Test
   fun startTutorial_callsTutorialManager() = testScope.runTest {
     viewModel.startTutorial()
-    assertEquals(0, viewModel.currentStepIndex)
+    assertThat(viewModel.currentStepIndex).isEqualTo(0)
 
     viewModel.advanceTutorial()
-    assertEquals(1, viewModel.currentStepIndex)
+    assertThat(viewModel.currentStepIndex).isEqualTo(1)
 
     viewModel.startTutorial()
-    assertEquals(0, viewModel.currentStepIndex)
+    assertThat(viewModel.currentStepIndex).isEqualTo(0)
   }
 
   @Test
   fun startTutorialSandbox_updatesState() = testScope.runTest {
-    assertFalse(viewModel.isTutorialSandboxMode)
+    assertThat(viewModel.isTutorialSandboxMode).isFalse()
 
     viewModel.startTutorialSandbox()
-    assertTrue(viewModel.isTutorialSandboxMode)
+    assertThat(viewModel.isTutorialSandboxMode).isTrue()
   }
 
   @Test
@@ -362,8 +359,8 @@ class BrushGraphViewModelTest {
     val initialStep = viewModel.currentStepIndex
 
     val advanced = viewModel.advanceTutorial()
-    assertTrue(advanced)
-    assertEquals(initialStep + 1, viewModel.currentStepIndex)
+    assertThat(advanced).isTrue()
+    assertThat(viewModel.currentStepIndex).isEqualTo(initialStep + 1)
   }
 
   @Test
@@ -373,16 +370,16 @@ class BrushGraphViewModelTest {
     val stepAfterAdvance = viewModel.currentStepIndex
 
     viewModel.regressTutorial()
-    assertEquals(stepAfterAdvance - 1, viewModel.currentStepIndex)
+    assertThat(viewModel.currentStepIndex).isEqualTo(stepAfterAdvance - 1)
   }
 
   @Test
   fun endTutorialSandbox_updatesState() = testScope.runTest {
     viewModel.startTutorialSandbox()
-    assertTrue(viewModel.isTutorialSandboxMode)
+    assertThat(viewModel.isTutorialSandboxMode).isTrue()
 
     viewModel.endTutorialSandbox(keepChanges = false)
-    assertFalse(viewModel.isTutorialSandboxMode)
+    assertThat(viewModel.isTutorialSandboxMode).isFalse()
   }
 
   @Test
@@ -394,7 +391,7 @@ class BrushGraphViewModelTest {
     testScope.advanceUntilIdle()
 
     val savedBrushes = fakeDao.getAllCustomBrushes().first()
-    assertTrue(savedBrushes.any { it.name == brushName })
+    assertThat(savedBrushes.map { it.name }).contains(brushName)
   }
 
   @Test
@@ -408,8 +405,8 @@ class BrushGraphViewModelTest {
     testScope.advanceUntilIdle()
 
     val savedBrush = fakeDao.getAllCustomBrushes().first().single()
-    assertEquals("existing-id", savedBrush.id)
-    assertTrue(savedBrush.brushBytes.isNotEmpty())
+    assertThat(savedBrush.id).isEqualTo("existing-id")
+    assertThat(savedBrush.brushBytes).isNotEmpty()
   }
 
   @Test
@@ -422,7 +419,7 @@ class BrushGraphViewModelTest {
     testScope.advanceUntilIdle()
 
     val savedBrushes = fakeDao.getAllCustomBrushes().first()
-    assertEquals(listOf("kept-id"), savedBrushes.map { it.id })
+    assertThat(savedBrushes.map { it.id }).containsExactly("kept-id")
   }
 
   @Test
@@ -436,7 +433,7 @@ class BrushGraphViewModelTest {
 
     testScope.advanceUntilIdle()
 
-    assertEquals(StockBrushes.dashedLine(), repository.getBrushFamily())
+    assertThat(repository.getBrushFamily()).isEqualTo(StockBrushes.dashedLine())
   }
 
   @Test
@@ -454,7 +451,7 @@ class BrushGraphViewModelTest {
 
     testScope.advanceUntilIdle()
 
-    assertTrue("test-texture" in viewModel.uiState.value.allTextureIds)
+    assertThat(viewModel.uiState.value.allTextureIds).contains("test-texture")
   }
 
   @Test
@@ -463,7 +460,7 @@ class BrushGraphViewModelTest {
 
     testScope.advanceUntilIdle()
 
-    assertTrue("uploaded-texture" in viewModel.uiState.value.allTextureIds)
+    assertThat(viewModel.uiState.value.allTextureIds).contains("uploaded-texture")
   }
 
   @Test
@@ -476,16 +473,16 @@ class BrushGraphViewModelTest {
 
     testScope.advanceUntilIdle()
 
-    assertEquals(graphBefore, viewModel.uiState.value.graph)
+    assertThat(viewModel.uiState.value.graph).isEqualTo(graphBefore)
     val errorMessage = DisplayText.Resource(R.string.bg_err_load, listOf("testBrush"))
-    assertTrue(repository.graphIssues.value.any { it.displayMessage == errorMessage })
+    assertThat(repository.graphIssues.value.map { it.displayMessage }).contains(errorMessage)
   }
 
   @Test
   fun presetBrushes_emitsPresets() = testScope.runTest {
     val presetBrushes = viewModel.presetBrushes.first { it.isNotEmpty() }
 
-    assertEquals("Calligraphy", presetBrushes.first().id)
+    assertThat(presetBrushes.first().id).isEqualTo("Calligraphy")
   }
 
   @Test
@@ -508,13 +505,13 @@ class BrushGraphViewModelTest {
 
     // Run the main dispatcher only. The presets are still missing, so they were not decoded there.
     testScope.advanceUntilIdle()
-    assertTrue(viewModelWithIoDispatcher.presetBrushes.value.isEmpty())
+    assertThat(viewModelWithIoDispatcher.presetBrushes.value).isEmpty()
 
     // Run the IO dispatcher, and then the main dispatcher, which delivers the result. Now the
     // presets are there, so they were decoded on the IO dispatcher.
     ioDispatcher.scheduler.advanceUntilIdle()
     testScope.advanceUntilIdle()
-    assertEquals("Calligraphy", viewModelWithIoDispatcher.presetBrushes.value.first().id)
+    assertThat(viewModelWithIoDispatcher.presetBrushes.value.first().id).isEqualTo("Calligraphy")
     collectJob.cancel()
   }
 
@@ -523,7 +520,7 @@ class BrushGraphViewModelTest {
     val nodeId = viewModel.addFamilyNode()
     testScope.advanceUntilIdle()
     val node = viewModel.uiState.first().graph.nodes.find { it.id == nodeId }!!
-    assertTrue(node.data is NodeData.Family)
+    assertThat(node.data).isInstanceOf(NodeData.Family::class.java)
   }
 
   @Test
@@ -531,7 +528,7 @@ class BrushGraphViewModelTest {
     val nodeId = viewModel.addCoatNode()
     testScope.advanceUntilIdle()
     val node = viewModel.uiState.first().graph.nodes.find { it.id == nodeId }!!
-    assertTrue(node.data is NodeData.Coat)
+    assertThat(node.data).isInstanceOf(NodeData.Coat::class.java)
   }
 
   @Test
@@ -539,7 +536,7 @@ class BrushGraphViewModelTest {
     val nodeId = viewModel.addPaintNode()
     testScope.advanceUntilIdle()
     val node = viewModel.uiState.first().graph.nodes.find { it.id == nodeId }!!
-    assertTrue(node.data is NodeData.Paint)
+    assertThat(node.data).isInstanceOf(NodeData.Paint::class.java)
   }
 
   @Test
@@ -547,7 +544,7 @@ class BrushGraphViewModelTest {
     val nodeId = viewModel.addTipNode()
     testScope.advanceUntilIdle()
     val node = viewModel.uiState.first().graph.nodes.find { it.id == nodeId }!!
-    assertTrue(node.data is NodeData.Tip)
+    assertThat(node.data).isInstanceOf(NodeData.Tip::class.java)
   }
 
   @Test
@@ -555,7 +552,7 @@ class BrushGraphViewModelTest {
     val nodeId = viewModel.addColorFunctionNode()
     testScope.advanceUntilIdle()
     val node = viewModel.uiState.first().graph.nodes.find { it.id == nodeId }!!
-    assertTrue(node.data is NodeData.ColorFunction)
+    assertThat(node.data).isInstanceOf(NodeData.ColorFunction::class.java)
   }
 
   @Test
@@ -563,7 +560,7 @@ class BrushGraphViewModelTest {
     val nodeId = viewModel.addTextureLayerNode()
     testScope.advanceUntilIdle()
     val node = viewModel.uiState.first().graph.nodes.find { it.id == nodeId }!!
-    assertTrue(node.data is NodeData.TextureLayer)
+    assertThat(node.data).isInstanceOf(NodeData.TextureLayer::class.java)
   }
 
   @Test
@@ -571,7 +568,7 @@ class BrushGraphViewModelTest {
     val nodeId = viewModel.addBehaviorNode()
     testScope.advanceUntilIdle()
     val node = viewModel.uiState.first().graph.nodes.find { it.id == nodeId }!!
-    assertTrue(node.data is NodeData.Behavior)
+    assertThat(node.data).isInstanceOf(NodeData.Behavior::class.java)
   }
 
   @Test
@@ -593,14 +590,14 @@ class BrushGraphViewModelTest {
     testScope.advanceUntilIdle()
 
     viewModel.onEdgeClick(edge)
-    assertEquals(edge, viewModel.uiState.first().selectedEdge)
+    assertThat(viewModel.uiState.first().selectedEdge).isEqualTo(edge)
 
     viewModel.deleteEdge(edge)
     testScope.advanceUntilIdle()
 
     val state = viewModel.uiState.first()
-    assertNull(state.selectedEdge)
-    assertFalse(state.graph.edges.contains(edge))
+    assertThat(state.selectedEdge).isNull()
+    assertThat(state.graph.edges).doesNotContain(edge)
   }
 
   @Test
@@ -624,18 +621,19 @@ class BrushGraphViewModelTest {
     testScope.advanceUntilIdle()
 
     viewModel.detachEdge(oldEdge)
-    assertEquals(oldEdge, viewModel.uiState.first().detachedEdge)
+    assertThat(viewModel.uiState.first().detachedEdge).isEqualTo(oldEdge)
 
     viewModel.finalizeEdgeEdit(oldEdge, node1, node3, "color")
     testScope.advanceUntilIdle()
 
     val state = viewModel.uiState.first()
-    assertNull(state.detachedEdge)
-    assertTrue(
-      state.graph.edges.any {
-        it.fromNodeId == node1 && it.toNodeId == node3 && it.toPortId == "color"
-      }
-    )
+    assertThat(state.detachedEdge).isNull()
+    assertThat(
+        state.graph.edges.any {
+          it.fromNodeId == node1 && it.toNodeId == node3 && it.toPortId == "color"
+        }
+      )
+      .isTrue()
   }
 
   @Test
@@ -645,7 +643,7 @@ class BrushGraphViewModelTest {
     viewModel.detachEdge(edge)
 
     val state = viewModel.uiState.first()
-    assertEquals(edge, state.detachedEdge)
+    assertThat(state.detachedEdge).isEqualTo(edge)
   }
 
   @Test
@@ -665,12 +663,13 @@ class BrushGraphViewModelTest {
     testScope.advanceUntilIdle()
 
     val state = viewModel.uiState.first()
-    assertTrue(state.graph.nodes.any { it.id == newNodeId })
-    assertTrue(
-      state.graph.edges.any {
-        it.fromNodeId == newNodeId && it.toNodeId == targetNodeId && it.toPortId == targetPortId
-      }
-    )
+    assertThat(state.graph.nodes.map { it.id }).contains(newNodeId)
+    assertThat(
+        state.graph.edges.any {
+          it.fromNodeId == newNodeId && it.toNodeId == targetNodeId && it.toPortId == targetPortId
+        }
+      )
+      .isTrue()
   }
 
   @Test
@@ -678,10 +677,10 @@ class BrushGraphViewModelTest {
     viewModel.strokeList.add(
       Stroke(Brush(StockBrushes.marker(), 1f, 1f), ImmutableStrokeInputBatch.EMPTY)
     )
-    assertFalse(viewModel.strokeList.isEmpty())
+    assertThat(viewModel.strokeList).isNotEmpty()
 
     viewModel.clearStrokes()
-    assertTrue(viewModel.strokeList.isEmpty())
+    assertThat(viewModel.strokeList).isEmpty()
   }
 
   @Test
@@ -691,7 +690,7 @@ class BrushGraphViewModelTest {
 
     testScope.advanceUntilIdle()
 
-    assertEquals(color, viewModel.getBrushColor())
+    assertThat(viewModel.getBrushColor()).isEqualTo(color)
   }
 
   @Test
@@ -699,6 +698,6 @@ class BrushGraphViewModelTest {
     viewModel.updateAllTextureIds()
 
     val state = viewModel.uiState.first()
-    assertEquals(mockTextureStore.getAllIds(), state.allTextureIds)
+    assertThat(state.allTextureIds).isEqualTo(mockTextureStore.getAllIds())
   }
 }

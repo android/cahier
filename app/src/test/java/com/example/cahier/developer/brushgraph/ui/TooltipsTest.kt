@@ -35,8 +35,9 @@ import androidx.ink.brush.behavior.TargetNode.Target
 import com.example.cahier.R
 import com.example.cahier.developer.brushgraph.data.BehaviorNodeDefaults
 import com.example.cahier.developer.brushgraph.data.NodeData
+import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
 import java.lang.reflect.Modifier
-import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -59,9 +60,9 @@ class TooltipsTest {
     assertAllTooltipsUnique(allStaticInstances<T>(), getTooltip)
 
   private fun <T> assertAllTooltipsUnique(values: List<T>, getTooltip: (T) -> Int) {
-    assertTrue("Expected at least one value to check", values.isNotEmpty())
+    assertThat(values).isNotEmpty()
     val duplicates = values.groupBy(getTooltip).filterValues { it.size > 1 }
-    assertTrue("Duplicate tooltips found: $duplicates", duplicates.isEmpty())
+    assertWithMessage("Duplicate tooltips found").that(duplicates).isEmpty()
   }
 
   @Test

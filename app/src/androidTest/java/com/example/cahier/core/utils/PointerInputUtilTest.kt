@@ -26,10 +26,9 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.google.common.truth.Truth.assertWithMessage
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -64,8 +63,10 @@ class PointerInputUtilTest {
 
     composeTestRule.onNodeWithTag("root").performClick()
 
-    assertTrue("Top box should have been clicked", topBoxWasClicked)
-    assertTrue("Bottom box should have received the fallthrough click", bottomBoxWasClicked)
+    assertWithMessage("Top box should have been clicked").that(topBoxWasClicked).isTrue()
+    assertWithMessage("Bottom box should have received the fallthrough click")
+      .that(bottomBoxWasClicked)
+      .isTrue()
   }
 
   @Test
@@ -92,7 +93,9 @@ class PointerInputUtilTest {
 
     composeTestRule.onNodeWithTag("root").performClick()
 
-    assertTrue("Top box should have been clicked", topBoxWasClicked)
-    assertFalse("Bottom box should NOT have received the click", bottomBoxWasClicked)
+    assertWithMessage("Top box should have been clicked").that(topBoxWasClicked).isTrue()
+    assertWithMessage("Bottom box should NOT have received the click")
+      .that(bottomBoxWasClicked)
+      .isFalse()
   }
 }

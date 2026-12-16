@@ -30,7 +30,6 @@ import androidx.ink.brush.behavior.SourceNode
 import androidx.ink.brush.behavior.TargetNode
 import com.example.cahier.R
 import com.google.common.truth.Truth.assertThat
-import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -49,9 +48,9 @@ class GraphDataModelTest {
     val graph = BrushGraph(nodes = listOf(node))
     val ports = node.getVisiblePorts(graph)
 
-    assertEquals(1, ports.size)
-    assertEquals("add_input", ports[0].id)
-    assertEquals(DisplayText.Resource(R.string.bg_port_input), ports[0].label)
+    assertThat(ports).hasSize(1)
+    assertThat(ports[0].id).isEqualTo("add_input")
+    assertThat(ports[0].label).isEqualTo(DisplayText.Resource(R.string.bg_port_input))
   }
 
   @Test
@@ -74,12 +73,12 @@ class GraphDataModelTest {
     val graph = BrushGraph(nodes = listOf(node, sourceNode), edges = listOf(edge))
     val ports = node.getVisiblePorts(graph)
 
-    assertEquals(2, ports.size)
-    assertEquals(DisplayText.Resource(R.string.bg_port_input), ports[0].label)
-    assertEquals(false, ports[0].isAddPort)
+    assertThat(ports).hasSize(2)
+    assertThat(ports[0].label).isEqualTo(DisplayText.Resource(R.string.bg_port_input))
+    assertThat(ports[0].isAddPort).isFalse()
 
-    assertEquals(DisplayText.Resource(R.string.bg_port_input), ports[1].label)
-    assertEquals(true, ports[1].isAddPort)
+    assertThat(ports[1].label).isEqualTo(DisplayText.Resource(R.string.bg_port_input))
+    assertThat(ports[1].isAddPort).isTrue()
   }
 
   @Test
@@ -100,9 +99,9 @@ class GraphDataModelTest {
     val graph = BrushGraph(nodes = listOf(node))
     val ports = node.getVisiblePorts(graph)
 
-    assertEquals(1, ports.size)
-    assertEquals("add_input", ports[0].id)
-    assertEquals(DisplayText.Resource(R.string.bg_port_input), ports[0].label)
+    assertThat(ports).hasSize(1)
+    assertThat(ports[0].id).isEqualTo("add_input")
+    assertThat(ports[0].label).isEqualTo(DisplayText.Resource(R.string.bg_port_input))
   }
 
   @Test
@@ -130,13 +129,13 @@ class GraphDataModelTest {
     val graph = BrushGraph(nodes = listOf(node, sourceNode), edges = listOf(edge))
     val ports = node.getVisiblePorts(graph)
 
-    assertEquals(3, ports.size)
-    assertEquals("input_0", ports[0].id)
-    assertEquals(DisplayText.Literal("A"), ports[0].label)
-    assertEquals("input_1", ports[1].id)
-    assertEquals(DisplayText.Literal("B"), ports[1].label)
-    assertEquals("add_input", ports[2].id)
-    assertEquals(DisplayText.Resource(R.string.bg_port_input), ports[2].label)
+    assertThat(ports).hasSize(3)
+    assertThat(ports[0].id).isEqualTo("input_0")
+    assertThat(ports[0].label).isEqualTo(DisplayText.Literal("A"))
+    assertThat(ports[1].id).isEqualTo("input_1")
+    assertThat(ports[1].label).isEqualTo(DisplayText.Literal("B"))
+    assertThat(ports[2].id).isEqualTo("add_input")
+    assertThat(ports[2].label).isEqualTo(DisplayText.Resource(R.string.bg_port_input))
   }
 
   @Test
@@ -150,9 +149,9 @@ class GraphDataModelTest {
     val graph = BrushGraph(nodes = listOf(node))
     val ports = node.getVisiblePorts(graph)
 
-    assertEquals(1, ports.size)
-    assertEquals("add_input", ports[0].id)
-    assertEquals(DisplayText.Resource(R.string.bg_port_input), ports[0].label)
+    assertThat(ports).hasSize(1)
+    assertThat(ports[0].id).isEqualTo("add_input")
+    assertThat(ports[0].label).isEqualTo(DisplayText.Resource(R.string.bg_port_input))
   }
 
   @Test
@@ -182,13 +181,13 @@ class GraphDataModelTest {
       BrushGraph(nodes = listOf(node, sourceNode1, sourceNode2), edges = listOf(edge1, edge2))
     val ports = node.getVisiblePorts(graph)
 
-    assertEquals(3, ports.size)
-    assertEquals("angle_0", ports[0].id)
-    assertEquals(DisplayText.Resource(R.string.bg_port_angle), ports[0].label)
-    assertEquals("mag_0", ports[1].id)
-    assertEquals(DisplayText.Resource(R.string.bg_port_mag), ports[1].label)
-    assertEquals("add_input", ports[2].id)
-    assertEquals(DisplayText.Resource(R.string.bg_port_input), ports[2].label)
+    assertThat(ports).hasSize(3)
+    assertThat(ports[0].id).isEqualTo("angle_0")
+    assertThat(ports[0].label).isEqualTo(DisplayText.Resource(R.string.bg_port_angle))
+    assertThat(ports[1].id).isEqualTo("mag_0")
+    assertThat(ports[1].label).isEqualTo(DisplayText.Resource(R.string.bg_port_mag))
+    assertThat(ports[2].id).isEqualTo("add_input")
+    assertThat(ports[2].label).isEqualTo(DisplayText.Resource(R.string.bg_port_input))
   }
 
   @Test
@@ -197,11 +196,11 @@ class GraphDataModelTest {
     val graph = BrushGraph(nodes = listOf(node))
     val ports = node.getVisiblePorts(graph)
 
-    assertEquals(2, ports.size)
-    assertEquals("add_texture", ports[0].id)
-    assertEquals(DisplayText.Resource(R.string.bg_port_texture), ports[0].label)
-    assertEquals("add_color", ports[1].id)
-    assertEquals(DisplayText.Resource(R.string.bg_port_color), ports[1].label)
+    assertThat(ports).hasSize(2)
+    assertThat(ports[0].id).isEqualTo("add_texture")
+    assertThat(ports[0].label).isEqualTo(DisplayText.Resource(R.string.bg_port_texture))
+    assertThat(ports[1].id).isEqualTo("add_color")
+    assertThat(ports[1].label).isEqualTo(DisplayText.Resource(R.string.bg_port_color))
   }
 
   @Test
@@ -226,11 +225,11 @@ class GraphDataModelTest {
       BrushGraph(nodes = listOf(node, textureNode, colorNode), edges = listOf(edge1, edge2))
     val ports = node.getVisiblePorts(graph)
 
-    assertEquals(4, ports.size)
-    assertEquals(DisplayText.Resource(R.string.bg_port_texture), ports[0].label)
-    assertEquals(DisplayText.Resource(R.string.bg_port_texture), ports[1].label)
-    assertEquals(DisplayText.Resource(R.string.bg_port_color), ports[2].label)
-    assertEquals(DisplayText.Resource(R.string.bg_port_color), ports[3].label)
+    assertThat(ports).hasSize(4)
+    assertThat(ports[0].label).isEqualTo(DisplayText.Resource(R.string.bg_port_texture))
+    assertThat(ports[1].label).isEqualTo(DisplayText.Resource(R.string.bg_port_texture))
+    assertThat(ports[2].label).isEqualTo(DisplayText.Resource(R.string.bg_port_color))
+    assertThat(ports[3].label).isEqualTo(DisplayText.Resource(R.string.bg_port_color))
   }
 
   @Test
@@ -258,19 +257,19 @@ class GraphDataModelTest {
     val (finalNewData, finalEdges) =
       preserveEdgesOnTypeChange(targetNodeId, oldData, newData, edges)
 
-    assertEquals(3, finalEdges.size)
+    assertThat(finalEdges).hasSize(3)
 
     val e1 = finalEdges.find { it.fromNodeId == sourceId1 }!!
     val behaviorData = finalNewData as NodeData.Behavior
-    assertEquals(behaviorData.inputPortIds[0], e1.toPortId)
+    assertThat(e1.toPortId).isEqualTo(behaviorData.inputPortIds[0])
 
     val e2 = finalEdges.find { it.fromNodeId == sourceId2 }!!
-    assertEquals(behaviorData.inputPortIds[1], e2.toPortId)
+    assertThat(e2.toPortId).isEqualTo(behaviorData.inputPortIds[1])
 
     val e3 = finalEdges.find { it.fromNodeId == sourceId3 }!!
-    assertEquals(behaviorData.inputPortIds[2], e3.toPortId)
+    assertThat(e3.toPortId).isEqualTo(behaviorData.inputPortIds[2])
 
-    assertEquals(3, behaviorData.inputPortIds.size)
+    assertThat(behaviorData.inputPortIds).hasSize(3)
   }
 
   @Test
@@ -295,19 +294,19 @@ class GraphDataModelTest {
     val (finalNewData, finalEdges) =
       preserveEdgesOnTypeChange(targetNodeId, oldData, newData, edges)
 
-    assertEquals(3, finalEdges.size)
+    assertThat(finalEdges).hasSize(3)
 
     val behaviorData = finalNewData as NodeData.Behavior
     val e1 = finalEdges.find { it.fromNodeId == sourceId1 }!!
-    assertEquals(behaviorData.inputPortIds[0], e1.toPortId)
+    assertThat(e1.toPortId).isEqualTo(behaviorData.inputPortIds[0])
 
     val e2 = finalEdges.find { it.fromNodeId == sourceId2 }!!
-    assertEquals(behaviorData.inputPortIds[1], e2.toPortId)
+    assertThat(e2.toPortId).isEqualTo(behaviorData.inputPortIds[1])
 
     val e3 = finalEdges.find { it.fromNodeId == sourceId3 }!!
-    assertEquals(behaviorData.inputPortIds[2], e3.toPortId)
+    assertThat(e3.toPortId).isEqualTo(behaviorData.inputPortIds[2])
 
-    assertEquals(3, behaviorData.inputPortIds.size)
+    assertThat(behaviorData.inputPortIds).hasSize(3)
   }
 
   @Test
@@ -333,16 +332,16 @@ class GraphDataModelTest {
     val (finalNewData, finalEdges) =
       preserveEdgesOnTypeChange(targetNodeId, oldData, newData, edges)
 
-    assertEquals(2, finalEdges.size)
+    assertThat(finalEdges).hasSize(2)
 
     val behaviorData = finalNewData as NodeData.Behavior
     val e1 = finalEdges.find { it.fromNodeId == sourceId1 }!!
-    assertEquals(behaviorData.inputPortIds[0], e1.toPortId)
+    assertThat(e1.toPortId).isEqualTo(behaviorData.inputPortIds[0])
 
     val e2 = finalEdges.find { it.fromNodeId == sourceId2 }!!
-    assertEquals(behaviorData.inputPortIds[1], e2.toPortId)
+    assertThat(e2.toPortId).isEqualTo(behaviorData.inputPortIds[1])
 
-    assertEquals(2, behaviorData.inputPortIds.size)
+    assertThat(behaviorData.inputPortIds).hasSize(2)
   }
 
   @Test
@@ -368,16 +367,16 @@ class GraphDataModelTest {
     val (finalNewData, finalEdges) =
       preserveEdgesOnTypeChange(targetNodeId, oldData, newData, edges)
 
-    assertEquals(2, finalEdges.size)
+    assertThat(finalEdges).hasSize(2)
 
     val behaviorData = finalNewData as NodeData.Behavior
     val e1 = finalEdges.find { it.fromNodeId == sourceId1 }!!
-    assertEquals(behaviorData.inputPortIds[0], e1.toPortId)
+    assertThat(e1.toPortId).isEqualTo(behaviorData.inputPortIds[0])
 
     val e2 = finalEdges.find { it.fromNodeId == sourceId2 }!!
-    assertEquals(behaviorData.inputPortIds[1], e2.toPortId)
+    assertThat(e2.toPortId).isEqualTo(behaviorData.inputPortIds[1])
 
-    assertEquals(2, behaviorData.inputPortIds.size)
+    assertThat(behaviorData.inputPortIds).hasSize(2)
   }
 
   @Test
@@ -386,10 +385,10 @@ class GraphDataModelTest {
 
     val subtitles = node.data.subtitles()
 
-    assertEquals(1, subtitles.size)
+    assertThat(subtitles).hasSize(1)
     val subtitle = subtitles[0]
-    assert(subtitle is DisplayText.Literal)
-    assertEquals("1.50", (subtitle as DisplayText.Literal).text)
+    assertThat(subtitle).isInstanceOf(DisplayText.Literal::class.java)
+    assertThat((subtitle as DisplayText.Literal).text).isEqualTo("1.50")
   }
 
   @Test
@@ -404,7 +403,7 @@ class GraphDataModelTest {
           ),
       )
 
-    assertEquals(listOf(DisplayText.Literal("pencil")), node.data.subtitles(setOf(pencilA)))
+    assertThat(node.data.subtitles(setOf(pencilA))).containsExactly(DisplayText.Literal("pencil"))
   }
 
   @Test
@@ -420,10 +419,8 @@ class GraphDataModelTest {
           ),
       )
 
-    assertEquals(
-      listOf(DisplayText.Literal("pencil (085f)")),
-      node.data.subtitles(setOf(pencilA, pencilB)),
-    )
+    assertThat(node.data.subtitles(setOf(pencilA, pencilB)))
+      .containsExactly(DisplayText.Literal("pencil (085f)"))
   }
 
   @Test

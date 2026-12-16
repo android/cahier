@@ -21,16 +21,13 @@ import app.cash.turbine.test
 import com.example.cahier.core.data.FakeNotesRepository
 import com.example.cahier.core.data.Note
 import com.example.cahier.core.data.NoteType
+import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -63,9 +60,9 @@ class HomeScreenViewModelTest {
 
     viewModel.uiState.test {
       val state = awaitItem()
-      assertEquals(noteId, state.note.id)
-      assertEquals("Selected Note", state.note.title)
-      assertNotNull(state.strokes)
+      assertThat(state.note.id).isEqualTo(noteId)
+      assertThat(state.note.title).isEqualTo("Selected Note")
+      assertThat(state.strokes).isNotNull()
       cancelAndIgnoreRemainingEvents()
     }
   }
@@ -76,9 +73,9 @@ class HomeScreenViewModelTest {
     viewModel.addDrawingNote { id -> createdNoteId = id }
 
     val notes = notesRepository.getNotes()
-    assertEquals(1, notes.size)
-    assertEquals(NoteType.Drawing, notes.first().type)
-    assertEquals(createdNoteId, notes.first().id)
+    assertThat(notes).hasSize(1)
+    assertThat(notes.first().type).isEqualTo(NoteType.Drawing)
+    assertThat(notes.first().id).isEqualTo(createdNoteId)
   }
 
   @Test
@@ -88,7 +85,7 @@ class HomeScreenViewModelTest {
 
     viewModel.deleteNote(noteToDelete)
 
-    assertTrue(notesRepository.getNotes().isEmpty())
+    assertThat(notesRepository.getNotes()).isEmpty()
   }
 
   @Test
@@ -97,7 +94,7 @@ class HomeScreenViewModelTest {
     viewModel.toggleFavorite(noteId)
 
     notesRepository.getNoteStream(noteId).test {
-      assertTrue(awaitItem()!!.isFavorite)
+      assertThat(awaitItem()!!.isFavorite).isTrue()
       cancelAndIgnoreRemainingEvents()
     }
   }
@@ -110,7 +107,7 @@ class HomeScreenViewModelTest {
     viewModel.clearSelection()
 
     viewModel.uiState.test {
-      assertEquals(Note(), awaitItem().note)
+      assertThat(awaitItem().note).isEqualTo(Note())
       cancelAndIgnoreRemainingEvents()
     }
   }
@@ -119,17 +116,17 @@ class HomeScreenViewModelTest {
   fun selectNote_defersStrokeReloadWhileUnsubscribed() = runTest {
     val noteId = notesRepository.addNote(Note(title = "Drawing Note", type = NoteType.Drawing))
     viewModel.selectNote(noteId)
-    assertEquals(1, notesRepository.getNoteStrokesCallCount)
-    assertFalse(viewModel.uiState.value.isLoading)
+    assertThat(notesRepository.getNoteStrokesCallCount).isEqualTo(1)
+    assertThat(viewModel.uiState.value.isLoading).isFalse()
 
     notesRepository.updateNoteStrokes(noteId, emptyList(), "brush-1")
     notesRepository.updateNoteStrokes(noteId, emptyList(), "brush-2")
-    assertEquals(1, notesRepository.getNoteStrokesCallCount)
+    assertThat(notesRepository.getNoteStrokesCallCount).isEqualTo(1)
 
     viewModel.uiState.test {
       awaitItem()
       cancelAndIgnoreRemainingEvents()
     }
-    assertEquals(2, notesRepository.getNoteStrokesCallCount)
+    assertThat(notesRepository.getNoteStrokesCallCount).isEqualTo(2)
   }
 }

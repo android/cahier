@@ -43,6 +43,8 @@ import com.example.cahier.core.data.Note
 import com.example.cahier.core.navigation.DrawingCanvasDestination
 import com.example.cahier.core.utils.FileHelper
 import com.example.cahier.developer.brushdesigner.data.FakeCustomBrushDao
+import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import java.io.ByteArrayInputStream
@@ -59,12 +61,6 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotEquals
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertSame
-import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -132,22 +128,22 @@ class DrawingCanvasViewModelTest {
 
   @Test
   fun initial_state_is_correct() = runTest {
-    assertEquals("Drawing Test", viewModel.uiState.value.note.title)
-    assertEquals(EraserMode.OFF, viewModel.eraserMode.value)
-    assertFalse(viewModel.canUndo.value)
-    assertFalse(viewModel.canRedo.value)
+    assertThat(viewModel.uiState.value.note.title).isEqualTo("Drawing Test")
+    assertThat(viewModel.eraserMode.value).isEqualTo(EraserMode.OFF)
+    assertThat(viewModel.canUndo.value).isFalse()
+    assertThat(viewModel.canRedo.value).isFalse()
   }
 
   @Test
   fun setEraserMode_updates_eraserMode_state() = runTest {
     viewModel.setEraserMode(EraserMode.PARTIAL_STROKE)
-    assertEquals(EraserMode.PARTIAL_STROKE, viewModel.eraserMode.value)
+    assertThat(viewModel.eraserMode.value).isEqualTo(EraserMode.PARTIAL_STROKE)
 
     viewModel.setEraserMode(EraserMode.WHOLE_STROKE)
-    assertEquals(EraserMode.WHOLE_STROKE, viewModel.eraserMode.value)
+    assertThat(viewModel.eraserMode.value).isEqualTo(EraserMode.WHOLE_STROKE)
 
     viewModel.setEraserMode(EraserMode.OFF)
-    assertEquals(EraserMode.OFF, viewModel.eraserMode.value)
+    assertThat(viewModel.eraserMode.value).isEqualTo(EraserMode.OFF)
   }
 
   @Test
@@ -156,45 +152,45 @@ class DrawingCanvasViewModelTest {
     viewModel.changeBrushAndSize(StockBrushes.highlighter(), 20f)
 
     val newBrush = viewModel.getCurrentBrush()
-    assertNotEquals(initialBrush.family, newBrush.family)
-    assertEquals(StockBrushes.highlighter(), newBrush.family)
-    assertEquals(20f, newBrush.size, 0.01f)
-    assertTrue(newBrush.composeColor.alpha < 1.0f)
+    assertThat(newBrush.family).isNotEqualTo(initialBrush.family)
+    assertThat(newBrush.family).isEqualTo(StockBrushes.highlighter())
+    assertThat(newBrush.size).isWithin(0.01f).of(20f)
+    assertThat(newBrush.composeColor.alpha).isLessThan(1.0f)
   }
 
   @Test
   fun changeBrushColor_updates_selectedBrush_state() = runTest {
     viewModel.changeBrushColor(Color.Red)
-    assertEquals(Color.Red.value, viewModel.getCurrentBrush().composeColor.value)
+    assertThat(viewModel.getCurrentBrush().composeColor.value).isEqualTo(Color.Red.value)
   }
 
   @Test
   fun changeBrushColor_preserveAlpha_retains_custom_alpha() = runTest {
     val translucentBlue = Color(red = 0f, green = 0f, blue = 1f, alpha = 0.5f)
     viewModel.changeBrushColor(translucentBlue, preserveAlpha = true)
-    assertEquals(0.5f, viewModel.getCurrentBrush().composeColor.alpha, 0.01f)
+    assertThat(viewModel.getCurrentBrush().composeColor.alpha).isWithin(0.01f).of(0.5f)
 
     viewModel.changeBrush(StockBrushes.highlighter())
     val customHighlighterColor = Color(red = 1f, green = 0f, blue = 0f, alpha = 0.6f)
     viewModel.changeBrushColor(customHighlighterColor, preserveAlpha = true)
-    assertEquals(0.6f, viewModel.getCurrentBrush().composeColor.alpha, 0.01f)
+    assertThat(viewModel.getCurrentBrush().composeColor.alpha).isWithin(0.01f).of(0.6f)
   }
 
   @Test
   fun changeBrushSize_updates_selectedBrush_state() = runTest {
     viewModel.changeBrushSize(15f)
-    assertEquals(15f, viewModel.getCurrentBrush().size, 0.01f)
+    assertThat(viewModel.getCurrentBrush().size).isWithin(0.01f).of(15f)
   }
 
   @Test
   fun highlighter_brush_has_reduced_alpha() = runTest {
     viewModel.changeBrushAndSize(StockBrushes.highlighter(), 20f)
     val highlighterBrush = viewModel.getCurrentBrush()
-    assertTrue(highlighterBrush.composeColor.alpha < 1.0f)
+    assertThat(highlighterBrush.composeColor.alpha).isLessThan(1.0f)
 
     viewModel.changeBrushAndSize(StockBrushes.marker(), 10f)
     val markerBrush = viewModel.getCurrentBrush()
-    assertEquals(1.0f, markerBrush.composeColor.alpha, 0.01f)
+    assertThat(markerBrush.composeColor.alpha).isWithin(0.01f).of(1.0f)
   }
 
   @Test
@@ -204,21 +200,21 @@ class DrawingCanvasViewModelTest {
 
     viewModel.onStrokesFinished(listOf(stroke1))
 
-    assertTrue(viewModel.canUndo.value)
-    assertFalse(viewModel.canRedo.value)
-    assertEquals(1, viewModel.uiState.value.strokes.size)
+    assertThat(viewModel.canUndo.value).isTrue()
+    assertThat(viewModel.canRedo.value).isFalse()
+    assertThat(viewModel.uiState.value.strokes).hasSize(1)
 
     viewModel.undo()
 
-    assertFalse(viewModel.canUndo.value)
-    assertTrue(viewModel.canRedo.value)
-    assertEquals(0, viewModel.uiState.value.strokes.size)
+    assertThat(viewModel.canUndo.value).isFalse()
+    assertThat(viewModel.canRedo.value).isTrue()
+    assertThat(viewModel.uiState.value.strokes).isEmpty()
 
     viewModel.redo()
 
-    assertTrue(viewModel.canUndo.value)
-    assertFalse(viewModel.canRedo.value)
-    assertEquals(1, viewModel.uiState.value.strokes.size)
+    assertThat(viewModel.canUndo.value).isTrue()
+    assertThat(viewModel.canRedo.value).isFalse()
+    assertThat(viewModel.uiState.value.strokes).hasSize(1)
   }
 
   @Test
@@ -227,43 +223,41 @@ class DrawingCanvasViewModelTest {
     val stroke = Stroke(brush, ImmutableStrokeInputBatch.EMPTY)
     viewModel.onStrokesFinished(listOf(stroke))
 
-    assertEquals(1, viewModel.uiState.value.strokes.size)
-    assertEquals(1, notesRepository.getNoteStrokes(noteId).size)
+    assertThat(viewModel.uiState.value.strokes).hasSize(1)
+    assertThat(notesRepository.getNoteStrokes(noteId)).hasSize(1)
 
     viewModel.clearStrokes()
 
-    assertEquals(0, viewModel.uiState.value.strokes.size)
+    assertThat(viewModel.uiState.value.strokes).isEmpty()
     val repoStrokes = notesRepository.getNoteStrokes(noteId)
-    assertTrue("Strokes should have been cleared from the repository.", repoStrokes.isEmpty())
+    assertWithMessage("Strokes should have been cleared from the repository.")
+      .that(repoStrokes)
+      .isEmpty()
   }
 
   @Test
   fun changeBrush_disables_eraserMode() = runTest {
     viewModel.setEraserMode(EraserMode.WHOLE_STROKE)
-    assertEquals(
-      "Precondition failed: Eraser mode should be enabled.",
-      EraserMode.WHOLE_STROKE,
-      viewModel.eraserMode.value,
-    )
+    assertWithMessage("Precondition failed: Eraser mode should be enabled.")
+      .that(viewModel.eraserMode.value)
+      .isEqualTo(EraserMode.WHOLE_STROKE)
 
     viewModel.changeBrush(StockBrushes.marker())
 
-    assertEquals(
-      "Calling changeBrush should disable eraser mode.",
-      EraserMode.OFF,
-      viewModel.eraserMode.value,
-    )
+    assertWithMessage("Calling changeBrush should disable eraser mode.")
+      .that(viewModel.eraserMode.value)
+      .isEqualTo(EraserMode.OFF)
   }
 
   @Test
   fun createExportedBitmap_returnsNullForEmptyBounds() = runTest {
-    assertNull(viewModel.createExportedBitmap(0, 100))
-    assertNull(viewModel.createExportedBitmap(100, 0))
+    assertThat(viewModel.createExportedBitmap(0, 100)).isNull()
+    assertThat(viewModel.createExportedBitmap(100, 0)).isNull()
   }
 
   @Test
   fun onStrokesFinished_doesNotReloadStrokesFromRepository() = runTest {
-    assertEquals(1, notesRepository.getNoteStrokesCallCount)
+    assertThat(notesRepository.getNoteStrokesCallCount).isEqualTo(1)
 
     val brush = Brush(StockBrushes.marker(), 10f, 1f)
     val stroke1 = Stroke(brush, ImmutableStrokeInputBatch.EMPTY)
@@ -273,11 +267,11 @@ class DrawingCanvasViewModelTest {
     viewModel.onStrokesFinished(listOf(stroke2))
     viewModel.onTitleChanged("Updated Title")
 
-    assertEquals(1, notesRepository.getNoteStrokesCallCount)
-    assertEquals("Updated Title", viewModel.uiState.value.note.title)
-    assertEquals(2, viewModel.uiState.value.strokes.size)
-    assertSame(stroke1, viewModel.uiState.value.strokes[0])
-    assertSame(stroke2, viewModel.uiState.value.strokes[1])
+    assertThat(notesRepository.getNoteStrokesCallCount).isEqualTo(1)
+    assertThat(viewModel.uiState.value.note.title).isEqualTo("Updated Title")
+    assertThat(viewModel.uiState.value.strokes).hasSize(2)
+    assertThat(viewModel.uiState.value.strokes[0]).isSameInstanceAs(stroke1)
+    assertThat(viewModel.uiState.value.strokes[1]).isSameInstanceAs(stroke2)
   }
 
   @Test
@@ -288,7 +282,7 @@ class DrawingCanvasViewModelTest {
 
     val restoredViewModel = createViewModel(brushNoteId)
 
-    assertEquals(StockBrushes.dashedLine(), restoredViewModel.currentBrush.value.family)
+    assertThat(restoredViewModel.currentBrush.value.family).isEqualTo(StockBrushes.dashedLine())
   }
 
   @Test
@@ -304,7 +298,7 @@ class DrawingCanvasViewModelTest {
 
     val preset =
       restoredViewModel.customBrushes.value.single { it.id == "Calligraphy" && !it.isRemovable }
-    assertEquals(preset.brushFamily, restoredViewModel.currentBrush.value.family)
+    assertThat(restoredViewModel.currentBrush.value.family).isEqualTo(preset.brushFamily)
   }
 
   @Test
@@ -317,7 +311,7 @@ class DrawingCanvasViewModelTest {
 
     restoredViewModel.onStrokesFinished(listOf(stroke))
 
-    assertEquals("id", notesRepository.getNoteStrokes(brushNoteId).single().customBrushId)
+    assertThat(notesRepository.getNoteStrokes(brushNoteId).single().customBrushId).isEqualTo("id")
   }
 
   @Test
@@ -330,12 +324,14 @@ class DrawingCanvasViewModelTest {
 
     savingViewModel.onStrokesFinished(listOf(stroke1))
     savingViewModel.onStrokesFinished(listOf(stroke2))
-    assertEquals(0, notesRepository.updateNoteStrokesCallCount)
+    assertThat(notesRepository.updateNoteStrokesCallCount).isEqualTo(0)
 
     advanceUntilIdle()
     // The save queued for stroke1 is skipped because a newer save was requested.
-    assertEquals(1, notesRepository.updateNoteStrokesCallCount)
-    assertEquals(listOf(stroke1, stroke2), notesRepository.getNoteStrokes(noteId).map { it.stroke })
+    assertThat(notesRepository.updateNoteStrokesCallCount).isEqualTo(1)
+    assertThat(notesRepository.getNoteStrokes(noteId).map { it.stroke })
+      .containsExactly(stroke1, stroke2)
+      .inOrder()
   }
 
   @Test
@@ -348,7 +344,7 @@ class DrawingCanvasViewModelTest {
 
     viewModel.undo()
 
-    assertEquals(listOf(stroke1), notesRepository.getNoteStrokes(noteId).map { it.stroke })
+    assertThat(notesRepository.getNoteStrokes(noteId).map { it.stroke }).containsExactly(stroke1)
   }
 
   @Test
@@ -362,7 +358,9 @@ class DrawingCanvasViewModelTest {
 
     viewModel.redo()
 
-    assertEquals(listOf(stroke1, stroke2), notesRepository.getNoteStrokes(noteId).map { it.stroke })
+    assertThat(notesRepository.getNoteStrokes(noteId).map { it.stroke })
+      .containsExactly(stroke1, stroke2)
+      .inOrder()
   }
 
   @Test
@@ -379,9 +377,9 @@ class DrawingCanvasViewModelTest {
 
     savingViewModel.onStrokesFinished(listOf(stroke))
 
-    assertEquals("second-id", notesRepository.getNoteStrokes(noteId).single().customBrushId)
+    assertThat(notesRepository.getNoteStrokes(noteId).single().customBrushId).isEqualTo("second-id")
     val savedNote = notesRepository.getNotes().single { it.id == noteId }
-    assertEquals("second-id", savedNote.clientBrushFamilyId)
+    assertThat(savedNote.clientBrushFamilyId).isEqualTo("second-id")
   }
 
   @Test
@@ -394,7 +392,7 @@ class DrawingCanvasViewModelTest {
 
     savingViewModel.onStrokesFinished(listOf(stroke))
 
-    assertNull(notesRepository.getNoteStrokes(noteId).single().customBrushId)
+    assertThat(notesRepository.getNoteStrokes(noteId).single().customBrushId).isNull()
   }
 
   @Test
@@ -414,7 +412,8 @@ class DrawingCanvasViewModelTest {
 
       savingViewModel.onStrokesFinished(listOf(stroke))
 
-      assertEquals("dashed-id", notesRepository.getNoteStrokes(noteId).single().customBrushId)
+      assertThat(notesRepository.getNoteStrokes(noteId).single().customBrushId)
+        .isEqualTo("dashed-id")
     }
 
   @Test
@@ -428,7 +427,7 @@ class DrawingCanvasViewModelTest {
 
       savingViewModel.onStrokesFinished(listOf(stroke))
 
-      assertNull(notesRepository.getNoteStrokes(noteId).single().customBrushId)
+      assertThat(notesRepository.getNoteStrokes(noteId).single().customBrushId).isNull()
     }
 
   @Test
@@ -441,7 +440,7 @@ class DrawingCanvasViewModelTest {
 
     savingViewModel.onStrokesFinished(listOf(stroke))
 
-    assertEquals("id", notesRepository.getNoteStrokes(noteId).single().customBrushId)
+    assertThat(notesRepository.getNoteStrokes(noteId).single().customBrushId).isEqualTo("id")
   }
 
   @Test
@@ -456,7 +455,7 @@ class DrawingCanvasViewModelTest {
 
     restoredViewModel.onStrokesFinished(listOf(stroke))
 
-    assertNull(notesRepository.getNoteStrokes(brushNoteId).single().customBrushId)
+    assertThat(notesRepository.getNoteStrokes(brushNoteId).single().customBrushId).isNull()
   }
 
   @Test
@@ -473,7 +472,7 @@ class DrawingCanvasViewModelTest {
       ) { id: String, _: Bitmap? ->
         id
       }
-    assertEquals(StockBrushes.marker(), savedBrushFamily)
+    assertThat(savedBrushFamily).isEqualTo(StockBrushes.marker())
   }
 
   @Test
@@ -485,8 +484,10 @@ class DrawingCanvasViewModelTest {
     defaultDispatcher.scheduler.advanceUntilIdle()
 
     val strokes = viewModel.renderedStrokes
-    assertEquals(2, strokes.size)
-    assertFalse("The original stroke should have been replaced.", stroke in strokes)
+    assertThat(strokes).hasSize(2)
+    assertWithMessage("The original stroke should have been replaced.")
+      .that(strokes)
+      .doesNotContain(stroke)
   }
 
   @Test
@@ -505,10 +506,9 @@ class DrawingCanvasViewModelTest {
     erasingViewModel.onStrokesFinished(listOf(eraser))
     defaultDispatcher.scheduler.advanceUntilIdle()
 
-    assertEquals(
-      listOf("id", "id"),
-      notesRepository.getNoteStrokes(noteId).map { it.customBrushId },
-    )
+    assertThat(notesRepository.getNoteStrokes(noteId).map { it.customBrushId })
+      .containsExactly("id", "id")
+      .inOrder()
   }
 
   @Test
@@ -518,7 +518,7 @@ class DrawingCanvasViewModelTest {
     viewModel.onStrokesFinished(listOf(eraserLine(-50f, 100f, 250f, 100f, size = 50f)))
     defaultDispatcher.scheduler.advanceUntilIdle()
 
-    assertTrue(viewModel.renderedStrokes.isEmpty())
+    assertThat(viewModel.renderedStrokes).isEmpty()
   }
 
   @Test
@@ -528,14 +528,14 @@ class DrawingCanvasViewModelTest {
 
     val missEraser = eraserLine(0f, 300f, 200f, 300f)
     viewModel.onStrokesFinished(listOf(missEraser))
-    assertEquals(listOf(stroke, missEraser), viewModel.renderedStrokes)
+    assertThat(viewModel.renderedStrokes).containsExactly(stroke, missEraser).inOrder()
 
     defaultDispatcher.scheduler.advanceUntilIdle()
-    assertEquals(listOf(stroke), viewModel.renderedStrokes)
+    assertThat(viewModel.renderedStrokes).containsExactly(stroke)
 
     // Undo should undo the drawn stroke directly, not the no-op erase.
     viewModel.undo()
-    assertTrue(viewModel.renderedStrokes.isEmpty())
+    assertThat(viewModel.renderedStrokes).isEmpty()
   }
 
   @Test
@@ -548,14 +548,18 @@ class DrawingCanvasViewModelTest {
     val after = penLine(0f, 100f, 200f, 100f)
     viewModel.onStrokesFinished(listOf(after))
 
-    assertEquals(listOf(before, eraser, after), viewModel.renderedStrokes)
+    assertThat(viewModel.renderedStrokes).containsExactly(before, eraser, after).inOrder()
 
     defaultDispatcher.scheduler.advanceUntilIdle()
 
     val strokes = viewModel.renderedStrokes
-    assertEquals(3, strokes.size)
-    assertFalse("The earlier stroke should have been erased.", before in strokes)
-    assertSame("The later stroke should be untouched.", after, strokes.last())
+    assertThat(strokes).hasSize(3)
+    assertWithMessage("The earlier stroke should have been erased.")
+      .that(strokes)
+      .doesNotContain(before)
+    assertWithMessage("The later stroke should be untouched.")
+      .that(strokes.last())
+      .isSameInstanceAs(after)
   }
 
   @Test
@@ -564,13 +568,13 @@ class DrawingCanvasViewModelTest {
     viewModel.onStrokesFinished(listOf(stroke))
     val eraser = eraserLine(100f, 0f, 100f, 200f)
     viewModel.onStrokesFinished(listOf(eraser))
-    assertEquals(listOf(stroke, eraser), viewModel.renderedStrokes)
+    assertThat(viewModel.renderedStrokes).containsExactly(stroke, eraser).inOrder()
 
     viewModel.undo()
 
-    assertEquals(listOf(stroke), viewModel.renderedStrokes)
+    assertThat(viewModel.renderedStrokes).containsExactly(stroke)
     defaultDispatcher.scheduler.advanceUntilIdle()
-    assertEquals(listOf(stroke), viewModel.renderedStrokes)
+    assertThat(viewModel.renderedStrokes).containsExactly(stroke)
   }
 
   @Test
@@ -582,10 +586,10 @@ class DrawingCanvasViewModelTest {
     val erased = viewModel.renderedStrokes
 
     viewModel.undo()
-    assertEquals(listOf(stroke), viewModel.renderedStrokes)
+    assertThat(viewModel.renderedStrokes).containsExactly(stroke)
 
     viewModel.redo()
-    assertEquals(erased, viewModel.renderedStrokes)
+    assertThat(viewModel.renderedStrokes).isEqualTo(erased)
   }
 
   @Test
@@ -593,11 +597,11 @@ class DrawingCanvasViewModelTest {
     val stroke = penLine(0f, 100f, 200f, 100f)
     viewModel.onStrokesFinished(listOf(stroke))
     viewModel.clearStrokes()
-    assertTrue(viewModel.renderedStrokes.isEmpty())
+    assertThat(viewModel.renderedStrokes).isEmpty()
 
     viewModel.undo()
 
-    assertEquals(listOf(stroke), viewModel.renderedStrokes)
+    assertThat(viewModel.renderedStrokes).containsExactly(stroke)
   }
 
   @Test
@@ -608,12 +612,12 @@ class DrawingCanvasViewModelTest {
     viewModel.setEraserMode(EraserMode.PARTIAL_STROKE)
     viewModel.changeBrushSize(40f)
     val eraserBrush = viewModel.getCurrentBrush()
-    assertNotEquals(penFamily, eraserBrush.family)
-    assertEquals(40f, eraserBrush.size, 0.01f)
+    assertThat(eraserBrush.family).isNotEqualTo(penFamily)
+    assertThat(eraserBrush.size).isWithin(0.01f).of(40f)
 
     viewModel.setEraserMode(EraserMode.OFF)
-    assertEquals(penFamily, viewModel.getCurrentBrush().family)
-    assertEquals(15f, viewModel.getCurrentBrush().size, 0.01f)
+    assertThat(viewModel.getCurrentBrush().family).isEqualTo(penFamily)
+    assertThat(viewModel.getCurrentBrush().size).isWithin(0.01f).of(15f)
   }
 
   @Test
@@ -625,8 +629,8 @@ class DrawingCanvasViewModelTest {
     viewModel.onStrokesFinished(listOf(line(viewModel.getCurrentBrush(), 100f, 0f, 100f, 200f)))
     defaultDispatcher.scheduler.advanceUntilIdle()
 
-    assertTrue(viewModel.renderedStrokes.isEmpty())
-    assertTrue(notesRepository.getNoteStrokes(noteId).isEmpty())
+    assertThat(viewModel.renderedStrokes).isEmpty()
+    assertThat(notesRepository.getNoteStrokes(noteId)).isEmpty()
   }
 
   @Test
@@ -639,13 +643,13 @@ class DrawingCanvasViewModelTest {
     viewModel.setEraserMode(EraserMode.WHOLE_STROKE)
     viewModel.onStrokesFinished(listOf(line(viewModel.getCurrentBrush(), 100f, 50f, 100f, 200f)))
     defaultDispatcher.scheduler.advanceUntilIdle()
-    assertTrue(viewModel.renderedStrokes.isEmpty())
+    assertThat(viewModel.renderedStrokes).isEmpty()
 
     viewModel.undo()
-    assertEquals(listOf(stroke1, stroke2), viewModel.renderedStrokes)
+    assertThat(viewModel.renderedStrokes).containsExactly(stroke1, stroke2).inOrder()
 
     viewModel.redo()
-    assertTrue(viewModel.renderedStrokes.isEmpty())
+    assertThat(viewModel.renderedStrokes).isEmpty()
   }
 
   @Test
@@ -656,13 +660,13 @@ class DrawingCanvasViewModelTest {
     viewModel.setEraserMode(EraserMode.WHOLE_STROKE)
     val missEraser = line(viewModel.getCurrentBrush(), 0f, 300f, 200f, 300f)
     viewModel.onStrokesFinished(listOf(missEraser))
-    assertEquals(listOf(stroke, missEraser), viewModel.renderedStrokes)
+    assertThat(viewModel.renderedStrokes).containsExactly(stroke, missEraser).inOrder()
 
     defaultDispatcher.scheduler.advanceUntilIdle()
-    assertEquals(listOf(stroke), viewModel.renderedStrokes)
+    assertThat(viewModel.renderedStrokes).containsExactly(stroke)
 
     viewModel.undo()
-    assertTrue(viewModel.renderedStrokes.isEmpty())
+    assertThat(viewModel.renderedStrokes).isEmpty()
   }
 
   @Test
@@ -677,7 +681,7 @@ class DrawingCanvasViewModelTest {
     viewModel.onStrokesFinished(listOf(line(viewModel.getCurrentBrush(), 30f, 50f, 30f, 150f)))
 
     defaultDispatcher.scheduler.advanceUntilIdle()
-    assertEquals(1, viewModel.renderedStrokes.size)
+    assertThat(viewModel.renderedStrokes).hasSize(1)
   }
 
   @Test
@@ -687,7 +691,7 @@ class DrawingCanvasViewModelTest {
     val partialBrush = viewModel.getCurrentBrush()
 
     viewModel.setEraserMode(EraserMode.WHOLE_STROKE)
-    assertEquals(partialBrush, viewModel.getCurrentBrush())
+    assertThat(viewModel.getCurrentBrush()).isEqualTo(partialBrush)
   }
 
   private fun penLine(x0: Float, y0: Float, x1: Float, y1: Float): Stroke =

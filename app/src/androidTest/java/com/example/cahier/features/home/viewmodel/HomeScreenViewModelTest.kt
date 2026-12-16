@@ -25,6 +25,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.cash.turbine.test
 import com.example.cahier.core.data.CahierStroke
 import com.example.cahier.core.data.FakeNotesRepository
+import com.google.common.truth.Truth.assertThat
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import kotlinx.coroutines.Dispatchers
@@ -33,7 +34,6 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
-import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -81,6 +81,6 @@ class HomeScreenViewModelTest {
       awaitItem()
       cancelAndIgnoreRemainingEvents()
     }
-    assertEquals(savedStrokes, viewModel.uiState.value.strokes)
+    assertThat(viewModel.uiState.value.strokes).isEqualTo(savedStrokes)
   }
 }
