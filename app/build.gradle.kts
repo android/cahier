@@ -123,6 +123,7 @@ dependencies {
   testImplementation(libs.androidx.arch.core.testing)
   testImplementation(libs.androidx.room.testing)
   testImplementation(libs.kotlinx.coroutines.test)
+  testImplementation(libs.kotlin.test)
   testImplementation(libs.turbine)
   testImplementation(libs.robolectric)
   testImplementation(libs.roborazzi)
@@ -146,6 +147,7 @@ dependencies {
   androidTestImplementation(libs.mockito.android)
   androidTestImplementation(libs.androidx.arch.core.testing)
   androidTestImplementation(libs.kotlinx.coroutines.test)
+  androidTestImplementation(libs.kotlin.test)
   androidTestImplementation(libs.turbine)
   androidTestImplementation(libs.truth)
 

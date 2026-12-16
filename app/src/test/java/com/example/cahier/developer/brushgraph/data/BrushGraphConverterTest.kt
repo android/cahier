@@ -34,6 +34,7 @@ import androidx.ink.storage.decode
 import com.example.cahier.R
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
+import kotlin.test.assertNotNull
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -77,7 +78,7 @@ class BrushGraphConverterTest {
     val behaviorNodes = graph.nodes.filter { it.data is NodeData.Behavior }
     assertThat(behaviorNodes).hasSize(2)
 
-    val tipNode = graph.nodes.find { it.data is NodeData.Tip }!!
+    val tipNode = assertNotNull(graph.nodes.find { it.data is NodeData.Tip })
     val edgesToTip = graph.edges.filter { it.toNodeId == tipNode.id }
     assertThat(edgesToTip).hasSize(1)
 

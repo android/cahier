@@ -30,6 +30,8 @@ import androidx.ink.brush.behavior.SourceNode
 import androidx.ink.brush.behavior.TargetNode
 import com.example.cahier.R
 import com.google.common.truth.Truth.assertThat
+import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -259,14 +261,14 @@ class GraphDataModelTest {
 
     assertThat(finalEdges).hasSize(3)
 
-    val e1 = finalEdges.find { it.fromNodeId == sourceId1 }!!
+    val e1 = assertNotNull(finalEdges.find { it.fromNodeId == sourceId1 })
     val behaviorData = finalNewData as NodeData.Behavior
     assertThat(e1.toPortId).isEqualTo(behaviorData.inputPortIds[0])
 
-    val e2 = finalEdges.find { it.fromNodeId == sourceId2 }!!
+    val e2 = assertNotNull(finalEdges.find { it.fromNodeId == sourceId2 })
     assertThat(e2.toPortId).isEqualTo(behaviorData.inputPortIds[1])
 
-    val e3 = finalEdges.find { it.fromNodeId == sourceId3 }!!
+    val e3 = assertNotNull(finalEdges.find { it.fromNodeId == sourceId3 })
     assertThat(e3.toPortId).isEqualTo(behaviorData.inputPortIds[2])
 
     assertThat(behaviorData.inputPortIds).hasSize(3)
@@ -297,13 +299,13 @@ class GraphDataModelTest {
     assertThat(finalEdges).hasSize(3)
 
     val behaviorData = finalNewData as NodeData.Behavior
-    val e1 = finalEdges.find { it.fromNodeId == sourceId1 }!!
+    val e1 = assertNotNull(finalEdges.find { it.fromNodeId == sourceId1 })
     assertThat(e1.toPortId).isEqualTo(behaviorData.inputPortIds[0])
 
-    val e2 = finalEdges.find { it.fromNodeId == sourceId2 }!!
+    val e2 = assertNotNull(finalEdges.find { it.fromNodeId == sourceId2 })
     assertThat(e2.toPortId).isEqualTo(behaviorData.inputPortIds[1])
 
-    val e3 = finalEdges.find { it.fromNodeId == sourceId3 }!!
+    val e3 = assertNotNull(finalEdges.find { it.fromNodeId == sourceId3 })
     assertThat(e3.toPortId).isEqualTo(behaviorData.inputPortIds[2])
 
     assertThat(behaviorData.inputPortIds).hasSize(3)
@@ -335,10 +337,10 @@ class GraphDataModelTest {
     assertThat(finalEdges).hasSize(2)
 
     val behaviorData = finalNewData as NodeData.Behavior
-    val e1 = finalEdges.find { it.fromNodeId == sourceId1 }!!
+    val e1 = assertNotNull(finalEdges.find { it.fromNodeId == sourceId1 })
     assertThat(e1.toPortId).isEqualTo(behaviorData.inputPortIds[0])
 
-    val e2 = finalEdges.find { it.fromNodeId == sourceId2 }!!
+    val e2 = assertNotNull(finalEdges.find { it.fromNodeId == sourceId2 })
     assertThat(e2.toPortId).isEqualTo(behaviorData.inputPortIds[1])
 
     assertThat(behaviorData.inputPortIds).hasSize(2)
@@ -370,10 +372,10 @@ class GraphDataModelTest {
     assertThat(finalEdges).hasSize(2)
 
     val behaviorData = finalNewData as NodeData.Behavior
-    val e1 = finalEdges.find { it.fromNodeId == sourceId1 }!!
+    val e1 = assertNotNull(finalEdges.find { it.fromNodeId == sourceId1 })
     assertThat(e1.toPortId).isEqualTo(behaviorData.inputPortIds[0])
 
-    val e2 = finalEdges.find { it.fromNodeId == sourceId2 }!!
+    val e2 = assertNotNull(finalEdges.find { it.fromNodeId == sourceId2 })
     assertThat(e2.toPortId).isEqualTo(behaviorData.inputPortIds[1])
 
     assertThat(behaviorData.inputPortIds).hasSize(2)
@@ -387,8 +389,7 @@ class GraphDataModelTest {
 
     assertThat(subtitles).hasSize(1)
     val subtitle = subtitles[0]
-    assertThat(subtitle).isInstanceOf(DisplayText.Literal::class.java)
-    assertThat((subtitle as DisplayText.Literal).text).isEqualTo("1.50")
+    assertThat(assertIs<DisplayText.Literal>(subtitle).text).isEqualTo("1.50")
   }
 
   @Test

@@ -29,6 +29,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import kotlin.test.assertNotNull
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -70,7 +71,7 @@ class CahierTextureBitmapStoreTest {
 
     store.loadTexture("custom", blue)
 
-    assertThat(store["custom"]!!.sameAs(blue)).isTrue()
+    assertThat(assertNotNull(store["custom"]).sameAs(blue)).isTrue()
     assertThat(store.generation.value).isEqualTo(generationBefore + 1)
   }
 
@@ -81,7 +82,7 @@ class CahierTextureBitmapStoreTest {
     val returnedId = store.decodeCallback().onDecodeTexture("custom", red)
 
     assertThat(returnedId).isEqualTo("custom")
-    assertThat(store["custom"]!!.sameAs(red)).isTrue()
+    assertThat(assertNotNull(store["custom"]).sameAs(red)).isTrue()
   }
 
   @Test
@@ -113,6 +114,6 @@ class CahierTextureBitmapStoreTest {
       }
 
     assertThat(decoded).isEqualTo(brushFamily)
-    assertThat(store["custom"]!!.sameAs(red)).isTrue()
+    assertThat(assertNotNull(store["custom"]).sameAs(red)).isTrue()
   }
 }

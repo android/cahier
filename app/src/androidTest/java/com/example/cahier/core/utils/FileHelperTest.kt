@@ -27,6 +27,7 @@ import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import java.io.File
 import javax.inject.Inject
+import kotlin.test.assertNotNull
 import kotlinx.coroutines.test.runTest
 import org.junit.Before
 import org.junit.Rule
@@ -59,8 +60,7 @@ class FileHelperTest {
 
     val resultUri = fileHelper.copyUriToInternalStorage(sourceUri)
 
-    assertThat(resultUri).isNotNull()
-    val resultFile = File(resultUri?.path!!)
+    val resultFile = File(assertNotNull(resultUri?.path))
     assertThat(resultFile.exists()).isTrue()
     assertThat(resultFile.readText()).isEqualTo("hello world")
 
@@ -77,9 +77,8 @@ class FileHelperTest {
     assertThat(resultUri).isNotNull()
     assertThat(resultUri.scheme).isEqualTo(ContentResolver.SCHEME_CONTENT)
 
-    val inputStream = contentResolver.openInputStream(resultUri)
-    assertThat(inputStream).isNotNull()
-    inputStream?.close()
+    val inputStream = assertNotNull(contentResolver.openInputStream(resultUri))
+    inputStream.close()
   }
 
   @Test

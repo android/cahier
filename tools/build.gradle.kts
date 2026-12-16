@@ -41,6 +41,7 @@ dependencies {
 
   testImplementation(libs.junit)
   testImplementation(libs.truth)
+  testImplementation(libs.kotlin.test)
 }
 
 tasks.named("compileKotlin") { dependsOn("generateProto") }

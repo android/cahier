@@ -40,6 +40,7 @@ import com.example.cahier.developer.brushgraph.data.GraphPoint
 import com.example.cahier.developer.brushgraph.data.NodeData
 import com.google.common.truth.Truth.assertThat
 import java.io.ByteArrayOutputStream
+import kotlin.test.assertNotNull
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -519,7 +520,7 @@ class BrushGraphViewModelTest {
   fun addFamilyNode_addsNode() = testScope.runTest {
     val nodeId = viewModel.addFamilyNode()
     testScope.advanceUntilIdle()
-    val node = viewModel.uiState.first().graph.nodes.find { it.id == nodeId }!!
+    val node = assertNotNull(viewModel.uiState.first().graph.nodes.find { it.id == nodeId })
     assertThat(node.data).isInstanceOf(NodeData.Family::class.java)
   }
 
@@ -527,7 +528,7 @@ class BrushGraphViewModelTest {
   fun addCoatNode_addsNode() = testScope.runTest {
     val nodeId = viewModel.addCoatNode()
     testScope.advanceUntilIdle()
-    val node = viewModel.uiState.first().graph.nodes.find { it.id == nodeId }!!
+    val node = assertNotNull(viewModel.uiState.first().graph.nodes.find { it.id == nodeId })
     assertThat(node.data).isInstanceOf(NodeData.Coat::class.java)
   }
 
@@ -535,7 +536,7 @@ class BrushGraphViewModelTest {
   fun addPaintNode_addsNode() = testScope.runTest {
     val nodeId = viewModel.addPaintNode()
     testScope.advanceUntilIdle()
-    val node = viewModel.uiState.first().graph.nodes.find { it.id == nodeId }!!
+    val node = assertNotNull(viewModel.uiState.first().graph.nodes.find { it.id == nodeId })
     assertThat(node.data).isInstanceOf(NodeData.Paint::class.java)
   }
 
@@ -543,7 +544,7 @@ class BrushGraphViewModelTest {
   fun addTipNode_addsNode() = testScope.runTest {
     val nodeId = viewModel.addTipNode()
     testScope.advanceUntilIdle()
-    val node = viewModel.uiState.first().graph.nodes.find { it.id == nodeId }!!
+    val node = assertNotNull(viewModel.uiState.first().graph.nodes.find { it.id == nodeId })
     assertThat(node.data).isInstanceOf(NodeData.Tip::class.java)
   }
 
@@ -551,7 +552,7 @@ class BrushGraphViewModelTest {
   fun addColorFunctionNode_addsNode() = testScope.runTest {
     val nodeId = viewModel.addColorFunctionNode()
     testScope.advanceUntilIdle()
-    val node = viewModel.uiState.first().graph.nodes.find { it.id == nodeId }!!
+    val node = assertNotNull(viewModel.uiState.first().graph.nodes.find { it.id == nodeId })
     assertThat(node.data).isInstanceOf(NodeData.ColorFunction::class.java)
   }
 
@@ -559,7 +560,7 @@ class BrushGraphViewModelTest {
   fun addTextureLayerNode_addsNode() = testScope.runTest {
     val nodeId = viewModel.addTextureLayerNode()
     testScope.advanceUntilIdle()
-    val node = viewModel.uiState.first().graph.nodes.find { it.id == nodeId }!!
+    val node = assertNotNull(viewModel.uiState.first().graph.nodes.find { it.id == nodeId })
     assertThat(node.data).isInstanceOf(NodeData.TextureLayer::class.java)
   }
 
@@ -567,7 +568,7 @@ class BrushGraphViewModelTest {
   fun addBehaviorNode_addsNode() = testScope.runTest {
     val nodeId = viewModel.addBehaviorNode()
     testScope.advanceUntilIdle()
-    val node = viewModel.uiState.first().graph.nodes.find { it.id == nodeId }!!
+    val node = assertNotNull(viewModel.uiState.first().graph.nodes.find { it.id == nodeId })
     assertThat(node.data).isInstanceOf(NodeData.Behavior::class.java)
   }
 

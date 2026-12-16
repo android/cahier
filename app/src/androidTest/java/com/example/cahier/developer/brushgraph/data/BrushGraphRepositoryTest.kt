@@ -28,6 +28,7 @@ import com.example.cahier.developer.brushdesigner.data.FakeCustomBrushDao
 import com.google.common.truth.Truth.assertThat
 import java.io.File
 import java.io.FileOutputStream
+import kotlin.test.assertNotNull
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -89,9 +90,8 @@ class BrushGraphRepositoryTest {
     val result = repositoryWithoutAutosave.importBrushFromUri(uriString)
 
     assertThat(result).isTrue()
-    val savedEntity = fakeDao.getAutoSaveBrush().first()
-    assertThat(savedEntity).isNotNull()
-    assertThat(savedEntity!!.name).isEqualTo(AUTOSAVE_KEY)
+    val savedEntity = assertNotNull(fakeDao.getAutoSaveBrush().first())
+    assertThat(savedEntity.name).isEqualTo(AUTOSAVE_KEY)
     assertThat(savedEntity.brushBytes).isNotEmpty()
 
     tempFile.delete()

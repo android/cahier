@@ -21,6 +21,7 @@ import com.google.genai.types.Part
 import java.io.File
 import java.nio.file.Files
 import kotlin.jvm.optionals.getOrNull
+import kotlin.test.assertNotNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -82,10 +83,9 @@ class DesktopStorageTest {
 
     repo.saveHistory("history-uuid", listOf(content))
 
-    val loaded = repo.loadHistory("history-uuid")
-    assertThat(loaded).isNotNull()
+    val loaded = assertNotNull(repo.loadHistory("history-uuid"))
     assertThat(loaded).hasSize(1)
-    assertThat(loaded!![0].role().getOrNull()).isEqualTo("user")
+    assertThat(loaded[0].role().getOrNull()).isEqualTo("user")
   }
 
   @Test

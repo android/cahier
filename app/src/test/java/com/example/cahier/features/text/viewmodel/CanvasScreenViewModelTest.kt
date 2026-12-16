@@ -26,6 +26,7 @@ import com.example.cahier.core.data.Note
 import com.example.cahier.core.navigation.TextCanvasDestination
 import com.example.cahier.core.utils.FileHelper
 import com.google.common.truth.Truth.assertThat
+import kotlin.test.assertNotNull
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -73,7 +74,7 @@ class CanvasScreenViewModelTest {
     viewModel.updateNoteTitle(newTitle)
 
     notesRepository.getNoteStream(noteId).test {
-      assertThat(awaitItem()!!.title).isEqualTo(newTitle)
+      assertThat(assertNotNull(awaitItem()).title).isEqualTo(newTitle)
       cancelAndIgnoreRemainingEvents()
     }
   }
@@ -84,7 +85,7 @@ class CanvasScreenViewModelTest {
     viewModel.updateNoteText(newText)
 
     notesRepository.getNoteStream(noteId).test {
-      assertThat(awaitItem()!!.text).isEqualTo(newText)
+      assertThat(assertNotNull(awaitItem()).text).isEqualTo(newText)
       cancelAndIgnoreRemainingEvents()
     }
   }
@@ -94,7 +95,7 @@ class CanvasScreenViewModelTest {
     viewModel.toggleFavorite()
 
     notesRepository.getNoteStream(noteId).test {
-      assertThat(awaitItem()!!.isFavorite).isTrue()
+      assertThat(assertNotNull(awaitItem()).isFavorite).isTrue()
       cancelAndIgnoreRemainingEvents()
     }
   }

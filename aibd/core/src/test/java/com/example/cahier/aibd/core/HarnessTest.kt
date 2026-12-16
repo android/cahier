@@ -23,6 +23,7 @@ import com.google.genai.types.Content
 import com.google.genai.types.GenerateContentResponse
 import com.google.genai.types.Part
 import java.io.File
+import kotlin.test.assertNotNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -398,9 +399,8 @@ class HarnessTest {
 
     harness.createNewConversation(title = "Test Brush")
 
-    val reloaded = harness.loadConversation(harness.activeConversation.uuid)
-    assertThat(reloaded).isNotNull()
-    assertThat(reloaded!!.manifest.title).isEqualTo("Test Brush")
+    val reloaded = assertNotNull(harness.loadConversation(harness.activeConversation.uuid))
+    assertThat(reloaded.manifest.title).isEqualTo("Test Brush")
   }
 
   @Test

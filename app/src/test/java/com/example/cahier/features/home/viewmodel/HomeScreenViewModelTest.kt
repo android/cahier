@@ -22,6 +22,7 @@ import com.example.cahier.core.data.FakeNotesRepository
 import com.example.cahier.core.data.Note
 import com.example.cahier.core.data.NoteType
 import com.google.common.truth.Truth.assertThat
+import kotlin.test.assertNotNull
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -94,7 +95,7 @@ class HomeScreenViewModelTest {
     viewModel.toggleFavorite(noteId)
 
     notesRepository.getNoteStream(noteId).test {
-      assertThat(awaitItem()!!.isFavorite).isTrue()
+      assertThat(assertNotNull(awaitItem()).isFavorite).isTrue()
       cancelAndIgnoreRemainingEvents()
     }
   }

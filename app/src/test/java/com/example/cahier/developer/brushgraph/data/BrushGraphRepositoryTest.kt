@@ -25,6 +25,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.example.cahier.core.data.CahierTextureBitmapStore
 import com.example.cahier.developer.brushdesigner.data.FakeCustomBrushDao
 import com.google.common.truth.Truth.assertThat
+import kotlin.test.assertNotNull
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -124,7 +125,7 @@ class BrushGraphRepositoryTest {
   @Test
   fun validate_detectsErrors() = testScope.runTest {
     val coatId = repository.graph.first().nodes.find { it.data is NodeData.Coat }
-    repository.deleteNode(coatId?.id!!)
+    repository.deleteNode(assertNotNull(coatId?.id))
 
     // No coat on the family is an error
     assertThat(repository.validate()).isFalse()
@@ -197,7 +198,9 @@ class BrushGraphRepositoryTest {
     repository.addEdge(node1, node2, "tip")
 
     val edge =
-      repository.graph.first().edges.find { it.fromNodeId == node1 && it.toNodeId == node2 }!!
+      assertNotNull(
+        repository.graph.first().edges.find { it.fromNodeId == node1 && it.toNodeId == node2 }
+      )
 
     assertThat(repository.graph.first().edges).contains(edge)
 
@@ -214,7 +217,9 @@ class BrushGraphRepositoryTest {
     repository.addEdge(node1, node2, "tip")
 
     val edge =
-      repository.graph.first().edges.find { it.fromNodeId == node1 && it.toNodeId == node2 }!!
+      assertNotNull(
+        repository.graph.first().edges.find { it.fromNodeId == node1 && it.toNodeId == node2 }
+      )
     repository.setEdgeDisabled(edge, true)
 
     val graph = repository.graph.first()
@@ -231,7 +236,7 @@ class BrushGraphRepositoryTest {
     repository.updateNodeData(nodeId, newData)
 
     val graph = repository.graph.first()
-    val node = graph.nodes.find { it.id == nodeId }!!
+    val node = assertNotNull(graph.nodes.find { it.id == nodeId })
     assertThat(node.data).isEqualTo(newData)
   }
 
@@ -243,7 +248,7 @@ class BrushGraphRepositoryTest {
     repository.setNodeDisabled(nodeId, true)
 
     val graph = repository.graph.first()
-    val node = graph.nodes.find { it.id == nodeId }!!
+    val node = assertNotNull(graph.nodes.find { it.id == nodeId })
     assertThat(node.isDisabled).isTrue()
   }
 
@@ -272,7 +277,7 @@ class BrushGraphRepositoryTest {
     val graph = repository.graph.first()
     assertThat(graph.nodes).hasSize(initialCount + 1)
     assertThat(idMap).containsKey(node1)
-    val duplicatedId = idMap[node1]!!
+    val duplicatedId = assertNotNull(idMap[node1])
     assertThat(graph.nodes.map { it.id }).contains(duplicatedId)
   }
 
@@ -289,7 +294,9 @@ class BrushGraphRepositoryTest {
     repository.addEdge(node1, node2, "input1")
 
     val edge =
-      repository.graph.first().edges.find { it.fromNodeId == node1 && it.toNodeId == node2 }!!
+      assertNotNull(
+        repository.graph.first().edges.find { it.fromNodeId == node1 && it.toNodeId == node2 }
+      )
     val newNodeId = repository.addNodeBetween(edge)
 
     assertThat(newNodeId).isNotNull()
@@ -304,7 +311,8 @@ class BrushGraphRepositoryTest {
 
   @Test
   fun reorderPorts_updatesGraph() = testScope.runTest {
-    val familyNode = repository.graph.first().nodes.find { it.data is NodeData.Family }!!
+    val familyNode =
+      assertNotNull(repository.graph.first().nodes.find { it.data is NodeData.Family })
 
     val coat1 = repository.addNode(NodeData.Coat())
     val coat2 = repository.addNode(NodeData.Coat())
@@ -312,14 +320,16 @@ class BrushGraphRepositoryTest {
     repository.addEdge(coat1, familyNode.id, "add_coat")
     repository.addEdge(coat2, familyNode.id, "add_coat")
 
-    val updatedFamilyNode = repository.graph.first().nodes.find { it.id == familyNode.id }!!
+    val updatedFamilyNode =
+      assertNotNull(repository.graph.first().nodes.find { it.id == familyNode.id })
     val updatedData = updatedFamilyNode.data as NodeData.Family
     val portIds = updatedData.coatPortIds
     assertThat(portIds).hasSize(3)
 
     repository.reorderPorts(familyNode.id, 0, 1)
 
-    val reorderedFamilyNode = repository.graph.first().nodes.find { it.id == familyNode.id }!!
+    val reorderedFamilyNode =
+      assertNotNull(repository.graph.first().nodes.find { it.id == familyNode.id })
     val reorderedData = reorderedFamilyNode.data as NodeData.Family
     assertThat(reorderedData.coatPortIds[0]).isEqualTo(portIds[1])
     assertThat(reorderedData.coatPortIds[1]).isEqualTo(portIds[0])

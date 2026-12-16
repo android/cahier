@@ -20,7 +20,7 @@ import com.example.cahier.aibd.core.BrushFamilyInputFormat
 import com.example.cahier.aibd.core.ValidationException
 import com.google.common.truth.Truth.assertThat
 import java.io.File
-import org.junit.Assert.assertThrows
+import kotlin.test.assertFailsWith
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -72,9 +72,7 @@ class DeployBrushTest {
   @Test
   fun validateProto_invalidFile_throwsException() {
     val invalidFile = File(testdataDir, "invalid_brush.textproto")
-    assertThrows(ValidationException::class.java) {
-      validateAndCompressBrushFamily(invalidFile.readText())
-    }
+    assertFailsWith<ValidationException> { validateAndCompressBrushFamily(invalidFile.readText()) }
   }
 
   @Test
@@ -83,7 +81,7 @@ class DeployBrushTest {
     val deployer = DesktopDeployer(adb = fakeAdb)
 
     val error =
-      assertThrows(IllegalStateException::class.java) {
+      assertFailsWith<IllegalStateException> {
         deployer.deploy(BrushFamilyInputFormat.TEXTPROTO, inputFile.absolutePath) {}
       }
     assertThat(error).hasMessageThat().contains("No connected Android devices found")
@@ -95,7 +93,7 @@ class DeployBrushTest {
     val deployer = DesktopDeployer(adb = fakeAdb)
 
     val error =
-      assertThrows(IllegalStateException::class.java) {
+      assertFailsWith<IllegalStateException> {
         deployer.deploy(BrushFamilyInputFormat.TEXTPROTO, inputFile.absolutePath) {}
       }
     assertThat(error).hasMessageThat().contains("not detected as installed on device")
@@ -112,7 +110,7 @@ class DeployBrushTest {
     val deployer = DesktopDeployer(adb = fakeAdb)
 
     val error =
-      assertThrows(IllegalStateException::class.java) {
+      assertFailsWith<IllegalStateException> {
         deployer.deploy(BrushFamilyInputFormat.TEXTPROTO, inputFile.absolutePath) {}
       }
     assertThat(error).hasMessageThat().contains("Import failed with logcat errors")

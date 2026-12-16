@@ -12,6 +12,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.example.cahier.developer.brushdesigner.data.FakeCustomBrushDao
 import com.google.common.truth.Truth.assertThat
 import java.io.ByteArrayOutputStream
+import kotlin.test.assertNotNull
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
@@ -150,7 +151,8 @@ class OfflineNotesRepositoryTest {
     repository.updateNoteStrokes(noteId = 1L, strokes, clientBrushFamilyId = null)
 
     val savedNote = argumentCaptor<Note>().also { verify(noteDao).updateNote(it.capture()) }
-    val savedStrokes = Json.decodeFromString<List<String>>(savedNote.firstValue.strokesData!!)
+    val savedStrokes =
+      Json.decodeFromString<List<String>>(assertNotNull(savedNote.firstValue.strokesData))
     assertThat(savedStrokes.map { Json.parseToJsonElement(it).jsonObject["brush"] })
       .isEqualTo(listOf(STORED_MARKER, STORED_CALLIGRAPHY).map { Json.parseToJsonElement(it) })
   }
