@@ -23,7 +23,9 @@ import androidx.ink.brush.BrushPaint.ColorFunction.OpacityMultiplier
 import androidx.ink.brush.BrushPaint.ColorFunction.ReplaceColor
 import androidx.ink.brush.BrushPaint.TilingTexture
 import androidx.ink.brush.BrushTip
+import androidx.ink.brush.ExperimentalInkCustomBrushApi
 import androidx.ink.brush.InputToolType
+import androidx.ink.brush.Version
 import androidx.ink.brush.behavior.BinaryOpNode
 import androidx.ink.brush.behavior.BinaryOpNode.BinaryOp
 import androidx.ink.brush.behavior.ConstantNode
@@ -250,12 +252,18 @@ sealed interface NodeData {
    */
   fun subtitles(allTextureIds: Set<String>): List<DisplayText> = subtitles()
 
+  /** Returns the minimum Ink [Version] required by this node's own properties. */
+  fun calculateMinimumRequiredVersion(): Version = Version.V0
+
   /** Wraps a [BrushTip]. */
   data class Tip(val tip: BrushTip = BrushTip(), val behaviorPortIds: List<String> = emptyList()) :
     NodeData {
     override fun inputLabels(): List<Int> = listOf(R.string.bg_port_behaviors)
 
     override fun title() = R.string.bg_tip
+
+    @OptIn(ExperimentalInkCustomBrushApi::class)
+    override fun calculateMinimumRequiredVersion(): Version = tip.calculateMinimumRequiredVersion()
 
     override fun getVisiblePorts(nodeId: String, graph: BrushGraph): List<Port> {
       val ports = mutableListOf<Port>()
@@ -287,6 +295,10 @@ sealed interface NodeData {
     }
 
     override fun title() = R.string.bg_paint
+
+    @OptIn(ExperimentalInkCustomBrushApi::class)
+    override fun calculateMinimumRequiredVersion(): Version =
+      paint.selfOverlap.calculateMinimumRequiredVersion()
 
     override fun subtitles(): List<DisplayText> =
       listOf(
@@ -327,6 +339,10 @@ sealed interface NodeData {
   ) : NodeData {
     override fun title() = R.string.bg_texture_layer
 
+    @OptIn(ExperimentalInkCustomBrushApi::class)
+    override fun calculateMinimumRequiredVersion(): Version =
+      layer.calculateMinimumRequiredVersion()
+
     override fun subtitles(): List<DisplayText> = subtitles(emptySet())
 
     override fun subtitles(allTextureIds: Set<String>): List<DisplayText> =
@@ -337,6 +353,10 @@ sealed interface NodeData {
   data class ColorFunction(val function: BrushPaint.ColorFunction = OpacityMultiplier(1f)) :
     NodeData {
     override fun title() = R.string.bg_color_function
+
+    @OptIn(ExperimentalInkCustomBrushApi::class)
+    override fun calculateMinimumRequiredVersion(): Version =
+      function.calculateMinimumRequiredVersion()
 
     override fun subtitles(): List<DisplayText> =
       listOf(DisplayText.Resource(function.displayStringRId()))
@@ -384,6 +404,9 @@ sealed interface NodeData {
         }
 
     override fun title() = node::class.displayStringRId()
+
+    @OptIn(ExperimentalInkCustomBrushApi::class)
+    override fun calculateMinimumRequiredVersion(): Version = node.calculateMinimumRequiredVersion()
 
     override fun subtitles(): List<DisplayText> {
       val s =
@@ -551,6 +574,10 @@ sealed interface NodeData {
 
     override fun title() = R.string.bg_family
 
+    @OptIn(ExperimentalInkCustomBrushApi::class)
+    override fun calculateMinimumRequiredVersion(): Version =
+      inputModel.calculateMinimumRequiredVersion()
+
     override fun subtitles(): List<DisplayText> = listOf(DisplayText.Literal(name))
 
     override fun hasOutput() = false
@@ -590,7 +617,21 @@ data class GraphEdge(
 data class BrushGraph(
   val nodes: List<GraphNode> = emptyList(),
   val edges: List<GraphEdge> = emptyList(),
-)
+  val targetVersion: Version = Version.DEVELOPMENT,
+) {
+  /**
+   * Returns the minimum Ink [Version] required by all active (non-disabled, reachable from Family)
+   * nodes in this graph, or [Version.V0] if there are none.
+   */
+  fun calculateMinimumRequiredVersion(): Version {
+    val activeNodeIds = GraphValidator.findActiveNodes(this)
+    return nodes
+      .asSequence()
+      .filter { !it.isDisabled && it.id in activeNodeIds }
+      .map { it.data.calculateMinimumRequiredVersion() }
+      .maxOrNull() ?: Version.V0
+  }
+}
 
 sealed class Port(
   val nodeId: String,

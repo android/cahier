@@ -336,6 +336,12 @@
     <string name="bg_err_invalid_port_coat">Invalid port for Coat</string>
     <string name="bg_err_invalid_port_family">Invalid port for Family</string>
     <string name="bg_err_invalid_port_paint">Invalid port for Paint</string>
+    <string name="bg_err_version_incompatible">Requires %1$s (target is %2$s)</string>
+
+    <string name="bg_version_v0">V0</string>
+    <string name="bg_version_v1">V1</string>
+    <string name="bg_version_v2">V2</string>
+    <string name="bg_version_development">Development</string>
 
     <string name="bg_port_behaviors">Behaviors</string>
     <string name="bg_port_texture">Texture</string>

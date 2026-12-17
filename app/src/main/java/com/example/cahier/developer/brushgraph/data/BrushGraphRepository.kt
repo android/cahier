@@ -62,6 +62,8 @@ interface BrushGraphRepository {
 
   fun setGraph(newGraph: BrushGraph)
 
+  fun setTargetVersion(version: Version)
+
   fun clearGraph()
 
   fun getBrushFamily(): BrushFamily?
@@ -144,6 +146,11 @@ constructor(
 
   override fun setGraph(newGraph: BrushGraph) {
     _graph.update { newGraph }
+  }
+
+  override fun setTargetVersion(version: Version) {
+    _graph.update { it.copy(targetVersion = version) }
+    validate()
   }
 
   override fun clearGraph() {
@@ -759,7 +766,7 @@ constructor(
         val f = BrushFamilyConverter.convert(g)
         family = f
         success = true
-        BrushGraphConverter.fromBrushFamily(f)
+        BrushGraphConverter.fromBrushFamily(f).copy(targetVersion = currentGraph.targetVersion)
       } catch (e: Exception) {
         success = false
         g

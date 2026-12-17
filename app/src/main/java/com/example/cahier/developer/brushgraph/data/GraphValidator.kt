@@ -108,6 +108,23 @@ object GraphValidator {
     for (node in graph.nodes) {
       if (node.isDisabled) continue
       val isActive = activeNodeIds.contains(node.id)
+      val requiredVersion = node.data.calculateMinimumRequiredVersion()
+      if (requiredVersion > graph.targetVersion) {
+        issues.add(
+          GraphValidationException(
+            displayMessage =
+              DisplayText.Resource(
+                R.string.bg_err_version_incompatible,
+                listOf(
+                  DisplayText.Resource(requiredVersion.displayStringRId()),
+                  DisplayText.Resource(graph.targetVersion.displayStringRId()),
+                ),
+              ),
+            nodeId = node.id,
+            severity = if (isActive) ValidationSeverity.ERROR else ValidationSeverity.WARNING,
+          )
+        )
+      }
       val isOptionalInput = node.data is NodeData.Tip || node.data is NodeData.Paint
       val incomingEdges =
         graph.edges.filter {
@@ -516,26 +533,14 @@ object GraphValidator {
   }
 
   /** Returns the set of node IDs for active (not disabled) nodes in the [BrushGraph] */
-  private fun findActiveNodes(graph: BrushGraph): Set<String> {
+  internal fun findActiveNodes(graph: BrushGraph): Set<String> {
     val familyNode = graph.nodes.find { it.data is NodeData.Family } ?: return emptySet()
     if (familyNode.isDisabled) return emptySet()
     val active = mutableSetOf<String>(familyNode.id)
     val queue = mutableListOf(familyNode.id)
     while (queue.isNotEmpty()) {
       val currentId = queue.removeAt(0)
-      val currentNode = graph.nodes.find { it.id == currentId }
-      val isPassThrough =
-        currentNode != null &&
-          currentNode.isDisabled &&
-          currentNode.data is NodeData.Behavior &&
-          currentNode.data.isOperator
-
-      val currentNodeData = currentNode?.data as? NodeData.Behavior
-      val firstPortId = currentNodeData?.inputPortIds?.firstOrNull()
-
       for (edge in graph.edges.filter { !it.isDisabled && it.toNodeId == currentId }) {
-        if (isPassThrough && edge.toPortId != firstPortId) continue
-
         val fromNode = graph.nodes.find { it.id == edge.fromNodeId }
         if (fromNode != null) {
           val isFromPassThrough =

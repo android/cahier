@@ -123,8 +123,11 @@ object BrushGraphConverter {
     val paintId = UUID.randomUUID().toString()
     val texturePortIds = paint.textureLayers.indices.map { UUID.randomUUID().toString() }
     val colorPortIds = paint.colorFunctions.indices.map { UUID.randomUUID().toString() }
+    // Texture layers and color functions are unpacked into separate graph nodes below, so clear
+    // them on the stored BrushPaint to avoid retaining stale child lists.
+    val strippedPaint = BrushPaint(selfOverlap = paint.selfOverlap)
     val paintData =
-      NodeData.Paint(paint, texturePortIds = texturePortIds, colorPortIds = colorPortIds)
+      NodeData.Paint(strippedPaint, texturePortIds = texturePortIds, colorPortIds = colorPortIds)
     nodes.add(GraphNode(id = paintId, data = paintData))
 
     val tempTexturePortIds = texturePortIds
@@ -171,7 +174,11 @@ object BrushGraphConverter {
     }
 
     val finalPaintData =
-      NodeData.Paint(paint, texturePortIds = usedTexturePortIds, colorPortIds = usedColorPortIds)
+      NodeData.Paint(
+        strippedPaint,
+        texturePortIds = usedTexturePortIds,
+        colorPortIds = usedColorPortIds,
+      )
     nodes.removeIf { it.id == paintId }
     nodes.add(GraphNode(id = paintId, data = finalPaintData))
 

@@ -16,7 +16,19 @@
 
 package com.example.cahier.developer.brushgraph.data
 
+import androidx.ink.brush.BrushPaint
+import androidx.ink.brush.BrushPaint.ColorFunction.HueOffset
+import androidx.ink.brush.BrushTip
+import androidx.ink.brush.ExperimentalInkCustomBrushApi
+import androidx.ink.brush.Version
+import androidx.ink.brush.behavior.BinaryOpNode
+import androidx.ink.brush.behavior.BinaryOpNode.BinaryOp
 import androidx.ink.brush.behavior.InterpolationNode
+import androidx.ink.brush.behavior.OutOfRange
+import androidx.ink.brush.behavior.SourceNode
+import androidx.ink.brush.behavior.SourceNode.Source
+import androidx.ink.brush.behavior.TargetNode
+import androidx.ink.brush.behavior.TargetNode.Target
 import com.example.cahier.R
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
@@ -75,5 +87,214 @@ class GraphValidatorTest {
         it.displayMessage.resId == R.string.bg_err_interp_missing_input
     }
     assertThat(missingInputIssues).hasSize(3)
+  }
+
+  @OptIn(ExperimentalInkCustomBrushApi::class)
+  @Test
+  fun validateAll_activeNodeExceedsTargetVersion_reportsError() {
+    val family = GraphNode(id = "family", data = NodeData.Family(coatPortIds = listOf("coat_0")))
+    val coat = GraphNode(id = "coat", data = NodeData.Coat(paintPortIds = listOf("paint_0")))
+    val tip = GraphNode(id = "tip", data = NodeData.Tip(BrushTip()))
+    val paint =
+      GraphNode(id = "paint", data = NodeData.Paint(BrushPaint(), colorPortIds = listOf("color_0")))
+    val hueOffset = GraphNode(id = "color", data = NodeData.ColorFunction(HueOffset(45f)))
+    val graph =
+      BrushGraph(
+        nodes = listOf(family, coat, tip, paint, hueOffset),
+        edges =
+          listOf(
+            GraphEdge("coat", "family", "coat_0"),
+            GraphEdge("tip", "coat", "tip"),
+            GraphEdge("paint", "coat", "paint_0"),
+            GraphEdge("color", "paint", "color_0"),
+          ),
+        targetVersion = Version.V1,
+      )
+
+    val versionIssues =
+      GraphValidator.validateAll(graph).filter {
+        it.displayMessage is DisplayText.Resource &&
+          it.displayMessage.resId == R.string.bg_err_version_incompatible
+      }
+    assertThat(versionIssues).hasSize(1)
+    assertThat(versionIssues[0].nodeId).isEqualTo("color")
+    assertThat(versionIssues[0].severity).isEqualTo(ValidationSeverity.ERROR)
+  }
+
+  @OptIn(ExperimentalInkCustomBrushApi::class)
+  @Test
+  fun validateAll_orphanedNodeExceedsTargetVersion_reportsWarning() {
+    val family = GraphNode(id = "family", data = NodeData.Family(coatPortIds = listOf("coat_0")))
+    val coat = GraphNode(id = "coat", data = NodeData.Coat(paintPortIds = listOf("paint_0")))
+    val tip = GraphNode(id = "tip", data = NodeData.Tip(BrushTip()))
+    val paint = GraphNode(id = "paint", data = NodeData.Paint(BrushPaint()))
+    val orphanedHueOffset = GraphNode(id = "orphan", data = NodeData.ColorFunction(HueOffset(45f)))
+    val graph =
+      BrushGraph(
+        nodes = listOf(family, coat, tip, paint, orphanedHueOffset),
+        edges =
+          listOf(
+            GraphEdge("coat", "family", "coat_0"),
+            GraphEdge("tip", "coat", "tip"),
+            GraphEdge("paint", "coat", "paint_0"),
+          ),
+        targetVersion = Version.V0,
+      )
+
+    val versionIssues =
+      GraphValidator.validateAll(graph).filter {
+        it.displayMessage is DisplayText.Resource &&
+          it.displayMessage.resId == R.string.bg_err_version_incompatible
+      }
+    assertThat(versionIssues).hasSize(1)
+    assertThat(versionIssues[0].nodeId).isEqualTo("orphan")
+    assertThat(versionIssues[0].severity).isEqualTo(ValidationSeverity.WARNING)
+  }
+
+  @OptIn(ExperimentalInkCustomBrushApi::class)
+  @Test
+  fun validateAll_disabledNodeExceedsTargetVersion_reportsNoVersionIssue() {
+    val family = GraphNode(id = "family", data = NodeData.Family(coatPortIds = listOf("coat_0")))
+    val coat = GraphNode(id = "coat", data = NodeData.Coat(paintPortIds = listOf("paint_0")))
+    val tip = GraphNode(id = "tip", data = NodeData.Tip(BrushTip()))
+    val paint = GraphNode(id = "paint", data = NodeData.Paint(BrushPaint()))
+    val disabledHueOffset =
+      GraphNode(id = "color", data = NodeData.ColorFunction(HueOffset(45f)), isDisabled = true)
+    val graph =
+      BrushGraph(
+        nodes = listOf(family, coat, tip, paint, disabledHueOffset),
+        edges =
+          listOf(
+            GraphEdge("coat", "family", "coat_0"),
+            GraphEdge("tip", "coat", "tip"),
+            GraphEdge("paint", "coat", "paint_0"),
+          ),
+        targetVersion = Version.V0,
+      )
+
+    val versionIssues =
+      GraphValidator.validateAll(graph).filter {
+        it.displayMessage is DisplayText.Resource &&
+          it.displayMessage.resId == R.string.bg_err_version_incompatible
+      }
+    assertThat(versionIssues).isEmpty()
+  }
+
+  @OptIn(ExperimentalInkCustomBrushApi::class)
+  @Test
+  fun validateAll_nodeWithinTargetVersion_reportsNoVersionIssue() {
+    val family = GraphNode(id = "family", data = NodeData.Family(coatPortIds = listOf("coat_0")))
+    val coat = GraphNode(id = "coat", data = NodeData.Coat(paintPortIds = listOf("paint_0")))
+    val tip = GraphNode(id = "tip", data = NodeData.Tip(BrushTip()))
+    val paint =
+      GraphNode(id = "paint", data = NodeData.Paint(BrushPaint(), colorPortIds = listOf("color_0")))
+    val hueOffset = GraphNode(id = "color", data = NodeData.ColorFunction(HueOffset(45f)))
+    val graph =
+      BrushGraph(
+        nodes = listOf(family, coat, tip, paint, hueOffset),
+        edges =
+          listOf(
+            GraphEdge("coat", "family", "coat_0"),
+            GraphEdge("tip", "coat", "tip"),
+            GraphEdge("paint", "coat", "paint_0"),
+            GraphEdge("color", "paint", "color_0"),
+          ),
+        targetVersion = Version.V2,
+      )
+
+    val versionIssues =
+      GraphValidator.validateAll(graph).filter {
+        it.displayMessage is DisplayText.Resource &&
+          it.displayMessage.resId == R.string.bg_err_version_incompatible
+      }
+    assertThat(versionIssues).isEmpty()
+  }
+
+  @Test
+  fun validateAll_v1SourceOnSecondPortOfDisabledBinaryOp_reportsError() {
+    val family = GraphNode(id = "family", data = NodeData.Family(coatPortIds = listOf("coat_0")))
+    val coat = GraphNode(id = "coat", data = NodeData.Coat(paintPortIds = listOf("paint_0")))
+    val tip =
+      GraphNode(id = "tip", data = NodeData.Tip(BrushTip(), behaviorPortIds = listOf("beh_0")))
+    val paint = GraphNode(id = "paint", data = NodeData.Paint(BrushPaint()))
+    val target =
+      GraphNode(
+        id = "target",
+        data =
+          NodeData.Behavior(
+            TargetNode(
+              target = Target.WIDTH_MULTIPLIER,
+              targetModifierRangeStart = 0.5f,
+              targetModifierRangeEnd = 1.5f,
+              input = BehaviorNodeDefaults.PLACEHOLDER_VALUE_NODE,
+            ),
+            inputPortIds = listOf("in_0"),
+          ),
+      )
+    val disabledBinaryOp =
+      GraphNode(
+        id = "binop",
+        data =
+          NodeData.Behavior(
+            BinaryOpNode(
+              operation = BinaryOp.SUM,
+              firstInput = BehaviorNodeDefaults.PLACEHOLDER_VALUE_NODE,
+              secondInput = BehaviorNodeDefaults.PLACEHOLDER_VALUE_NODE,
+            ),
+            inputPortIds = listOf("in_0", "in_1"),
+          ),
+        isDisabled = true,
+      )
+    val v0Source =
+      GraphNode(
+        id = "src_v0",
+        data =
+          NodeData.Behavior(
+            SourceNode(
+              source = Source.NORMALIZED_PRESSURE,
+              sourceValueRangeStart = 0f,
+              sourceValueRangeEnd = 1f,
+              sourceOutOfRangeBehavior = OutOfRange.CLAMP,
+            )
+          ),
+      )
+    val v1Source =
+      GraphNode(
+        id = "src_v1",
+        data =
+          NodeData.Behavior(
+            SourceNode(
+              source = Source.TIME_SINCE_STROKE_END_IN_SECONDS,
+              sourceValueRangeStart = 0f,
+              sourceValueRangeEnd = 1f,
+              sourceOutOfRangeBehavior = OutOfRange.CLAMP,
+            )
+          ),
+      )
+    val graph =
+      BrushGraph(
+        nodes = listOf(family, coat, tip, paint, target, disabledBinaryOp, v0Source, v1Source),
+        edges =
+          listOf(
+            GraphEdge("coat", "family", "coat_0"),
+            GraphEdge("tip", "coat", "tip"),
+            GraphEdge("paint", "coat", "paint_0"),
+            GraphEdge("target", "tip", "beh_0"),
+            GraphEdge("binop", "target", "in_0"),
+            GraphEdge("src_v0", "binop", "in_0"),
+            GraphEdge("src_v1", "binop", "in_1"),
+          ),
+        targetVersion = Version.V0,
+      )
+
+    assertThat(graph.calculateMinimumRequiredVersion()).isEqualTo(Version.V1)
+    val versionIssues =
+      GraphValidator.validateAll(graph).filter {
+        it.displayMessage is DisplayText.Resource &&
+          it.displayMessage.resId == R.string.bg_err_version_incompatible
+      }
+    assertThat(versionIssues).hasSize(1)
+    assertThat(versionIssues[0].nodeId).isEqualTo("src_v1")
+    assertThat(versionIssues[0].severity).isEqualTo(ValidationSeverity.ERROR)
   }
 }

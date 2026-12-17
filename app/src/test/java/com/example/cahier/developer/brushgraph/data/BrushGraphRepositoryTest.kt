@@ -17,7 +17,10 @@
 package com.example.cahier.developer.brushgraph.data
 
 import android.content.Context
+import androidx.ink.brush.BrushPaint.ColorFunction.HueOffset
 import androidx.ink.brush.BrushTip
+import androidx.ink.brush.ExperimentalInkCustomBrushApi
+import androidx.ink.brush.Version
 import androidx.ink.brush.behavior.BinaryOpNode
 import androidx.ink.brush.behavior.SourceNode
 import androidx.ink.brush.behavior.TargetNode
@@ -333,5 +336,41 @@ class BrushGraphRepositoryTest {
     val reorderedData = reorderedFamilyNode.data as NodeData.Family
     assertThat(reorderedData.coatPortIds[0]).isEqualTo(portIds[1])
     assertThat(reorderedData.coatPortIds[1]).isEqualTo(portIds[0])
+  }
+
+  @OptIn(ExperimentalInkCustomBrushApi::class)
+  @Test
+  fun setTargetVersion_updatesGraphAndValidates() = testScope.runTest {
+    val paintNode = assertNotNull(repository.graph.first().nodes.find { it.data is NodeData.Paint })
+    val hueOffsetId = repository.addNode(NodeData.ColorFunction(HueOffset(30f)))
+    repository.addEdge(hueOffsetId, paintNode.id, "add_color")
+
+    assertThat(repository.graph.first().targetVersion).isEqualTo(Version.DEVELOPMENT)
+    assertThat(repository.validate()).isTrue()
+
+    repository.setTargetVersion(Version.V1)
+    assertThat(repository.graph.first().targetVersion).isEqualTo(Version.V1)
+    assertThat(
+        repository.graphIssues.first().any {
+          it.nodeId == hueOffsetId && it.severity == ValidationSeverity.ERROR
+        }
+      )
+      .isTrue()
+
+    repository.setTargetVersion(Version.V2)
+    assertThat(repository.graph.first().targetVersion).isEqualTo(Version.V2)
+    assertThat(
+        repository.graphIssues.first().any {
+          it.nodeId == hueOffsetId && it.severity == ValidationSeverity.ERROR
+        }
+      )
+      .isFalse()
+  }
+
+  @Test
+  fun reorganize_preservesTargetVersion() = testScope.runTest {
+    repository.setTargetVersion(Version.V1)
+    assertThat(repository.reorganize()).isNotNull()
+    assertThat(repository.graph.first().targetVersion).isEqualTo(Version.V1)
   }
 }

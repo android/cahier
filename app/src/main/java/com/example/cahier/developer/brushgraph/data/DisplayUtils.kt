@@ -37,6 +37,7 @@ import androidx.ink.brush.ExperimentalInkBarrelTwistApi
 import androidx.ink.brush.ExperimentalInkCustomBrushApi
 import androidx.ink.brush.InputToolType
 import androidx.ink.brush.SelfOverlap
+import androidx.ink.brush.Version
 import androidx.ink.brush.behavior.BinaryOpNode
 import androidx.ink.brush.behavior.BinaryOpNode.BinaryOp
 import androidx.ink.brush.behavior.ConstantNode
@@ -63,6 +64,15 @@ import androidx.ink.brush.behavior.TargetNode.Target
 import androidx.ink.brush.behavior.ToolTypeFilterNode
 import com.example.cahier.R
 import kotlin.reflect.KClass
+
+fun Version.displayStringRId(): Int =
+  when (this) {
+    Version.V0 -> R.string.bg_version_v0
+    Version.V1 -> R.string.bg_version_v1
+    Version.V2 -> R.string.bg_version_v2
+    Version.DEVELOPMENT -> R.string.bg_version_development
+    else -> R.string.bg_node_unknown
+  }
 
 val TextureLayer.clientTextureId: String
   get() =
