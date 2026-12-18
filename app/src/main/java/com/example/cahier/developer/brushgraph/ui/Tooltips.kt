@@ -69,7 +69,7 @@ fun NodeData.getTooltip(): Int =
         is IntegralNode -> R.string.bg_tooltip_node_integral
         is TargetNode -> R.string.bg_tooltip_node_target
         is PolarTargetNode -> R.string.bg_tooltip_node_polar_target
-        else -> R.string.bg_node_unknown
+        else -> R.string.bg_tooltip_node_unknown
       }
 
     is NodeData.TextureLayer -> R.string.bg_tooltip_node_texture_layer
@@ -135,7 +135,7 @@ fun Source.getTooltip(): Int =
       R.string.bg_tooltip_source_time_from_input_to_stroke_end
     Source.BARREL_TWIST_ABOUT_ZERO_IN_RADIANS -> R.string.bg_tooltip_source_barrel_twist_about_zero
     Source.BARREL_TWIST_IN_RADIANS -> R.string.bg_tooltip_source_barrel_twist
-    else -> R.string.bg_tooltip_source_unspecified
+    else -> R.string.bg_tooltip_source_unknown
   }
 
 fun Target.getTooltip(): Int =
@@ -161,7 +161,7 @@ fun Target.getTooltip(): Int =
       R.string.bg_tooltip_target_position_offset_lateral
     Target.PAINT_ANIMATION_PROGRESS_OFFSET ->
       R.string.bg_tooltip_target_paint_animation_progress_offset
-    else -> R.string.bg_tooltip_target_unspecified
+    else -> R.string.bg_tooltip_target_unknown
   }
 
 fun Wrap.getTooltip(): Int =
@@ -169,14 +169,14 @@ fun Wrap.getTooltip(): Int =
     Wrap.REPEAT -> R.string.bg_tooltip_wrap_repeat
     Wrap.MIRROR -> R.string.bg_tooltip_wrap_mirror
     Wrap.CLAMP -> R.string.bg_tooltip_wrap_clamp
-    else -> R.string.bg_tooltip_wrap_unspecified
+    else -> R.string.bg_tooltip_wrap_unknown
   }
 
 fun SizeUnit.getTooltip(): Int =
   when (this) {
     SizeUnit.STROKE_COORDINATES -> R.string.bg_tooltip_size_unit_stroke_coordinates
     SizeUnit.BRUSH_SIZE -> R.string.bg_tooltip_size_unit_brush_size
-    else -> R.string.bg_tooltip_size_unit_default
+    else -> R.string.bg_tooltip_size_unit_unknown
   }
 
 fun Origin.getTooltip(): Int =
@@ -184,14 +184,14 @@ fun Origin.getTooltip(): Int =
     Origin.STROKE_SPACE_ORIGIN -> R.string.bg_tooltip_origin_stroke_space_origin
     Origin.FIRST_STROKE_INPUT -> R.string.bg_tooltip_origin_first_stroke_input
     Origin.LAST_STROKE_INPUT -> R.string.bg_tooltip_origin_last_stroke_input
-    else -> R.string.bg_tooltip_origin_default
+    else -> R.string.bg_tooltip_origin_unknown
   }
 
 fun KClass<out TextureLayer>.getTooltip(): Int =
   when (this) {
     TilingTexture::class -> R.string.bg_tooltip_mapping_tiling
     StampingTexture::class -> R.string.bg_tooltip_mapping_stamping
-    else -> R.string.bg_tooltip_mapping_default
+    else -> R.string.bg_tooltip_mapping_unknown
   }
 
 fun BlendMode.getTooltip(): Int =
@@ -208,7 +208,7 @@ fun BlendMode.getTooltip(): Int =
     BlendMode.SRC_OUT -> R.string.bg_tooltip_blend_mode_src_out
     BlendMode.DST_ATOP -> R.string.bg_tooltip_blend_mode_dst_atop
     BlendMode.XOR -> R.string.bg_tooltip_blend_mode_xor
-    else -> R.string.bg_tooltip_blend_mode_default
+    else -> R.string.bg_tooltip_blend_mode_unknown
   }
 
 fun SelfOverlap.getTooltip(): Int =
@@ -216,7 +216,7 @@ fun SelfOverlap.getTooltip(): Int =
     SelfOverlap.ANY -> R.string.bg_tooltip_self_overlap_any
     SelfOverlap.ACCUMULATE -> R.string.bg_tooltip_self_overlap_accumulate
     SelfOverlap.DISCARD -> R.string.bg_tooltip_self_overlap_discard
-    else -> R.string.bg_tooltip_self_overlap_default
+    else -> R.string.bg_tooltip_self_overlap_unknown
   }
 
 fun PolarTarget.getTooltip(): Int =
@@ -225,7 +225,7 @@ fun PolarTarget.getTooltip(): Int =
       R.string.bg_tooltip_polar_target_absolute
     PolarTarget.POSITION_OFFSET_RELATIVE_IN_RADIANS_AND_MULTIPLES_OF_BRUSH_SIZE ->
       R.string.bg_tooltip_polar_target_relative
-    else -> R.string.bg_tooltip_polar_target_unspecified
+    else -> R.string.bg_tooltip_polar_target_unknown
   }
 
 fun OutOfRange.getTooltip(): Int =
@@ -233,7 +233,7 @@ fun OutOfRange.getTooltip(): Int =
     OutOfRange.CLAMP -> R.string.bg_tooltip_out_of_range_clamp
     OutOfRange.REPEAT -> R.string.bg_tooltip_out_of_range_repeat
     OutOfRange.MIRROR -> R.string.bg_tooltip_out_of_range_mirror
-    else -> R.string.bg_tooltip_out_of_range_unspecified
+    else -> R.string.bg_tooltip_out_of_range_unknown
   }
 
 fun BinaryOp.getTooltip(): Int =
@@ -245,7 +245,7 @@ fun BinaryOp.getTooltip(): Int =
     BinaryOp.AND_THEN -> R.string.bg_tooltip_binary_op_and_then
     BinaryOp.OR_ELSE -> R.string.bg_tooltip_binary_op_or_else
     BinaryOp.XOR_ELSE -> R.string.bg_tooltip_binary_op_xor_else
-    else -> R.string.bg_tooltip_binary_op_default
+    else -> R.string.bg_tooltip_binary_op_unknown
   }
 
 fun ProgressDomain.getTooltip(): Int =
@@ -254,26 +254,26 @@ fun ProgressDomain.getTooltip(): Int =
     ProgressDomain.DISTANCE_IN_CENTIMETERS -> R.string.bg_tooltip_progress_domain_distance_cm
     ProgressDomain.DISTANCE_IN_MULTIPLES_OF_BRUSH_SIZE ->
       R.string.bg_tooltip_progress_domain_distance_size
-    else -> R.string.bg_tooltip_progress_domain_default
+    else -> R.string.bg_tooltip_progress_domain_unknown
   }
 
 fun Interpolation.getTooltip(): Int =
   when (this) {
     Interpolation.LERP -> R.string.bg_tooltip_interpolation_lerp
     Interpolation.INVERSE_LERP -> R.string.bg_tooltip_interpolation_inverse_lerp
-    else -> R.string.bg_tooltip_interpolation_default
+    else -> R.string.bg_tooltip_interpolation_unknown
   }
 
 fun Predefined.getTooltip(): Int =
   when (this) {
-    Predefined.LINEAR -> R.string.bg_tooltip_easing_linear
-    Predefined.EASE -> R.string.bg_tooltip_easing_ease
-    Predefined.EASE_IN -> R.string.bg_tooltip_easing_ease_in
-    Predefined.EASE_OUT -> R.string.bg_tooltip_easing_ease_out
-    Predefined.EASE_IN_OUT -> R.string.bg_tooltip_easing_ease_in_out
-    Predefined.STEP_START -> R.string.bg_tooltip_easing_step_start
-    Predefined.STEP_END -> R.string.bg_tooltip_easing_step_end
-    else -> R.string.bg_tooltip_easing_default
+    Predefined.LINEAR -> R.string.bg_tooltip_predefined_easing_linear
+    Predefined.EASE -> R.string.bg_tooltip_predefined_easing_ease
+    Predefined.EASE_IN -> R.string.bg_tooltip_predefined_easing_ease_in
+    Predefined.EASE_OUT -> R.string.bg_tooltip_predefined_easing_ease_out
+    Predefined.EASE_IN_OUT -> R.string.bg_tooltip_predefined_easing_ease_in_out
+    Predefined.STEP_START -> R.string.bg_tooltip_predefined_easing_step_start
+    Predefined.STEP_END -> R.string.bg_tooltip_predefined_easing_step_end
+    else -> R.string.bg_tooltip_predefined_easing_unknown
   }
 
 fun StepPosition.getTooltip(): Int =
@@ -282,14 +282,14 @@ fun StepPosition.getTooltip(): Int =
     StepPosition.JUMP_END -> R.string.bg_tooltip_step_position_jump_end
     StepPosition.JUMP_NONE -> R.string.bg_tooltip_step_position_jump_none
     StepPosition.JUMP_BOTH -> R.string.bg_tooltip_step_position_jump_both
-    else -> R.string.bg_tooltip_step_position_default
+    else -> R.string.bg_tooltip_step_position_unknown
   }
 
 fun getInputModelTooltip(resId: Int): Int =
   when (resId) {
     R.string.bg_model_sliding_window -> R.string.bg_tooltip_model_sliding_window
     R.string.bg_model_passthrough -> R.string.bg_tooltip_model_passthrough
-    else -> R.string.bg_tooltip_model_default
+    else -> R.string.bg_tooltip_model_unknown
   }
 
 fun getColorFunctionTooltip(resId: Int): Int =
@@ -299,5 +299,5 @@ fun getColorFunctionTooltip(resId: Int): Int =
     R.string.bg_target_lightness_offset -> R.string.bg_tooltip_color_func_lightness
     R.string.bg_target_hue_offset -> R.string.bg_tooltip_color_func_hue
     R.string.bg_target_chroma_multiplier -> R.string.bg_tooltip_color_func_chroma
-    else -> R.string.bg_tooltip_color_func_default
+    else -> R.string.bg_tooltip_color_func_unknown
   }

@@ -548,7 +548,7 @@
     <string name="bg_tooltip_node_integral">Accumulates or integrates an input value over time or distance since the start of the stroke. This is useful for effects that build up as you draw, like ink bleeding or texture accumulation.</string>
     <string name="bg_tooltip_node_target">Applies the final calculated value to a specific property of the brush tip, such as width, height, or color. This is a terminal node, meaning it does not pass values further but effects the actual rendering.</string>
     <string name="bg_tooltip_node_polar_target">Applies a vector modifier (angle and magnitude) to a property of the brush tip, such as position offset. This allows for directional effects, like offsetting the tip based on the direction of travel.</string>
-    <string name="bg_tooltip_node_unknown">A behavior node that modifies brush properties based on inputs and operations.</string>
+    <string name="bg_tooltip_node_unknown">Unknown behavior node.</string>
     <string name="bg_tooltip_node_texture_layer">Configures a texture layer for the paint, specifying the image, size, mapping mode, and how it blends with the base color.</string>
     <string name="bg_tooltip_node_color_func">Configures a color function for the paint, allowing for dynamic color shifts based on behavior graph outputs.</string>
     <string name="bg_tooltip_node_coat">Configures a layer of the brush, which can have its own tip and paint settings, allowing for complex multi-layered brushes.</string>
@@ -588,7 +588,7 @@
     <string name="bg_tooltip_source_acceleration_lateral_absolute">Acceleration of the pointer perpendicular to the direction of travel, in centimeters per second squared.</string>
     <string name="bg_tooltip_source_distance_remaining_fraction">Distance remaining to the end of the stroke, as a fraction of the total stroke length.</string>
     <string name="bg_tooltip_source_time_since_stroke_end">Time elapsed since the stroke ended, in seconds. Useful for post-stroke effects.</string>
-    <string name="bg_tooltip_source_unspecified">Unspecified input source.</string>
+    <string name="bg_tooltip_source_unknown">Unknown input source.</string>
     <string name="bg_tooltip_source_time_from_input_to_stroke_end">Time elapsed from the current modeled stroke input until the last input in the stroke.</string>
     <string name="bg_tooltip_source_time_of_input_s">The time elapsed (in seconds) from when the stroke started to when this part of the stroke was drawn. The value remains fixed for any given part of the stroke once drawn.</string>
     <string name="bg_tooltip_source_predicted_time_elapsed_s">Elapsed time (in seconds) of the prediction, starting at 0 at the last non-predicted input.</string>
@@ -612,29 +612,29 @@
     <string name="bg_tooltip_target_position_offset_forward">Moves the brush tip forward or backward along the direction of travel. The distance is measured in multiples of the brush size.</string>
     <string name="bg_tooltip_target_position_offset_lateral">Moves the brush tip sideways relative to the direction of travel. The distance is measured in multiples of the brush size.</string>
     <string name="bg_tooltip_target_paint_animation_progress_offset">Modifies the animation progress, which is only relevant for coats with an animated `BrushPaint`. The final value is normalized (mod 1). If multiple behaviors have this target, they stack additively.</string>
-    <string name="bg_tooltip_target_unspecified">Unspecified target.</string>
+    <string name="bg_tooltip_target_unknown">Unknown target.</string>
 
     <!-- Wrap Tooltips -->
     <string name="bg_tooltip_wrap_repeat">Repeats the texture image horizontally and vertically, creating a tiled pattern. This is useful for seamless textures like paper or canvas.</string>
     <string name="bg_tooltip_wrap_mirror">Repeats the texture image while alternating mirror images, ensuring that adjacent edges always match. This helps to avoid visible seams in the pattern.</string>
     <string name="bg_tooltip_wrap_clamp">Clamps the texture to its edges. Points outside the texture take the color of the nearest edge pixel, stretching the border colors outward.</string>
-    <string name="bg_tooltip_wrap_unspecified">Unspecified texture wrap mode.</string>
+    <string name="bg_tooltip_wrap_unknown">Unknown texture wrap mode.</string>
 
     <!-- SizeUnit Tooltips -->
     <string name="bg_tooltip_size_unit_stroke_coordinates">Specifies the texture size in the same absolute units as the stroke input position. This means the texture scale remains constant regardless of brush size.</string>
     <string name="bg_tooltip_size_unit_brush_size">Specifies the texture size as a multiple of the brush size. This means the texture scales up or down along with the brush width.</string>
-    <string name="bg_tooltip_size_unit_default">Units for specifying the size of the texture on the stroke.</string>
+    <string name="bg_tooltip_size_unit_unknown">Unknown texture size unit.</string>
 
     <!-- Origin Tooltips -->
     <string name="bg_tooltip_origin_stroke_space_origin">The texture origin is fixed at the origin of the stroke space. This ensures that the texture remains aligned across different strokes.</string>
     <string name="bg_tooltip_origin_first_stroke_input">The texture origin is anchored to the very first input point of the stroke. This means the pattern starts predictably at the beginning of each stroke.</string>
     <string name="bg_tooltip_origin_last_stroke_input">The texture origin is anchored to the last input position of the stroke. This means the texture pattern will move along with the brush as you draw.</string>
-    <string name="bg_tooltip_origin_default">Specification of the origin point to use for the texture mapping.</string>
+    <string name="bg_tooltip_origin_unknown">Unknown texture origin.</string>
 
     <!-- Mapping Tooltips -->
     <string name="bg_tooltip_mapping_tiling">The texture repeats as tiles across the stroke mesh. Each copy of the texture has the same size and shape, creating a continuous pattern.</string>
     <string name="bg_tooltip_mapping_stamping">The texture is \'stamped\' onto each individual particle of the stroke. This is intended for use with particle brushes to apply a shape to each dot.</string>
-    <string name="bg_tooltip_mapping_default">How the texture should be applied and mapped to the stroke geometry.</string>
+    <string name="bg_tooltip_mapping_unknown">Unknown texture mapping mode.</string>
 
     <!-- BlendMode Tooltips -->
     <string name="bg_tooltip_blend_mode_modulate">Multiplies the source and destination colors. This results in a darker color, similar to multiplying layers in image editors.</string>
@@ -649,23 +649,23 @@
     <string name="bg_tooltip_blend_mode_src_out">Keeps the source color only where it does NOT overlap with the destination. This can be used to cut out shapes.</string>
     <string name="bg_tooltip_blend_mode_dst_atop">Draws the destination color only where the source exists, masking it to the new shape.</string>
     <string name="bg_tooltip_blend_mode_xor">Combines source and destination but clears areas where they intersect. This creates a visual effect where overlapping parts disappear.</string>
-    <string name="bg_tooltip_blend_mode_default">How the texture color combines with the paint color.</string>
+    <string name="bg_tooltip_blend_mode_unknown">Unknown blend mode.</string>
     <!-- SelfOverlap Tooltips -->
     <string name="bg_tooltip_self_overlap_any">The default behavior, which may vary by implementation. It allows the renderer to choose the most efficient method.</string>
     <string name="bg_tooltip_self_overlap_accumulate">Overlapping parts of a single stroke build up opacity and color density, mimicking physical ink buildup like a highlighter or watercolor where the path crosses itself.</string>
     <string name="bg_tooltip_self_overlap_discard">The stroke maintains uniform opacity and color even where it crosses over itself, rendering as a flat, continuous shape without darkening at intersections.</string>
-    <string name="bg_tooltip_self_overlap_default">How overlapping parts of the same stroke are rendered.</string>
+    <string name="bg_tooltip_self_overlap_unknown">Unknown self overlap behavior.</string>
 
     <!-- PolarTarget Tooltips -->
     <string name="bg_tooltip_polar_target_absolute">Adds a position offset in absolute stroke space. The angle determines the direction (0 is positive X-axis) and magnitude determines the distance in multiples of the brush size.</string>
     <string name="bg_tooltip_polar_target_relative">Adds a position offset relative to the current direction of travel. An angle of zero is forward, allowing you to create trailing or leading effects.</string>
-    <string name="bg_tooltip_polar_target_unspecified">Unspecified polar target.</string>
+    <string name="bg_tooltip_polar_target_unknown">Unknown polar target.</string>
 
     <!-- OutOfRange Tooltips -->
     <string name="bg_tooltip_out_of_range_clamp">Values outside the specified range are clamped to the minimum or maximum boundary value. This prevents the output from exceeding the desired limits.</string>
     <string name="bg_tooltip_out_of_range_repeat">Values outside the range repeat by wrapping around to the other side, creating a repeating pattern or cycle.</string>
     <string name="bg_tooltip_out_of_range_mirror">Values outside the range repeat in a mirrored fashion, bouncing back and forth between the boundaries. This creates a smooth, oscillating effect.</string>
-    <string name="bg_tooltip_out_of_range_unspecified">Unspecified out of range behavior.</string>
+    <string name="bg_tooltip_out_of_range_unknown">Unknown out of range behavior.</string>
 
     <!-- BinaryOp Tooltips -->
     <string name="bg_tooltip_binary_op_product">Multiplies value A by value B. If either value is missing (null), the result is also missing.</string>
@@ -675,40 +675,40 @@
     <string name="bg_tooltip_binary_op_and_then">Returns value B only if value A is present (not null). If A is missing, it returns missing, allowing for conditional execution.</string>
     <string name="bg_tooltip_binary_op_or_else">Returns value A if it is present. If A is missing, it falls back and returns value B instead.</string>
     <string name="bg_tooltip_binary_op_xor_else">Returns A if B is missing, or B if A is missing. If both are present or both are missing, it returns missing.</string>
-    <string name="bg_tooltip_binary_op_default">Binary operation to combine two values.</string>
+    <string name="bg_tooltip_binary_op_unknown">Unknown binary operation.</string>
 
     <!-- ProgressDomain Tooltips -->
     <string name="bg_tooltip_progress_domain_time">Damping or noise variation occurs over time, measured in seconds. This creates time-dependent effects that continue even if you stop moving.</string>
     <string name="bg_tooltip_progress_domain_distance_cm">Damping or noise variation occurs over physical distance traveled on the screen, measured in centimeters. This requires screen calibration data to be accurate.</string>
     <string name="bg_tooltip_progress_domain_distance_size">Damping or noise variation occurs over distance traveled, measured in multiples of the brush size. This scales the effect naturally with the brush width.</string>
-    <string name="bg_tooltip_progress_domain_default">Domain for measuring damping or noise progress.</string>
+    <string name="bg_tooltip_progress_domain_unknown">Unknown progress domain.</string>
 
     <!-- Interpolation Tooltips -->
     <string name="bg_tooltip_interpolation_lerp">Linear interpolation (LERP). Uses the first input value as a percentage (0 to 1) to blend between the second value and the third value.</string>
     <string name="bg_tooltip_interpolation_inverse_lerp">Inverse linear interpolation. Calculates where the first value lies within the range defined by the second and third values, returning a 0 to 1 percentage.</string>
-    <string name="bg_tooltip_interpolation_default">Interpolation function to combine values.</string>
+    <string name="bg_tooltip_interpolation_unknown">Unknown interpolation function.</string>
 
-    <!-- Easing Tooltips -->
-    <string name="bg_tooltip_easing_linear">Linear easing function. It returns the input value unchanged, creating a direct, proportional response.</string>
-    <string name="bg_tooltip_easing_ease">Standard \'ease\' function. It starts slowly, accelerates in the middle, and slows down again at the end.</string>
-    <string name="bg_tooltip_easing_ease_in">Standard \'ease-in\' function. It starts slowly and accelerates towards the end.</string>
-    <string name="bg_tooltip_easing_ease_out">Standard \'ease-out\' function. It starts quickly and decelerates towards the end.</string>
-    <string name="bg_tooltip_easing_ease_in_out">Standard \'ease-in-out\' function. It combines ease-in and ease-out, starting and ending slowly.</string>
-    <string name="bg_tooltip_easing_step_start">Step-start function. The value jumps immediately to the final value at the very beginning of the interval.</string>
-    <string name="bg_tooltip_easing_step_end">Step-end function. The value remains at the initial value until the very end of the interval, then jumps to the final value.</string>
-    <string name="bg_tooltip_easing_default">Predefined easing function to shape the response curve.</string>
+    <!-- Predefined Easing Tooltips -->
+    <string name="bg_tooltip_predefined_easing_linear">Linear easing function. It returns the input value unchanged, creating a direct, proportional response.</string>
+    <string name="bg_tooltip_predefined_easing_ease">Standard \'ease\' function. It starts slowly, accelerates in the middle, and slows down again at the end.</string>
+    <string name="bg_tooltip_predefined_easing_ease_in">Standard \'ease-in\' function. It starts slowly and accelerates towards the end.</string>
+    <string name="bg_tooltip_predefined_easing_ease_out">Standard \'ease-out\' function. It starts quickly and decelerates towards the end.</string>
+    <string name="bg_tooltip_predefined_easing_ease_in_out">Standard \'ease-in-out\' function. It combines ease-in and ease-out, starting and ending slowly.</string>
+    <string name="bg_tooltip_predefined_easing_step_start">Step-start function. The value jumps immediately to the final value at the very beginning of the interval.</string>
+    <string name="bg_tooltip_predefined_easing_step_end">Step-end function. The value remains at the initial value until the very end of the interval, then jumps to the final value.</string>
+    <string name="bg_tooltip_predefined_easing_unknown">Unknown predefined easing function.</string>
 
     <!-- StepPosition Tooltips -->
     <string name="bg_tooltip_step_position_jump_start">The step function jumps at the start of each interval, meaning the value changes at the beginning of the step.</string>
     <string name="bg_tooltip_step_position_jump_end">The step function jumps at the end of each interval, meaning the value changes at the end of the step.</string>
     <string name="bg_tooltip_step_position_jump_none">The step function does not jump at either boundary, maintaining a smoother transition between steps.</string>
     <string name="bg_tooltip_step_position_jump_both">The step function jumps at both the start and the end of the interval.</string>
-    <string name="bg_tooltip_step_position_default">Step position behavior for step easing functions.</string>
+    <string name="bg_tooltip_step_position_unknown">Unknown step position.</string>
 
     <!-- Model Tooltips -->
     <string name="bg_tooltip_model_sliding_window">Averages nearby inputs together within a sliding time window. This creates smooth strokes by blending recent inputs.</string>
     <string name="bg_tooltip_model_passthrough">A simple model that passes through raw inputs mostly unchanged. This is experimental and may result in less smooth strokes.</string>
-    <string name="bg_tooltip_model_default">Selects the model used to smooth raw hardware inputs.</string>
+    <string name="bg_tooltip_model_unknown">Unknown input model.</string>
 
     <!-- ColorFunc Tooltips -->
     <string name="bg_tooltip_color_func_opacity">Multiplies the opacity of the stroke by the specified value.</string>
@@ -716,7 +716,7 @@
     <string name="bg_tooltip_color_func_hue">Offsets the hue of the stroke by the specified value.</string>
     <string name="bg_tooltip_color_func_chroma">Multiplies the chroma of the stroke by the specified value.</string>
     <string name="bg_tooltip_color_func_lightness">Offsets the lightness of the stroke by the specified value.</string>
-    <string name="bg_tooltip_color_func_default">Selects the type of color function to apply.</string>
+    <string name="bg_tooltip_color_func_unknown">Unknown color function.</string>
     <!-- Tutorial Strings -->
     <string name="bg_tutorial_welcome_title">Welcome!</string>
     <string name="bg_tutorial_welcome_message">We will walk through the brush graph UI and explain how to use it by building a basic brush from the ground up. We already have the building blocks of a brush here at the beginning: Family (top-level representation of a brush style, similar to a font family), a Coat (layer of ink), a Tip (geometry extruded to create the mesh), and Paint (color and texture).</string>
