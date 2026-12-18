@@ -26,6 +26,7 @@ import androidx.ink.brush.BrushPaint.ColorFunction.OpacityMultiplier
 import androidx.ink.brush.BrushPaint.TilingTexture
 import androidx.ink.brush.BrushTip
 import androidx.ink.brush.StockBrushes
+import androidx.ink.brush.Version
 import androidx.ink.brush.behavior.BinaryOpNode
 import androidx.ink.brush.behavior.SourceNode
 import androidx.ink.brush.behavior.TargetNode
@@ -144,6 +145,10 @@ constructor(
 
   fun updateAllTextureIds() {
     _uiState.update { state -> state.copy(allTextureIds = textureStore.getAllIds()) }
+  }
+
+  fun setTargetVersion(version: Version) {
+    repository.setTargetVersion(version)
   }
 
   private val tutorialManager = TutorialManager(repository)

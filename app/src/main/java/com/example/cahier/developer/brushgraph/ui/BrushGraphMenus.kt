@@ -15,6 +15,7 @@
  */
 package com.example.cahier.developer.brushgraph.ui
 
+import androidx.annotation.VisibleForTesting
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.expandVertically
@@ -26,6 +27,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
@@ -33,6 +35,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
@@ -74,10 +78,12 @@ import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.zIndex
 import androidx.ink.brush.BrushFamily
 import androidx.ink.brush.StockBrushes
+import androidx.ink.brush.Version
 import com.example.cahier.R
 import com.example.cahier.core.data.CustomBrush
 import com.example.cahier.core.data.CustomBrushEntity
 import com.example.cahier.developer.brushgraph.data.TutorialStep
+import com.example.cahier.developer.brushgraph.data.displayStringRId
 
 @Composable
 fun MoreOptionsMenu(
@@ -356,6 +362,9 @@ fun GraphActionMenu(
   textFieldsLocked: Boolean,
   onToggleTextFieldsLocked: () -> Unit,
   modifier: Modifier = Modifier,
+  currentVersion: Version = Version.V0,
+  targetVersion: Version = Version.DEVELOPMENT,
+  onTargetVersionSelected: (Version) -> Unit = {},
 ) {
   var showMoreMenu by rememberSaveable { mutableStateOf(false) }
   var showPaletteMenu by rememberSaveable { mutableStateOf(false) }
@@ -507,6 +516,14 @@ fun GraphActionMenu(
         )
       }
 
+      Spacer(Modifier.width(4.dp))
+
+      VersionSelectorMenu(
+        currentVersion = currentVersion,
+        targetVersion = targetVersion,
+        onTargetVersionSelected = onTargetVersionSelected,
+      )
+
       Spacer(Modifier.width(8.dp))
 
       Button(
@@ -515,6 +532,98 @@ fun GraphActionMenu(
         modifier = Modifier.height(40.dp),
       ) {
         Text(stringResource(R.string.bg_save))
+      }
+    }
+  }
+}
+
+private val ALL_VERSIONS: List<Version> =
+  listOf(Version.V0, Version.V1, Version.V2, Version.DEVELOPMENT)
+
+@VisibleForTesting
+@Composable
+internal fun VersionSelectorMenu(
+  currentVersion: Version,
+  targetVersion: Version,
+  onTargetVersionSelected: (Version) -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  var expanded by rememberSaveable { mutableStateOf(false) }
+  val isVersionMismatch = currentVersion > targetVersion
+
+  Box(modifier = modifier) {
+    Surface(
+      onClick = { expanded = true },
+      shape = RoundedCornerShape(16.dp),
+      color =
+        if (isVersionMismatch) {
+          MaterialTheme.colorScheme.errorContainer
+        } else {
+          MaterialTheme.colorScheme.surfaceVariant
+        },
+      contentColor =
+        if (isVersionMismatch) {
+          MaterialTheme.colorScheme.onErrorContainer
+        } else {
+          MaterialTheme.colorScheme.onSurfaceVariant
+        },
+      modifier = Modifier.heightIn(min = 40.dp),
+    ) {
+      Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.padding(start = 12.dp, end = 6.dp),
+      ) {
+        Text(
+          text = stringResource(targetVersion.shortDisplayStringRId()),
+          style = MaterialTheme.typography.labelLarge,
+          maxLines = 1,
+          softWrap = false,
+        )
+        Icon(
+          imageVector = Icons.Default.ArrowDropDown,
+          contentDescription = stringResource(R.string.bg_cd_target_version),
+        )
+      }
+    }
+
+    DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+      Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+        Text(
+          text =
+            stringResource(
+              R.string.bg_version_current_brush,
+              stringResource(currentVersion.displayStringRId()),
+            ),
+          style = MaterialTheme.typography.labelMedium,
+          color =
+            if (isVersionMismatch) {
+              MaterialTheme.colorScheme.error
+            } else {
+              MaterialTheme.colorScheme.onSurfaceVariant
+            },
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+          text = stringResource(R.string.bg_version_select_target),
+          style = MaterialTheme.typography.labelMedium,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+      }
+      HorizontalDivider()
+      for (version in ALL_VERSIONS) {
+        DropdownMenuItem(
+          text = { Text(stringResource(version.displayStringRId())) },
+          trailingIcon =
+            if (version == targetVersion) {
+              { Icon(Icons.Default.Check, contentDescription = null) }
+            } else {
+              null
+            },
+          onClick = {
+            onTargetVersionSelected(version)
+            expanded = false
+          },
+        )
       }
     }
   }

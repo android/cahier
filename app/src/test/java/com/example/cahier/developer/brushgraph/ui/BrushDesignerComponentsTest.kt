@@ -23,6 +23,8 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.ink.brush.Version
+import com.google.common.truth.Truth.assertThat
+import java.lang.reflect.Modifier
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -102,4 +104,64 @@ class BrushDesignerComponentsTest {
     composeTestRule.onNodeWithText("V0 Item").assertIsEnabled()
     composeTestRule.onNodeWithText("V2 Item (requires V2)").assertIsNotEnabled()
   }
+
+  @Test
+  fun versionSelectorMenu_whenOpened_displaysCurrentVersionAndAllTargetOptions() {
+    composeTestRule.setContent {
+      VersionSelectorMenu(
+        currentVersion = Version.V2,
+        targetVersion = Version.DEVELOPMENT,
+        onTargetVersionSelected = {},
+      )
+    }
+
+    composeTestRule.onNodeWithText("Dev").performClick()
+
+    composeTestRule.onNodeWithText("Current version: V2").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Select target version:").assertIsDisplayed()
+    for (version in allInkVersions()) {
+      val expectedLabel = if (version == Version.DEVELOPMENT) "Development" else version.toString()
+      composeTestRule.onNodeWithText(expectedLabel).assertIsDisplayed()
+    }
+  }
+
+  @Test
+  fun versionSelectorMenu_whenOptionClicked_selectsTargetVersionAndDismissesMenu() {
+    var selectedVersion: Version? = null
+    composeTestRule.setContent {
+      VersionSelectorMenu(
+        currentVersion = Version.V2,
+        targetVersion = Version.DEVELOPMENT,
+        onTargetVersionSelected = { selectedVersion = it },
+      )
+    }
+
+    composeTestRule.onNodeWithText("Dev").performClick()
+    composeTestRule.onNodeWithText("V1").performClick()
+
+    assertThat(selectedVersion).isEqualTo(Version.V1)
+    composeTestRule.onNodeWithText("Select target version:").assertDoesNotExist()
+  }
+
+  @Test
+  fun versionSelectorMenu_withNumberedTargetVersion_displaysVersionLabel() {
+    composeTestRule.setContent {
+      VersionSelectorMenu(
+        currentVersion = Version.V0,
+        targetVersion = Version.V1,
+        onTargetVersionSelected = {},
+      )
+    }
+
+    composeTestRule.onNodeWithText("V1").assertIsDisplayed()
+  }
+
+  private fun allInkVersions(): List<Version> =
+    Version::class
+      .java
+      .declaredFields
+      .filter { Modifier.isStatic(it.modifiers) && it.type == Version::class.java }
+      .map { it.get(null) as Version }
+      .toSet()
+      .sorted()
 }

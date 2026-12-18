@@ -17,7 +17,10 @@ package com.example.cahier.developer.brushgraph.ui
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
+import androidx.ink.brush.Version
+import com.example.cahier.R
 import com.example.cahier.developer.brushgraph.data.DisplayText
+import com.example.cahier.developer.brushgraph.data.displayStringRId
 
 @Composable
 fun DisplayText.asString(): String =
@@ -43,3 +46,6 @@ fun DisplayText.asString(): String =
       stringResource(resId, *resolvedArgs.toTypedArray())
     }
   }
+
+internal fun Version.shortDisplayStringRId(): Int =
+  if (this == Version.DEVELOPMENT) R.string.bg_version_development_short else displayStringRId()

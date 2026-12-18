@@ -24,7 +24,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -47,6 +49,7 @@ import com.example.cahier.developer.brushgraph.ui.ColorFunctionPreviewWidget
 import com.example.cahier.developer.brushgraph.ui.TextureLayerPreviewWidget
 import com.example.cahier.developer.brushgraph.ui.TipPreviewWidget
 import com.example.cahier.developer.brushgraph.ui.asString
+import com.example.cahier.developer.brushgraph.ui.shortDisplayStringRId
 import com.example.cahier.developer.brushgraph.ui.titleHeight
 
 @Composable
@@ -89,24 +92,55 @@ fun NodeHeader(
         }
       }
 
-      // Previews for Tip and Coat nodes.
-      if (data is NodeData.Tip) {
-        Box(modifier = Modifier.size(60.dp).padding(4.dp)) {
-          TipPreviewWidget(data.tip, strokeRenderer)
-        }
-      } else if (data is NodeData.Coat) {
-        val coat =
-          remember(node, graph) {
-            try {
-              BrushFamilyConverter.createCoat(node, graph)
-            } catch (e: Exception) {
-              BrushCoat()
-            }
+      // Previews for Tip and Coat nodes, and version badge for Family node.
+      when (data) {
+        is NodeData.Tip -> {
+          Box(modifier = Modifier.size(60.dp).padding(4.dp)) {
+            TipPreviewWidget(data.tip, strokeRenderer)
           }
-
-        Box(modifier = Modifier.size(60.dp).padding(4.dp)) {
-          CoatPreviewWidget(coat, strokeRenderer)
         }
+        is NodeData.Coat -> {
+          val coat =
+            remember(node, graph) {
+              try {
+                BrushFamilyConverter.createCoat(node, graph)
+              } catch (e: Exception) {
+                BrushCoat()
+              }
+            }
+
+          Box(modifier = Modifier.size(60.dp).padding(4.dp)) {
+            CoatPreviewWidget(coat, strokeRenderer)
+          }
+        }
+        is NodeData.Family -> {
+          val currentVersion = remember(graph) { graph.calculateMinimumRequiredVersion() }
+          val isVersionMismatch = currentVersion > graph.targetVersion
+          Surface(
+            shape = RoundedCornerShape(12.dp),
+            color =
+              if (isVersionMismatch) {
+                MaterialTheme.colorScheme.error
+              } else {
+                MaterialTheme.colorScheme.secondaryContainer
+              },
+            contentColor =
+              if (isVersionMismatch) {
+                MaterialTheme.colorScheme.onError
+              } else {
+                MaterialTheme.colorScheme.onSecondaryContainer
+              },
+            modifier = Modifier.padding(start = 8.dp, top = 2.dp),
+          ) {
+            Text(
+              text = stringResource(currentVersion.shortDisplayStringRId()),
+              style = MaterialTheme.typography.labelSmall,
+              fontWeight = FontWeight.Medium,
+              modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+            )
+          }
+        }
+        else -> Unit // Other node types render previews below the header or have none.
       }
     }
 

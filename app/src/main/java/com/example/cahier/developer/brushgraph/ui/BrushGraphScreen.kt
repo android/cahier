@@ -576,6 +576,10 @@ fun BrushGraphScreen(onNavigateUp: () -> Unit, modifier: Modifier = Modifier) {
               onStartTutorialSandbox = { viewModel.startTutorialSandbox() },
               textFieldsLocked = uiState.textFieldsLocked,
               onToggleTextFieldsLocked = { viewModel.toggleTextFieldsLocked() },
+              currentVersion =
+                remember(uiState.graph) { uiState.graph.calculateMinimumRequiredVersion() },
+              targetVersion = uiState.graph.targetVersion,
+              onTargetVersionSelected = { viewModel.setTargetVersion(it) },
               modifier = Modifier.align(Alignment.TopStart).padding(16.dp).zIndex(2f),
             )
           },
