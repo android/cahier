@@ -82,6 +82,7 @@ import androidx.ink.brush.Version
 import com.example.cahier.R
 import com.example.cahier.core.data.CustomBrush
 import com.example.cahier.core.data.CustomBrushEntity
+import com.example.cahier.core.ui.LocalTextureStore
 import com.example.cahier.developer.brushgraph.data.TutorialStep
 import com.example.cahier.developer.brushgraph.data.displayStringRId
 
@@ -104,6 +105,7 @@ fun MoreOptionsMenu(
   onOptions: () -> Unit,
 ) {
   val uriHandler = LocalUriHandler.current
+  val textureStore = LocalTextureStore.current
   DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
     DropdownMenuItem(text = { Text(stringResource(R.string.bg_select)) }, onClick = onSelectMode)
     DropdownMenuItem(
@@ -177,7 +179,7 @@ fun MoreOptionsMenu(
               ),
             properties = PopupProperties(focusable = true),
           ) {
-            for ((title, textureId) in
+            for ((title, baseTextureId) in
               listOf(
                 R.string.emoji_heart to "emoji-heart",
                 R.string.emoji_star to "emoji-star",
@@ -187,7 +189,10 @@ fun MoreOptionsMenu(
                 text = { Text(stringResource(title)) },
                 onClick = {
                   onTemplateSelect(
-                    StockBrushes.emojiHighlighter(textureId, showMiniEmojiTrail = true)
+                    StockBrushes.emojiHighlighter(
+                      textureStore.builtInTextureId(baseTextureId),
+                      showMiniEmojiTrail = true,
+                    )
                   )
                   onShowTemplatesMenuChange(false)
                   showEmojiSubMenu = false

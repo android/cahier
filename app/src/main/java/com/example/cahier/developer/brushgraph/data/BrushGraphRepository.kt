@@ -170,7 +170,8 @@ constructor(
   }
 
   override fun validate(): Boolean {
-    val issues = GraphValidator.validateAll(_graph.value).toMutableList()
+    val issues =
+      GraphValidator.validateAll(_graph.value) { textureStore[it] != null }.toMutableList()
 
     val errorNodeIds =
       issues.filter { it.severity == ValidationSeverity.ERROR }.mapNotNull { it.nodeId }.toSet()
@@ -206,7 +207,7 @@ constructor(
         BrushFamily.decode(
           bais,
           maxVersion = Version.DEVELOPMENT,
-          getClientTextureId = textureStore.decodeCallback(),
+          getClientTextureId = textureStore.decodeCallback,
         )
 
       loadBrushFamily(family)
@@ -248,7 +249,7 @@ constructor(
             BrushFamily.decode(
               bais,
               maxVersion = Version.DEVELOPMENT,
-              getClientTextureId = textureStore.decodeCallback(),
+              getClientTextureId = textureStore.decodeCallback,
             )
           } catch (e: Exception) {
             Log.e(

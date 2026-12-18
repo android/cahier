@@ -16,8 +16,10 @@
 
 package com.example.cahier.developer.brushgraph.data
 
+import androidx.ink.brush.BrushFamily
 import androidx.ink.brush.BrushPaint
 import androidx.ink.brush.BrushPaint.ColorFunction.HueOffset
+import androidx.ink.brush.BrushPaint.TilingTexture
 import androidx.ink.brush.BrushTip
 import androidx.ink.brush.ExperimentalInkCustomBrushApi
 import androidx.ink.brush.Version
@@ -37,6 +39,22 @@ import org.robolectric.RobolectricTestRunner
 
 @RunWith(RobolectricTestRunner::class)
 class GraphValidatorTest {
+
+  /** Returns the graph of a brush with one paint that has a texture layer for each texture ID. */
+  private fun graphWithTextureLayers(vararg textureIds: String): BrushGraph =
+    BrushGraphConverter.fromBrushFamily(
+      BrushFamily(
+        paint =
+          BrushPaint(
+            textureLayers =
+              textureIds.mapIndexed { index, textureId ->
+                // Give each layer a different size, so that layers with the same texture stay
+                // separate nodes.
+                TilingTexture(clientTextureId = textureId, sizeX = index + 1f, sizeY = 1f)
+              }
+          )
+      )
+    )
 
   @Test
   fun validateAll_duplicateIssuesWithDifferentArgs_areNotDeduplicated() {
@@ -296,5 +314,85 @@ class GraphValidatorTest {
     assertThat(versionIssues).hasSize(1)
     assertThat(versionIssues[0].nodeId).isEqualTo("src_v1")
     assertThat(versionIssues[0].severity).isEqualTo(ValidationSeverity.ERROR)
+  }
+
+  @Test
+  fun validateAll_activeLayerUsesTextureThatIsNotStored_reportsWarningOnLayer() {
+    val graph = graphWithTextureLayers("grain__CAHIER_TUID__085f5d1ec8042e62")
+
+    val issues = GraphValidator.validateAll(graph) { it == "pencil__CAHIER_TUID__e4b43f426c4bce06" }
+
+    val layerNodeId = graph.nodes.single { it.data is NodeData.TextureLayer }.id
+    assertThat(issues)
+      .containsExactly(
+        GraphValidationException(
+          displayMessage =
+            DisplayText.Resource(R.string.bg_warn_texture_not_loaded, listOf("grain")),
+          nodeId = layerNodeId,
+          severity = ValidationSeverity.WARNING,
+        )
+      )
+  }
+
+  @Test
+  fun validateAll_activeLayerHasEmptyTextureId_reportsNoTextureWarningOnLayer() {
+    val graph = graphWithTextureLayers("")
+
+    val issues = GraphValidator.validateAll(graph) { false }
+
+    val layerNodeId = graph.nodes.single { it.data is NodeData.TextureLayer }.id
+    assertThat(issues)
+      .containsExactly(
+        GraphValidationException(
+          displayMessage = DisplayText.Resource(R.string.bg_warn_texture_layer_no_texture),
+          nodeId = layerNodeId,
+          severity = ValidationSeverity.WARNING,
+        )
+      )
+  }
+
+  @Test
+  fun validateAll_activeLayerUsesStoredTexture_reportsNoIssue() {
+    val graph = graphWithTextureLayers("grain__CAHIER_TUID__085f5d1ec8042e62")
+
+    val issues = GraphValidator.validateAll(graph) { it == "grain__CAHIER_TUID__085f5d1ec8042e62" }
+
+    assertThat(issues).isEmpty()
+  }
+
+  @Test
+  fun validateAll_unconnectedLayerUsesTextureThatIsNotStored_reportsNoMissingTextureWarning() {
+    val unconnectedLayer =
+      GraphNode(
+        id = "unconnected",
+        data =
+          NodeData.TextureLayer(
+            TilingTexture(
+              clientTextureId = "grain__CAHIER_TUID__085f5d1ec8042e62",
+              sizeX = 1f,
+              sizeY = 1f,
+            )
+          ),
+      )
+    val graph = BrushGraph(nodes = listOf(unconnectedLayer))
+
+    val issues = GraphValidator.validateAll(graph) { false }
+
+    assertThat(
+        issues.filter {
+          it.displayMessage is DisplayText.Resource &&
+            it.displayMessage.resId == R.string.bg_warn_texture_not_loaded
+        }
+      )
+      .isEmpty()
+  }
+
+  @Test
+  fun validateAll_isTextureStoredNotGiven_reportsNoMissingTextureWarning() {
+    val graph = graphWithTextureLayers("grain__CAHIER_TUID__085f5d1ec8042e62")
+
+    val issues = GraphValidator.validateAll(graph)
+
+    assertThat(issues).isEmpty()
   }
 }

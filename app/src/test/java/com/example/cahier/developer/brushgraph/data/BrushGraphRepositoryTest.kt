@@ -17,7 +17,10 @@
 package com.example.cahier.developer.brushgraph.data
 
 import android.content.Context
+import androidx.ink.brush.BrushFamily
+import androidx.ink.brush.BrushPaint
 import androidx.ink.brush.BrushPaint.ColorFunction.HueOffset
+import androidx.ink.brush.BrushPaint.TilingTexture
 import androidx.ink.brush.BrushTip
 import androidx.ink.brush.ExperimentalInkCustomBrushApi
 import androidx.ink.brush.Version
@@ -25,6 +28,7 @@ import androidx.ink.brush.behavior.BinaryOpNode
 import androidx.ink.brush.behavior.SourceNode
 import androidx.ink.brush.behavior.TargetNode
 import androidx.test.core.app.ApplicationProvider
+import com.example.cahier.R
 import com.example.cahier.core.data.CahierTextureBitmapStore
 import com.example.cahier.developer.brushdesigner.data.FakeCustomBrushDao
 import com.google.common.truth.Truth.assertThat
@@ -372,5 +376,28 @@ class BrushGraphRepositoryTest {
     repository.setTargetVersion(Version.V1)
     assertThat(repository.reorganize()).isNotNull()
     assertThat(repository.graph.first().targetVersion).isEqualTo(Version.V1)
+  }
+
+  @Test
+  fun loadBrushFamily_layerUsesTextureThatIsNotStored_reportsWarningOnLayer() = testScope.runTest {
+    repository.loadBrushFamily(
+      BrushFamily(
+        paint =
+          BrushPaint(
+            textureLayers =
+              listOf(TilingTexture(clientTextureId = "unknown-texture", sizeX = 1f, sizeY = 4f))
+          )
+      )
+    )
+
+    val layerNodeId = repository.graph.value.nodes.single { it.data is NodeData.TextureLayer }.id
+    val expectedWarning =
+      GraphValidationException(
+        displayMessage =
+          DisplayText.Resource(R.string.bg_warn_texture_not_loaded, listOf("unknown-texture")),
+        nodeId = layerNodeId,
+        severity = ValidationSeverity.WARNING,
+      )
+    assertThat(repository.graphIssues.value).contains(expectedWarning)
   }
 }

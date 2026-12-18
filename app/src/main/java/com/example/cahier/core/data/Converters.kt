@@ -18,6 +18,7 @@ package com.example.cahier.core.data
 
 import android.util.Log
 import androidx.ink.brush.Brush
+import androidx.ink.brush.BrushFamily
 import androidx.ink.brush.StockBrushes
 import androidx.ink.storage.decode
 import androidx.ink.storage.encode
@@ -30,27 +31,41 @@ import kotlinx.serialization.json.Json
 
 private const val TAG = "Converters"
 
-class Converters {
+/**
+ * Converts strokes and Room column values to and from their stored forms.
+ *
+ * @param textureStore The store that holds the textures of the emoji highlighters. It is required
+ *   to convert strokes. Room creates this class without one, to convert column values.
+ */
+class Converters(private val textureStore: CahierTextureBitmapStore? = null) {
 
   private val json = Json { ignoreUnknownKeys = true }
 
-  companion object {
-    private val stockBrushToEnumValues =
-      mapOf(
-        StockBrushes.marker() to SerializedStockBrush.MarkerLatest,
-        StockBrushes.pressurePen() to SerializedStockBrush.PressurePenLatest,
-        StockBrushes.highlighter() to SerializedStockBrush.HighlighterLatest,
-        StockBrushes.dashedLine() to SerializedStockBrush.DashedLineLatest,
-        StockBrushes.emojiHighlighter("emoji-heart", showMiniEmojiTrail = true) to
-          SerializedStockBrush.EmojiHighlighterHeartLatest,
-        StockBrushes.emojiHighlighter("emoji-star", showMiniEmojiTrail = true) to
-          SerializedStockBrush.EmojiHighlighterStarLatest,
-        StockBrushes.emojiHighlighter("emoji-poop", showMiniEmojiTrail = true) to
-          SerializedStockBrush.EmojiHighlighterPoopLatest,
-      )
+  // TODO(b/594394953): Give the stock brushes IDs in BrushRegistry, as presets and user brushes
+  // have, and record the ID of a stroke's stock brush in CahierStroke. This class then does not
+  // compare brush content or build brushes, and does not need the texture store, and all of the
+  // brushes can live together in BrushRegistry.
+  private fun emojiTextureId(baseName: String): String =
+    checkNotNull(textureStore) { "Converting strokes requires a texture store" }
+      .builtInTextureId(baseName)
 
-    private val enumToStockBrush =
-      stockBrushToEnumValues.entries.associate { (key, value) -> value to key }
+  private val stockBrushToEnumValues: Map<BrushFamily, SerializedStockBrush> by lazy {
+    mapOf(
+      StockBrushes.marker() to SerializedStockBrush.MarkerLatest,
+      StockBrushes.pressurePen() to SerializedStockBrush.PressurePenLatest,
+      StockBrushes.highlighter() to SerializedStockBrush.HighlighterLatest,
+      StockBrushes.dashedLine() to SerializedStockBrush.DashedLineLatest,
+      StockBrushes.emojiHighlighter(emojiTextureId("emoji-heart"), showMiniEmojiTrail = true) to
+        SerializedStockBrush.EmojiHighlighterHeartLatest,
+      StockBrushes.emojiHighlighter(emojiTextureId("emoji-star"), showMiniEmojiTrail = true) to
+        SerializedStockBrush.EmojiHighlighterStarLatest,
+      StockBrushes.emojiHighlighter(emojiTextureId("emoji-poop"), showMiniEmojiTrail = true) to
+        SerializedStockBrush.EmojiHighlighterPoopLatest,
+    )
+  }
+
+  private val enumToStockBrush: Map<SerializedStockBrush, BrushFamily> by lazy {
+    stockBrushToEnumValues.entries.associate { (key, value) -> value to key }
   }
 
   private fun serializeBrush(brush: Brush, customBrushId: String?): SerializedBrush {

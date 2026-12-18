@@ -50,7 +50,7 @@ class OfflineNotesRepositoryTest {
     textureStore = CahierTextureBitmapStore(context)
     brushRegistry =
       BrushRegistry(context, customBrushDao, textureStore, ioDispatcher = testDispatcher)
-    repository = OfflineNotesRepository(noteDao, brushRegistry)
+    repository = OfflineNotesRepository(noteDao, brushRegistry, textureStore)
   }
 
   @After
@@ -62,7 +62,7 @@ class OfflineNotesRepositoryTest {
   fun getNoteStrokes_deserializes_strokes_correctly() = runTest {
     val brush = Brush(StockBrushes.marker(), 1f, 1f)
     val stroke = Stroke(brush, ImmutableStrokeInputBatch.EMPTY)
-    val serializedStroke = Converters().serializeStroke(CahierStroke(stroke))
+    val serializedStroke = Converters(textureStore).serializeStroke(CahierStroke(stroke))
     val strokesJson = Json.encodeToString(listOf(serializedStroke))
     val note = Note(id = 1, strokesData = strokesJson)
 

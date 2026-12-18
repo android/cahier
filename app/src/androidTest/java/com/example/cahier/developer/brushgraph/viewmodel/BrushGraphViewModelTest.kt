@@ -17,6 +17,7 @@
 package com.example.cahier.developer.brushgraph.viewmodel
 
 import android.graphics.Bitmap
+import android.net.Uri
 import androidx.compose.ui.graphics.Color
 import androidx.ink.brush.Brush
 import androidx.ink.brush.BrushTip
@@ -30,6 +31,7 @@ import com.example.cahier.R
 import com.example.cahier.core.data.BrushRegistry
 import com.example.cahier.core.data.CahierTextureBitmapStore
 import com.example.cahier.core.data.CustomBrushEntity
+import com.example.cahier.core.data.TextureIds
 import com.example.cahier.developer.brushdesigner.data.FakeCustomBrushDao
 import com.example.cahier.developer.brushgraph.data.BrushGraph
 import com.example.cahier.developer.brushgraph.data.DefaultBrushGraphRepository
@@ -38,8 +40,10 @@ import com.example.cahier.developer.brushgraph.data.GraphEdge
 import com.example.cahier.developer.brushgraph.data.GraphNode
 import com.example.cahier.developer.brushgraph.data.GraphPoint
 import com.example.cahier.developer.brushgraph.data.NodeData
+import com.example.cahier.developer.brushgraph.data.clientTextureId
 import com.google.common.truth.Truth.assertThat
 import java.io.ByteArrayOutputStream
+import java.io.File
 import kotlin.test.assertNotNull
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -440,9 +444,13 @@ class BrushGraphViewModelTest {
     // The texture is in another store, so only loading the brush can add it to the view model.
     val context = InstrumentationRegistry.getInstrumentation().targetContext
     val storeWithTexture = CahierTextureBitmapStore(context)
-    storeWithTexture.loadTexture("test-texture", Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888))
+    val textureId =
+      storeWithTexture.loadTexture(
+        "test-texture",
+        Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888),
+      )
     val baos = ByteArrayOutputStream()
-    StockBrushes.emojiHighlighter("test-texture").encode(baos, storeWithTexture)
+    StockBrushes.emojiHighlighter(textureId).encode(baos, storeWithTexture)
     val entity = CustomBrushEntity(name = "testBrush", brushBytes = baos.toByteArray(), id = "id")
     fakeDao.saveCustomBrush(entity)
 
@@ -450,16 +458,109 @@ class BrushGraphViewModelTest {
 
     testScope.advanceUntilIdle()
 
-    assertThat(viewModel.uiState.value.allTextureIds).contains("test-texture")
+    assertThat(viewModel.uiState.value.allTextureIds.map(TextureIds::withoutHash))
+      .contains("test-texture")
   }
 
   @Test
-  fun loadTexture_newTexture_addsTextureToAllTextureIds() = testScope.runTest {
-    viewModel.loadTexture("uploaded-texture", Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888))
+  fun uploadTexture_newTexture_addsTextureToAllTextureIds() = testScope.runTest {
+    viewModel.uploadTexture(
+      "uploaded-texture",
+      Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888),
+      layerNodeId = null,
+    )
 
     testScope.advanceUntilIdle()
 
-    assertThat(viewModel.uiState.value.allTextureIds).contains("uploaded-texture")
+    assertThat(viewModel.uiState.value.allTextureIds.map(TextureIds::withoutHash))
+      .contains("uploaded-texture")
+  }
+
+  @Test
+  fun uploadTexture_textureLayerNode_makesNodeUseUploadedTexture() = testScope.runTest {
+    val layerNodeId = viewModel.addTextureLayerNode()
+
+    viewModel.uploadTexture(
+      "uploaded-texture",
+      Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888),
+      layerNodeId,
+    )
+
+    testScope.advanceUntilIdle()
+
+    val layerNode = viewModel.uiState.value.graph.nodes.single { it.id == layerNodeId }
+    val textureId = (layerNode.data as NodeData.TextureLayer).layer.clientTextureId
+    assertThat(TextureIds.withoutHash(textureId)).isEqualTo("uploaded-texture")
+    assertThat(viewModel.uiState.value.allTextureIds).contains(textureId)
+  }
+
+  @Test
+  fun uploadTexture_recycledBitmap_addsNoTextureAndReportsError() = testScope.runTest {
+    testScope.advanceUntilIdle()
+    val textureIdsBefore = viewModel.uiState.value.allTextureIds
+    val recycledBitmap = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888).apply { recycle() }
+
+    viewModel.uploadTexture("uploaded-texture", recycledBitmap, layerNodeId = null)
+
+    testScope.advanceUntilIdle()
+
+    assertThat(viewModel.uiState.value.allTextureIds).isEqualTo(textureIdsBefore)
+    assertThat(
+        viewModel.uiState.value.graphIssues.map {
+          (it.displayMessage as? DisplayText.Resource)?.resId
+        }
+      )
+      .contains(R.string.bg_err_load_texture_failed_with_msg)
+  }
+
+  @Test
+  fun uploadTexture_nodeIsNotTextureLayer_leavesGraphUnchanged() = testScope.runTest {
+    val tipNodeId = viewModel.addTipNode()
+    testScope.advanceUntilIdle()
+    val graphBefore = viewModel.uiState.value.graph
+
+    viewModel.uploadTexture(
+      "uploaded-texture",
+      Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888),
+      tipNodeId,
+    )
+
+    testScope.advanceUntilIdle()
+
+    assertThat(viewModel.uiState.value.graph).isEqualTo(graphBefore)
+  }
+
+  @Test
+  fun importBrushFromUri_validBrushFile_loadsBrushIntoGraph() = testScope.runTest {
+    val context = InstrumentationRegistry.getInstrumentation().targetContext
+    val brushFile = File.createTempFile("test_brush", ".brushfamily", context.cacheDir)
+    brushFile.outputStream().use { StockBrushes.dashedLine().encode(it, mockTextureStore) }
+    testScope.advanceUntilIdle()
+    val graphBefore = viewModel.uiState.value.graph
+
+    viewModel.importBrushFromUri(Uri.fromFile(brushFile))
+
+    // The import reads the file on the IO dispatcher, so wait until it has changed the graph.
+    viewModel.uiState.first { it.graph != graphBefore }
+    assertThat(repository.getBrushFamily()).isEqualTo(StockBrushes.dashedLine())
+    brushFile.delete()
+  }
+
+  @Test
+  fun importBrushFromUri_invalidBrushFile_keepsGraphAndReportsError() = testScope.runTest {
+    val context = InstrumentationRegistry.getInstrumentation().targetContext
+    val brushFile = File.createTempFile("invalid_brush", ".brushfamily", context.cacheDir)
+    brushFile.writeBytes(byteArrayOf(1, 2, 3))
+    testScope.advanceUntilIdle()
+    val graphBefore = viewModel.uiState.value.graph
+
+    viewModel.importBrushFromUri(Uri.fromFile(brushFile))
+
+    // The import reads the file on the IO dispatcher, so wait for its message.
+    val errorMessage = DisplayText.Resource(R.string.bg_err_load_brush)
+    viewModel.uiState.first { state -> state.graphIssues.any { it.displayMessage == errorMessage } }
+    assertThat(viewModel.uiState.value.graph).isEqualTo(graphBefore)
+    brushFile.delete()
   }
 
   @Test

@@ -67,15 +67,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.zIndex
 import androidx.hilt.navigation.compose.hiltViewModel
-import androidx.ink.brush.BrushFamily
-import androidx.ink.brush.Version
 import androidx.ink.rendering.android.canvas.CanvasStrokeRenderer
-import androidx.ink.storage.decode
 import androidx.ink.storage.encode
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.window.core.layout.WindowHeightSizeClass
 import androidx.window.core.layout.WindowWidthSizeClass
 import com.example.cahier.R
+import com.example.cahier.core.data.TextureIds
 import com.example.cahier.core.ui.CustomColorPickerDialog
 import com.example.cahier.core.ui.LocalTextureStore
 import com.example.cahier.core.ui.theme.CahierAppTheme
@@ -155,16 +153,19 @@ fun BrushGraphScreen(onNavigateUp: () -> Unit, modifier: Modifier = Modifier) {
     textureNameInput = textureNameInput,
     onTextureNameInputChange = { textureNameInput = it },
     onConfirm = {
-      if (textureNameInput.isNotBlank() && pendingTextureUri != null) {
-        val uri = pendingTextureUri!!
-        val name = textureNameInput
+      val uri = pendingTextureUri
+      val name = TextureIds.nameFromUserInput(textureNameInput)
+      if (name != null && uri != null) {
+        // The node that is selected now gets the texture, even if the selection changes while the
+        // image loads.
+        val layerNodeId = uiState.selectedNodeId
         scope.launch {
           val bitmap =
             withContext(Dispatchers.IO) {
               context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) }
             }
           if (bitmap != null) {
-            viewModel.loadTexture(name, bitmap)
+            viewModel.uploadTexture(name, bitmap, layerNodeId)
           }
           showTextureNameDialog = false
           textureNameInput = ""
@@ -176,41 +177,7 @@ fun BrushGraphScreen(onNavigateUp: () -> Unit, modifier: Modifier = Modifier) {
   val brushFilePickerLauncher =
     rememberLauncherForActivityResult(contract = ActivityResultContracts.OpenDocument()) { uri: Uri?
       ->
-      uri?.let {
-        scope.launch {
-          try {
-            val family =
-              withContext(Dispatchers.IO) {
-                context.contentResolver.openInputStream(it)?.use { stream ->
-                  try {
-                    BrushFamily.decode(
-                      stream,
-                      maxVersion = Version.DEVELOPMENT,
-                      getClientTextureId = textureStore.decodeCallback(),
-                    )
-                  } catch (e: Exception) {
-                    Log.d("BrushGraphWidget", "Failed to load brush.")
-                    null
-                  }
-                }
-              }
-
-            if (family == null) {
-              viewModel.postDebug(DisplayText.Resource(R.string.bg_err_load_brush))
-            } else {
-              viewModel.loadBrushFamily(family)
-            }
-          } catch (e: Exception) {
-            Log.e("BrushGraphWidget", "Failed to load brush", e)
-            viewModel.postDebug(
-              DisplayText.Resource(
-                R.string.bg_err_load_brush_failed_with_msg,
-                listOf(e.message ?: ""),
-              )
-            )
-          }
-        }
-      }
+      uri?.let { viewModel.importBrushFromUri(it) }
     }
 
   val brushExportLauncher =

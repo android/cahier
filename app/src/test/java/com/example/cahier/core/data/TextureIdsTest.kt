@@ -16,19 +16,120 @@
 
 package com.example.cahier.core.data
 
+import android.graphics.Bitmap
+import android.graphics.Color
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.GraphicsMode
 
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 @RunWith(RobolectricTestRunner::class)
 class TextureIdsTest {
+
+  private fun solidBitmap(width: Int, height: Int, color: Int): Bitmap =
+    Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).apply { eraseColor(color) }
+
+  @Test
+  fun contentHash_returns16LowercaseHexDigits() {
+    val hash = TextureIds.contentHash(solidBitmap(2, 2, Color.RED))
+
+    assertThat(hash).matches("[0-9a-f]{16}")
+  }
+
+  @Test
+  fun contentHash_identicalPixels_returnsSameHash() {
+    assertThat(TextureIds.contentHash(solidBitmap(2, 2, Color.RED)))
+      .isEqualTo(TextureIds.contentHash(solidBitmap(2, 2, Color.RED)))
+  }
+
+  @Test
+  fun contentHash_differentPixels_returnsDifferentHash() {
+    assertThat(TextureIds.contentHash(solidBitmap(2, 2, Color.BLUE)))
+      .isNotEqualTo(TextureIds.contentHash(solidBitmap(2, 2, Color.RED)))
+  }
+
+  @Test
+  fun contentHash_differentDimensions_returnsDifferentHash() {
+    assertThat(TextureIds.contentHash(solidBitmap(4, 1, Color.RED)))
+      .isNotEqualTo(TextureIds.contentHash(solidBitmap(2, 2, Color.RED)))
+  }
+
+  @Test
+  fun contentHash_nonArgb8888Bitmap_hashesAsArgb8888() {
+    val rgb565Bitmap =
+      Bitmap.createBitmap(2, 2, Bitmap.Config.RGB_565).apply { eraseColor(Color.RED) }
+
+    assertThat(TextureIds.contentHash(rgb565Bitmap))
+      .isEqualTo(TextureIds.contentHash(solidBitmap(2, 2, Color.RED)))
+  }
+
+  @Test
+  fun contentHash_bitmapsLargerThanOneReadDifferInLastRow_returnsDifferentHash() {
+    // 300 x 300 pixels is more than the hash reads from a bitmap at a time.
+    val bitmap = solidBitmap(300, 300, Color.RED)
+    val bitmapWithOtherLastPixel =
+      solidBitmap(300, 300, Color.RED).apply { setPixel(299, 299, Color.BLUE) }
+
+    assertThat(TextureIds.contentHash(bitmapWithOtherLastPixel))
+      .isNotEqualTo(TextureIds.contentHash(bitmap))
+  }
+
+  @Test
+  fun nameFromUserInput_nameWithSurroundingWhitespace_returnsTrimmedName() {
+    assertThat(TextureIds.nameFromUserInput(" my pencil ")).isEqualTo("my pencil")
+  }
+
+  @Test
+  fun nameFromUserInput_blankName_returnsNull() {
+    assertThat(TextureIds.nameFromUserInput("  ")).isNull()
+  }
+
+  @Test
+  fun nameFromUserInput_nameWithReservedMarker_returnsNull() {
+    assertThat(TextureIds.nameFromUserInput("pencil__CAHIER_TUID__0123456789abcdef")).isNull()
+  }
+
+  @Test
+  fun withHash_appendsMarkerAndHash() {
+    val bitmap = solidBitmap(2, 2, Color.GREEN)
+
+    val hashedId = TextureIds.withHash("pencil", bitmap)
+
+    assertThat(hashedId).isEqualTo("pencil__CAHIER_TUID__${TextureIds.contentHash(bitmap)}")
+  }
+
+  @Test
+  fun withHash_isIdempotent() {
+    val bitmap = solidBitmap(2, 2, Color.GREEN)
+    val hashedId = TextureIds.withHash("pencil", bitmap)
+
+    assertThat(TextureIds.withHash(hashedId, bitmap)).isEqualTo(hashedId)
+  }
+
+  @Test
+  fun withHash_keepsClientTextureIdUnchanged() {
+    val bitmap = solidBitmap(2, 2, Color.GREEN)
+    val hash = TextureIds.contentHash(bitmap)
+
+    assertThat(TextureIds.withHash("pencil_0123456789abcdef", bitmap))
+      .isEqualTo("pencil_0123456789abcdef__CAHIER_TUID__$hash")
+    assertThat(TextureIds.withHash("ink://ink/texture:pencil", bitmap))
+      .isEqualTo("ink://ink/texture:pencil__CAHIER_TUID__$hash")
+  }
 
   @Test
   fun withoutHash_stripsMarkedSuffix() {
     assertThat(TextureIds.withoutHash("pencil__CAHIER_TUID__0123456789abcdef")).isEqualTo("pencil")
     assertThat(TextureIds.withoutHash("my_texture_name__CAHIER_TUID__fedcba9876543210"))
       .isEqualTo("my_texture_name")
+  }
+
+  @Test
+  fun withoutHash_nameWithLineBreak_stripsMarkedSuffix() {
+    assertThat(TextureIds.withoutHash("my\npencil__CAHIER_TUID__0123456789abcdef"))
+      .isEqualTo("my\npencil")
   }
 
   @Test

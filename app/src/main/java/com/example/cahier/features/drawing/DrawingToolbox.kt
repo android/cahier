@@ -67,6 +67,7 @@ import com.example.cahier.R
 import com.example.cahier.core.data.CustomBrush
 import com.example.cahier.core.ui.BRUSH_SIZES
 import com.example.cahier.core.ui.ColorPickerDropdownMenu
+import com.example.cahier.core.ui.LocalTextureStore
 import com.example.cahier.features.drawing.viewmodel.DrawingCanvasViewModel
 import com.example.cahier.features.drawing.viewmodel.EraserMode
 import kotlinx.coroutines.launch
@@ -514,6 +515,7 @@ fun BrushesDropdownMenu(
   customBrushes: List<CustomBrush>,
   modifier: Modifier = Modifier,
 ) {
+  val textureStore = LocalTextureStore.current
   var showEmojiSubMenu by remember { mutableStateOf(false) }
 
   DropdownMenu(
@@ -603,7 +605,12 @@ fun BrushesDropdownMenu(
             )
           },
           onClick = {
-            onBrushChange(StockBrushes.emojiHighlighter("emoji-heart", showMiniEmojiTrail = true))
+            onBrushChange(
+              StockBrushes.emojiHighlighter(
+                textureStore.builtInTextureId("emoji-heart"),
+                showMiniEmojiTrail = true,
+              )
+            )
             showEmojiSubMenu = false
             onDismissRequest()
           },
@@ -617,7 +624,12 @@ fun BrushesDropdownMenu(
             )
           },
           onClick = {
-            onBrushChange(StockBrushes.emojiHighlighter("emoji-star", showMiniEmojiTrail = true))
+            onBrushChange(
+              StockBrushes.emojiHighlighter(
+                textureStore.builtInTextureId("emoji-star"),
+                showMiniEmojiTrail = true,
+              )
+            )
             showEmojiSubMenu = false
             onDismissRequest()
           },
@@ -631,7 +643,12 @@ fun BrushesDropdownMenu(
             )
           },
           onClick = {
-            onBrushChange(StockBrushes.emojiHighlighter("emoji-poop", showMiniEmojiTrail = true))
+            onBrushChange(
+              StockBrushes.emojiHighlighter(
+                textureStore.builtInTextureId("emoji-poop"),
+                showMiniEmojiTrail = true,
+              )
+            )
             showEmojiSubMenu = false
             onDismissRequest()
           },

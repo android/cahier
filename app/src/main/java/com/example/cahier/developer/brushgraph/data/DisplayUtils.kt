@@ -82,6 +82,17 @@ val TextureLayer.clientTextureId: String
       else -> ""
     }
 
+/**
+ * Returns a copy of this layer that uses the texture [clientTextureId], or null if this layer has a
+ * type that Brush Graph does not support.
+ */
+fun TextureLayer.withClientTextureId(clientTextureId: String): TextureLayer? =
+  when (this) {
+    is TilingTexture -> copy(clientTextureId = clientTextureId)
+    is StampingTexture -> copy(clientTextureId = clientTextureId)
+    else -> null
+  }
+
 fun Source.displayStringRId(): Int =
   when (this) {
     Source.NORMALIZED_PRESSURE -> R.string.bg_source_normalized_pressure

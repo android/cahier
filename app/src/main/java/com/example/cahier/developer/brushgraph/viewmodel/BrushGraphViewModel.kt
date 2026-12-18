@@ -16,6 +16,8 @@
 package com.example.cahier.developer.brushgraph.viewmodel
 
 import android.graphics.Bitmap
+import android.net.Uri
+import android.util.Log
 import androidx.annotation.VisibleForTesting
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.ui.graphics.Color
@@ -52,6 +54,7 @@ import com.example.cahier.developer.brushgraph.data.GraphValidationException
 import com.example.cahier.developer.brushgraph.data.NodeData
 import com.example.cahier.developer.brushgraph.data.TutorialAction
 import com.example.cahier.developer.brushgraph.data.TutorialStep
+import com.example.cahier.developer.brushgraph.data.withClientTextureId
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.io.ByteArrayOutputStream
 import javax.inject.Inject
@@ -222,6 +225,18 @@ constructor(
 
   fun postDebug(displayText: DisplayText) {
     repository.postDebug(displayText)
+  }
+
+  /**
+   * Imports the brush file at [uri] into the graph. Posts a message if the brush cannot be loaded.
+   */
+  fun importBrushFromUri(uri: Uri) {
+    dismissPanes()
+    viewModelScope.launch {
+      if (!repository.importBrushFromUri(uri.toString())) {
+        postDebug(DisplayText.Resource(R.string.bg_err_load_brush))
+      }
+    }
   }
 
   fun addNode(data: NodeData): String {
@@ -605,8 +620,38 @@ constructor(
     viewModelScope.launch(ioDispatcher) { customBrushDao.deleteCustomBrush(id) }
   }
 
-  fun loadTexture(id: String, bitmap: Bitmap) {
-    textureStore.loadTexture(id, bitmap)
+  /**
+   * Stores [bitmap] as a texture named [name]. If [layerNodeId] is the ID of a Texture Layer node,
+   * makes that node use the new texture.
+   */
+  fun uploadTexture(name: String, bitmap: Bitmap, layerNodeId: String?) {
+    viewModelScope.launch {
+      val textureId =
+        // Hashing the pixels of a large image can be slow.
+        withContext(ioDispatcher) {
+          try {
+            textureStore.loadTexture(name, bitmap)
+          } catch (e: IllegalStateException) {
+            // Thrown when the pixels cannot be read to hash them: the bitmap is recycled, or it has
+            // the HARDWARE config.
+            postDebug(
+              DisplayText.Resource(
+                R.string.bg_err_load_texture_failed_with_msg,
+                listOf(e.message ?: e.javaClass.simpleName),
+              )
+            )
+            null
+          }
+        } ?: return@launch
+      val layerNode = repository.graph.value.nodes.find { it.id == layerNodeId }
+      val layer = (layerNode?.data as? NodeData.TextureLayer)?.layer ?: return@launch
+      val newLayer = layer.withClientTextureId(textureId)
+      if (newLayer == null) {
+        Log.e("BrushGraphViewModel", "Unsupported TextureLayer type: ${layer::class}")
+        return@launch
+      }
+      updateNodeData(layerNode.id, NodeData.TextureLayer(newLayer))
+    }
   }
 
   /** Loads the user brush that [entity] holds into the graph. */

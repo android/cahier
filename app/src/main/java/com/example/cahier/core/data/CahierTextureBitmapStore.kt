@@ -55,53 +55,84 @@ class CahierTextureBitmapStore @Inject constructor(@ApplicationContext context: 
   private val _generation = MutableStateFlow(0)
   val generation: StateFlow<Int> = _generation.asStateFlow()
 
-  override operator fun get(clientTextureId: String): Bitmap? {
-    val id = getShortName(clientTextureId)
-    // The read and the write of getOrPut need the map's lock to be one atomic step.
-    return synchronized(loadedBitmaps) {
-      loadedBitmaps.getOrPut(id) { textureResources[id]?.let { loadBitmap(it) } ?: return null }
-    }
+  /**
+   * The texture ID of each pre-installed texture, by its name.
+   *
+   * A pre-installed texture is stored like any other texture. This map exists because code that
+   * builds a brush with one, such as an emoji highlighter, has only its name: the ID has a content
+   * hash, and the name alone does not identify the texture when an imported texture has it too.
+   */
+  // TODO(b/594394953): Build the stock brushes in BrushRegistry only, so that this lookup has one
+  // caller and not one for each place that builds an emoji highlighter.
+  private val builtInIds: Map<String, String> = textureResources.mapValues { (name, drawable) ->
+    loadTexture(name, loadBitmap(drawable))
   }
 
-  /** Returns all available texture IDs. */
+  override operator fun get(clientTextureId: String): Bitmap? = loadedBitmaps[clientTextureId]
+
+  override fun getEncodedTextureId(clientTextureId: String): String =
+    TextureIds.withoutHash(clientTextureId)
+
+  /** Returns the stored texture ID for a pre-installed texture resource (e.g., `"emoji-heart"`). */
+  fun builtInTextureId(baseName: String): String =
+    requireNotNull(builtInIds[baseName]) { "Unknown built-in texture: $baseName" }
+
+  /** Returns all available texture IDs in insertion order. */
   fun getAllIds(): Set<String> {
     // Iterating a synchronized map needs the map's lock.
-    return synchronized(loadedBitmaps) { textureResources.keys + loadedBitmaps.keys }
+    return synchronized(loadedBitmaps) { LinkedHashSet(loadedBitmaps.keys) }
   }
 
-  private fun getShortName(clientTextureId: String): String =
-    clientTextureId.removePrefix("ink://ink").removePrefix("/texture:")
-
   private fun loadBitmap(@DrawableRes drawable: Int): Bitmap {
-    return BitmapFactory.decodeResource(resources, drawable)
+    val options = BitmapFactory.Options().apply { inScaled = false }
+    return BitmapFactory.decodeResource(resources, drawable, options)
       ?: throw IllegalStateException("Could not load bitmap for resource $drawable")
   }
 
   /**
-   * Stores [bitmap] under [textureId], replacing any texture already stored under that ID. Does
-   * nothing if an identical bitmap is already stored under [textureId].
+   * Stores [bitmap] in the texture store and returns the client texture ID to reference it by.
+   *
+   * Internally, the returned ID embeds a content hash of [bitmap] so distinct textures with the
+   * same base name coexist without overwriting one another, while identical `(name, pixels)` pairs
+   * deduplicate to the same entry.
    */
-  fun loadTexture(textureId: String, bitmap: Bitmap) {
-    val id = getShortName(textureId)
-    // The check and the write need the map's lock to be one atomic step.
-    synchronized(loadedBitmaps) {
-      if (loadedBitmaps[id]?.sameAs(bitmap) == true) {
-        return
-      }
-      loadedBitmaps[id] = bitmap
+  fun loadTexture(textureId: String, bitmap: Bitmap): String {
+    val id = TextureIds.withHash(textureId, bitmap)
+    val added = loadedBitmaps.putIfAbsent(id, bitmap) == null
+    if (added) {
+      _generation.update { it + 1 }
     }
-    _generation.update { it + 1 }
+    return id
   }
 
   /**
-   * Creates a [BrushFamilyDecodeCallback] that stores each bitmap embedded in the decoded brush via
-   * [loadTexture] and keeps the brush's texture IDs unchanged.
+   * A [BrushFamilyDecodeCallback] that loads embedded bitmaps via [loadTexture] and resolves
+   * bitmapless texture references against existing entries in this store.
+   *
+   * If multiple stored textures share the requested base name, the callback chooses the built-in
+   * one, or else the one that was added last.
    */
-  fun decodeCallback(): BrushFamilyDecodeCallback =
-    BrushFamilyDecodeCallback { id: String, bitmap: Bitmap? ->
-      if (bitmap != null) {
-        loadTexture(id, bitmap)
-      }
-      id
+  val decodeCallback = BrushFamilyDecodeCallback { id: String, bitmap: Bitmap? ->
+    if (bitmap != null) {
+      loadTexture(id, bitmap)
+    } else {
+      resolveExistingTextureId(id)
     }
+  }
+
+  private fun resolveExistingTextureId(rawId: String): String {
+    val matches: List<String> =
+      synchronized(loadedBitmaps) {
+        if (rawId in loadedBitmaps) {
+          return rawId
+        }
+        loadedBitmaps.keys.filter { TextureIds.withoutHash(it) == rawId }
+      }
+    return when (matches.size) {
+      0 -> rawId
+      1 -> matches.single()
+      // Prefer the built-in texture, then the texture that was added last.
+      else -> builtInIds[rawId]?.takeIf { it in matches } ?: matches.last()
+    }
+  }
 }

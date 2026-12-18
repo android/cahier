@@ -199,7 +199,7 @@ constructor(
     BrushFamily.decode(
       inputStream,
       maxVersion = Version.DEVELOPMENT,
-      getClientTextureId = textureStore.decodeCallback(),
+      getClientTextureId = textureStore.decodeCallback,
     )
 
   companion object {

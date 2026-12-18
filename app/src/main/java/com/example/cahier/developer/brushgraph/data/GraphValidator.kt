@@ -23,6 +23,7 @@ import androidx.ink.brush.behavior.TargetNode
 import androidx.ink.brush.behavior.TargetNode.Target
 import androidx.ink.brush.behavior.TerminalNode
 import com.example.cahier.R
+import com.example.cahier.core.data.TextureIds
 
 /**
  * The severity of a validation issue. Errors and Warnings are generally associated with specific
@@ -54,8 +55,16 @@ data class GraphValidationException(
 /** Utility to validate a [BrushGraph] for correctness. */
 object GraphValidator {
 
-  /** Validates the entire graph and returns all found errors and warnings. */
-  fun validateAll(graph: BrushGraph): List<GraphValidationException> {
+  /**
+   * Validates the entire graph and returns all found errors and warnings.
+   *
+   * Warns about each active Texture Layer whose texture [isTextureStored] returns false for. Such a
+   * layer is drawn without a texture. By default, every texture counts as stored.
+   */
+  fun validateAll(
+    graph: BrushGraph,
+    isTextureStored: (textureId: String) -> Boolean = { true },
+  ): List<GraphValidationException> {
     val issues = mutableListOf<GraphValidationException>()
     val activeNodeIds = findActiveNodes(graph)
 
@@ -133,6 +142,27 @@ object GraphValidator {
 
       val connectedPortIds = incomingEdges.map { it.toPortId }.toSet()
       val active = isActive
+
+      if (active && node.data is NodeData.TextureLayer) {
+        val textureId = node.data.layer.clientTextureId
+        if (!isTextureStored(textureId)) {
+          issues.add(
+            GraphValidationException(
+              displayMessage =
+                if (textureId.isEmpty()) {
+                  DisplayText.Resource(R.string.bg_warn_texture_layer_no_texture)
+                } else {
+                  DisplayText.Resource(
+                    R.string.bg_warn_texture_not_loaded,
+                    listOf(TextureIds.withoutHash(textureId)),
+                  )
+                },
+              nodeId = node.id,
+              severity = ValidationSeverity.WARNING,
+            )
+          )
+        }
+      }
 
       when (val data = node.data) {
         is NodeData.Coat -> {
