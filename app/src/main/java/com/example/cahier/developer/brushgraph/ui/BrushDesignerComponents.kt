@@ -80,6 +80,7 @@ internal fun <T> EnumDropdown(
   modifier: Modifier = Modifier,
   getItemVersion: (T) -> Version = { Version.V0 },
   maxVersion: Version = Version.DEVELOPMENT,
+  enabled: Boolean = true,
 ) {
   GroupedEnumDropdown(
     label = label,
@@ -90,6 +91,7 @@ internal fun <T> EnumDropdown(
     modifier = modifier,
     getItemVersion = getItemVersion,
     maxVersion = maxVersion,
+    enabled = enabled,
   )
 }
 
@@ -108,6 +110,7 @@ internal fun <T> GroupedEnumDropdown(
   modifier: Modifier = Modifier,
   getItemVersion: (T) -> Version = { Version.V0 },
   maxVersion: Version = Version.DEVELOPMENT,
+  enabled: Boolean = true,
 ) {
   var expanded by remember { mutableStateOf(false) }
   val currentRequiredVersion = getItemVersion(currentValue)
@@ -124,8 +127,9 @@ internal fun <T> GroupedEnumDropdown(
     }
 
   ExposedDropdownMenuBox(
-    expanded = expanded,
-    onExpandedChange = { expanded = it },
+    // NOMUTANTS -- Expanded semantics only; ExposedDropdownMenu controls menu visibility.
+    expanded = expanded && enabled,
+    onExpandedChange = { if (enabled) expanded = it },
     modifier = modifier,
   ) {
     // TODO(b/573149579)
@@ -134,6 +138,7 @@ internal fun <T> GroupedEnumDropdown(
       value = displayName(currentValue),
       onValueChange = {},
       readOnly = true,
+      enabled = enabled,
       label = { Text(label) },
       isError = isVersionMismatch,
       supportingText =
@@ -149,12 +154,14 @@ internal fun <T> GroupedEnumDropdown(
         } else {
           null
         },
-      trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+      // NOMUTANTS -- Only changes which way the arrow icon points.
+      trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded && enabled) },
       colors = textFieldColors,
       modifier =
-        Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
+        Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, enabled = enabled)
+          .fillMaxWidth(),
     )
-    ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+    ExposedDropdownMenu(expanded = expanded && enabled, onDismissRequest = { expanded = false }) {
       for (group in groups) {
         if (group.label != null) {
           Row(

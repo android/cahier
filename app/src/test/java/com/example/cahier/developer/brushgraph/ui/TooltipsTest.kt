@@ -16,12 +16,14 @@
 
 package com.example.cahier.developer.brushgraph.ui
 
+import androidx.ink.brush.BrushPaint.AnimationRepeatMode
 import androidx.ink.brush.BrushPaint.StampingTexture
 import androidx.ink.brush.BrushPaint.TextureLayer.BlendMode
 import androidx.ink.brush.BrushPaint.TextureLayer.SizeUnit
 import androidx.ink.brush.BrushPaint.TextureLayer.Wrap
 import androidx.ink.brush.BrushPaint.TilingTexture
 import androidx.ink.brush.BrushPaint.TilingTexture.Origin
+import androidx.ink.brush.ExperimentalInkAnimationApi
 import androidx.ink.brush.SelfOverlap
 import androidx.ink.brush.behavior.BinaryOpNode.BinaryOp
 import androidx.ink.brush.behavior.EasingFunction.Predefined
@@ -140,6 +142,15 @@ class TooltipsTest {
     assertAllTooltipsUniqueAndNonFallback(
       R.string.bg_tooltip_blend_mode_unknown,
       BlendMode::getTooltip,
+    )
+  }
+
+  @OptIn(ExperimentalInkAnimationApi::class)
+  @Test
+  fun animationRepeatModeTooltips_checked_areUniqueAndNonFallback() {
+    assertAllTooltipsUniqueAndNonFallback(
+      R.string.bg_tooltip_animation_repeat_unknown,
+      AnimationRepeatMode::getTooltip,
     )
   }
 

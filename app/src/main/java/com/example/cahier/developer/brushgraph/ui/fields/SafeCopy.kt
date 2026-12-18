@@ -20,6 +20,7 @@ import android.util.Log
 import androidx.ink.brush.BrushBehavior
 import androidx.ink.brush.BrushFamily.InputModel.SlidingWindowModel
 import androidx.ink.brush.BrushPaint
+import androidx.ink.brush.BrushPaint.AnimationRepeatMode
 import androidx.ink.brush.BrushPaint.ColorFunction
 import androidx.ink.brush.BrushPaint.ColorFunction.ChromaMultiplier
 import androidx.ink.brush.BrushPaint.ColorFunction.HueOffset
@@ -34,6 +35,7 @@ import androidx.ink.brush.BrushPaint.TextureLayer.Wrap
 import androidx.ink.brush.BrushPaint.TilingTexture
 import androidx.ink.brush.BrushPaint.TilingTexture.Origin
 import androidx.ink.brush.BrushTip
+import androidx.ink.brush.ExperimentalInkAnimationApi
 import androidx.ink.brush.ExperimentalInkCustomBrushApi
 import androidx.ink.brush.InputToolType
 import androidx.ink.brush.SelfOverlap
@@ -151,6 +153,25 @@ internal fun StampingTexture.safeCopy(
 ): StampingTexture =
   tryConstruct("stamping texture layer") {
     copy(clientTextureId = clientTextureId, blendMode = blendMode)
+  }
+
+/** Returns a copy with modified animation properties. On invalid input, logs and returns `this`. */
+@OptIn(ExperimentalInkAnimationApi::class)
+internal fun StampingTexture.safeCopyAnimation(
+  animationFrames: Int = this.animationFrames,
+  animationRows: Int = this.animationRows,
+  animationColumns: Int = this.animationColumns,
+  animationDurationMillis: Long = this.animationDurationMillis,
+  animationRepeatMode: AnimationRepeatMode = this.animationRepeatMode,
+): StampingTexture =
+  tryConstruct("stamping texture layer animation") {
+    copy(
+      animationFrames = animationFrames,
+      animationRows = animationRows,
+      animationColumns = animationColumns,
+      animationDurationMillis = animationDurationMillis,
+      animationRepeatMode = animationRepeatMode,
+    )
   }
 
 /** Returns a modified copy based on set arguments. On invalid input, logs and returns `this`. */
