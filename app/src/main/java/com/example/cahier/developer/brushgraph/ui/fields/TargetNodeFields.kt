@@ -19,21 +19,10 @@ package com.example.cahier.developer.brushgraph.ui.fields
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Help
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenu
-import androidx.compose.material3.ExposedDropdownMenuAnchorType
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -42,18 +31,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
+import androidx.ink.brush.ExperimentalInkCustomBrushApi
+import androidx.ink.brush.Version
 import androidx.ink.brush.behavior.TargetNode
-import androidx.ink.brush.behavior.TargetNode.Target
 import com.example.cahier.R
 import com.example.cahier.developer.brushgraph.data.NodeData
 import com.example.cahier.developer.brushgraph.data.displayStringRId
 import com.example.cahier.developer.brushgraph.data.getNumericLimits
+import com.example.cahier.developer.brushgraph.ui.DropdownGroup
+import com.example.cahier.developer.brushgraph.ui.GroupedEnumDropdown
 import com.example.cahier.developer.brushgraph.ui.NumericField
 import com.example.cahier.developer.brushgraph.ui.TooltipDialog
 import com.example.cahier.developer.brushgraph.ui.getTooltip
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalInkCustomBrushApi::class)
 @Composable
 fun TargetNodeFields(
   targetNode: TargetNode,
@@ -61,94 +52,59 @@ fun TargetNodeFields(
   onFieldEditComplete: () -> Unit,
   onDropdownEditComplete: () -> Unit,
   modifier: Modifier = Modifier,
+  targetVersion: Version = Version.DEVELOPMENT,
 ) {
   val limits = targetNode.target.getNumericLimits()
-  var expandedTarget by remember { mutableStateOf(false) }
   var showTargetTooltip by remember { mutableStateOf(false) }
 
   Column(modifier = modifier) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-      ExposedDropdownMenuBox(
-        expanded = expandedTarget,
-        onExpandedChange = { expandedTarget = it },
+      GroupedEnumDropdown(
+        label = stringResource(R.string.bg_target),
+        currentValue = targetNode.target,
+        groups =
+          listOf(
+            DropdownGroup(stringResource(R.string.bg_section_size_shape), TARGETS_SIZE_SHAPE),
+            DropdownGroup(stringResource(R.string.bg_section_position), TARGETS_POSITION),
+            DropdownGroup(stringResource(R.string.bg_section_color_opacity), TARGETS_COLOR_OPACITY),
+          ),
+        displayName = { stringResource(it.displayStringRId()) },
+        getItemVersion = { it.calculateMinimumRequiredVersion() },
+        maxVersion = targetVersion,
         modifier = Modifier.weight(1f),
-      ) {
-        // TODO(b/573149579)
-        @Suppress("DEPRECATION")
-        OutlinedTextField(
-          value = stringResource(targetNode.target.displayStringRId()),
-          onValueChange = {},
-          readOnly = true,
-          label = { Text(stringResource(R.string.bg_target)) },
-          trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedTarget) },
-          modifier =
-            Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
-        )
-        ExposedDropdownMenu(
-          expanded = expandedTarget,
-          onDismissRequest = { expandedTarget = false },
-        ) {
-          @Composable
-          fun TargetSection(label: String, targets: List<Target>, modifier: Modifier = Modifier) {
-            Row(
-              verticalAlignment = Alignment.CenterVertically,
-              modifier = modifier.padding(vertical = 4.dp, horizontal = 8.dp),
-            ) {
-              HorizontalDivider(modifier = Modifier.weight(1f))
-              Text(
-                text = label,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.outline,
-                modifier = Modifier.padding(horizontal = 8.dp),
+        onSelected = { target ->
+          val currentDisplayStart =
+            if (targetNode.target.isAngle())
+              Math.toDegrees(targetNode.targetModifierRangeStart.toDouble()).toFloat()
+            else targetNode.targetModifierRangeStart
+          val currentDisplayEnd =
+            if (targetNode.target.isAngle())
+              Math.toDegrees(targetNode.targetModifierRangeEnd.toDouble()).toFloat()
+            else targetNode.targetModifierRangeEnd
+
+          val newLimits = target.getNumericLimits()
+          val clampedDisplayStart = currentDisplayStart.coerceIn(newLimits.min, newLimits.max)
+          val clampedDisplayEnd = currentDisplayEnd.coerceIn(newLimits.min, newLimits.max)
+
+          val newStart =
+            if (target.isAngle()) Math.toRadians(clampedDisplayStart.toDouble()).toFloat()
+            else clampedDisplayStart
+          val newEnd =
+            if (target.isAngle()) Math.toRadians(clampedDisplayEnd.toDouble()).toFloat()
+            else clampedDisplayEnd
+
+          onUpdate(
+            NodeData.Behavior(
+              targetNode.safeCopy(
+                target = target,
+                targetModifierRangeStart = newStart,
+                targetModifierRangeEnd = newEnd,
               )
-              HorizontalDivider(modifier = Modifier.weight(1f))
-            }
-            for (target in targets) {
-              DropdownMenuItem(
-                text = { Text(stringResource(target.displayStringRId())) },
-                onClick = {
-                  val currentDisplayStart =
-                    if (targetNode.target.isAngle())
-                      Math.toDegrees(targetNode.targetModifierRangeStart.toDouble()).toFloat()
-                    else targetNode.targetModifierRangeStart
-                  val currentDisplayEnd =
-                    if (targetNode.target.isAngle())
-                      Math.toDegrees(targetNode.targetModifierRangeEnd.toDouble()).toFloat()
-                    else targetNode.targetModifierRangeEnd
-
-                  val newLimits = target.getNumericLimits()
-                  val clampedDisplayStart =
-                    currentDisplayStart.coerceIn(newLimits.min, newLimits.max)
-                  val clampedDisplayEnd = currentDisplayEnd.coerceIn(newLimits.min, newLimits.max)
-
-                  val newStart =
-                    if (target.isAngle()) Math.toRadians(clampedDisplayStart.toDouble()).toFloat()
-                    else clampedDisplayStart
-                  val newEnd =
-                    if (target.isAngle()) Math.toRadians(clampedDisplayEnd.toDouble()).toFloat()
-                    else clampedDisplayEnd
-
-                  onUpdate(
-                    NodeData.Behavior(
-                      targetNode.safeCopy(
-                        target = target,
-                        targetModifierRangeStart = newStart,
-                        targetModifierRangeEnd = newEnd,
-                      )
-                    )
-                  )
-                  onDropdownEditComplete()
-                  expandedTarget = false
-                },
-              )
-            }
-          }
-
-          TargetSection(stringResource(R.string.bg_section_size_shape), TARGETS_SIZE_SHAPE)
-          TargetSection(stringResource(R.string.bg_section_position), TARGETS_POSITION)
-          TargetSection(stringResource(R.string.bg_section_color_opacity), TARGETS_COLOR_OPACITY)
-        }
-      }
+            )
+          )
+          onDropdownEditComplete()
+        },
+      )
       IconButton(onClick = { showTargetTooltip = true }) {
         Icon(
           Icons.AutoMirrored.Filled.Help,

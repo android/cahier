@@ -45,6 +45,8 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke as DrawStroke
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.ink.brush.ExperimentalInkCustomBrushApi
+import androidx.ink.brush.Version
 import androidx.ink.brush.behavior.EasingFunction
 import androidx.ink.brush.behavior.EasingFunction.CubicBezier
 import androidx.ink.brush.behavior.EasingFunction.Linear
@@ -68,6 +70,7 @@ fun ResponseNodeFields(
   responseNode: ResponseNode,
   onUpdate: (NodeData) -> Unit,
   modifier: Modifier = Modifier,
+  targetVersion: Version = Version.DEVELOPMENT,
 ) {
   Column(modifier = modifier) {
     CurvePreviewWidget(
@@ -76,6 +79,7 @@ fun ResponseNodeFields(
     )
     ResponseCurveWidget(
       responseCurve = responseNode.responseCurve,
+      targetVersion = targetVersion,
       onResponseCurveChanged = {
         onUpdate(NodeData.Behavior(responseNode.safeCopy(responseCurve = it)))
       },
@@ -253,15 +257,24 @@ private fun evaluateSteps(x: Float, n: Int, position: StepPosition): Float {
   }
 }
 
+private val DEFAULT_EASING_FUNCTIONS: Map<KClass<out EasingFunction>, Lazy<EasingFunction>> =
+  mapOf(
+    Predefined::class to lazy { Predefined.LINEAR },
+    CubicBezier::class to lazy { CubicBezier(ImmutableVec(0.5f, 0f), ImmutableVec(0.5f, 1f)) },
+    Steps::class to lazy { Steps(3, StepPosition.JUMP_START) },
+    Linear::class to lazy { Linear(emptyList()) },
+  )
+
+@OptIn(ExperimentalInkCustomBrushApi::class)
 @Composable
 fun ResponseCurveWidget(
   responseCurve: EasingFunction,
   onResponseCurveChanged: (EasingFunction) -> Unit,
   modifier: Modifier = Modifier,
+  targetVersion: Version = Version.DEVELOPMENT,
 ) {
   val currentClass: KClass<out EasingFunction> = responseCurve::class
-  val tabs: List<KClass<out EasingFunction>> =
-    listOf(Predefined::class, CubicBezier::class, Steps::class, Linear::class)
+  val tabs: List<KClass<out EasingFunction>> = DEFAULT_EASING_FUNCTIONS.keys.toList()
 
   val selectedTabIndex = tabs.indexOf(currentClass).coerceAtLeast(0)
 
@@ -270,19 +283,16 @@ fun ResponseCurveWidget(
     @Suppress("DEPRECATION")
     TabRow(selectedTabIndex = selectedTabIndex) {
       tabs.forEachIndexed { index, curveClass ->
+        val tabVersion =
+          DEFAULT_EASING_FUNCTIONS[curveClass]?.value?.calculateMinimumRequiredVersion()
+            ?: Version.DEVELOPMENT
+        val isSelected = selectedTabIndex == index
         Tab(
-          selected = selectedTabIndex == index,
+          selected = isSelected,
+          enabled = tabVersion <= targetVersion || isSelected,
           onClick = {
             if (currentClass != curveClass) {
-              val newCurve: EasingFunction =
-                when (curveClass) {
-                  Predefined::class -> Predefined.LINEAR
-                  CubicBezier::class -> CubicBezier(ImmutableVec(0.5f, 0f), ImmutableVec(0.5f, 1f))
-                  Steps::class -> Steps(3, StepPosition.JUMP_START)
-                  Linear::class -> Linear(emptyList())
-                  else -> responseCurve
-                }
-              onResponseCurveChanged(newCurve)
+              DEFAULT_EASING_FUNCTIONS[curveClass]?.value?.let { onResponseCurveChanged(it) }
             }
           },
           text = { Text(stringResource(curveClass.displayStringRId())) },
@@ -297,9 +307,13 @@ fun ResponseCurveWidget(
       when (responseCurve) {
         is CubicBezier -> CubicBezierWidget(responseCurve) { onResponseCurveChanged(it) }
 
-        is Steps -> StepsWidget(responseCurve) { onResponseCurveChanged(it) }
+        is Steps ->
+          StepsWidget(responseCurve, targetVersion = targetVersion) { onResponseCurveChanged(it) }
 
-        is Predefined -> PredefinedFunctionWidget(responseCurve) { onResponseCurveChanged(it) }
+        is Predefined ->
+          PredefinedFunctionWidget(responseCurve, targetVersion = targetVersion) {
+            onResponseCurveChanged(it)
+          }
 
         is Linear -> LinearWidget(responseCurve) { onResponseCurveChanged(it) }
 
@@ -409,8 +423,14 @@ fun CubicBezierWidget(
   }
 }
 
+@OptIn(ExperimentalInkCustomBrushApi::class)
 @Composable
-fun StepsWidget(curve: Steps, modifier: Modifier = Modifier, onCurveChanged: (Steps) -> Unit) {
+fun StepsWidget(
+  curve: Steps,
+  modifier: Modifier = Modifier,
+  targetVersion: Version = Version.DEVELOPMENT,
+  onCurveChanged: (Steps) -> Unit,
+) {
   Column(modifier = modifier.padding(8.dp)) {
     NumericField(
       title = stringResource(R.string.bg_label_step_count),
@@ -429,15 +449,19 @@ fun StepsWidget(curve: Steps, modifier: Modifier = Modifier, onCurveChanged: (St
           StepPosition.JUMP_BOTH,
         ),
       displayName = { stringResource(it.displayStringRId()) },
+      getItemVersion = { it.calculateMinimumRequiredVersion() },
+      maxVersion = targetVersion,
       onSelected = { position -> onCurveChanged(curve.safeCopy(stepPosition = position)) },
     )
   }
 }
 
+@OptIn(ExperimentalInkCustomBrushApi::class)
 @Composable
 fun PredefinedFunctionWidget(
   current: Predefined,
   modifier: Modifier = Modifier,
+  targetVersion: Version = Version.DEVELOPMENT,
   onChanged: (Predefined) -> Unit,
 ) {
   EnumDropdown(
@@ -455,6 +479,8 @@ fun PredefinedFunctionWidget(
       ),
     modifier = modifier.padding(8.dp),
     displayName = { stringResource(it.displayStringRId()) },
+    getItemVersion = { it.calculateMinimumRequiredVersion() },
+    maxVersion = targetVersion,
     onSelected = { func -> onChanged(func) },
   )
 }

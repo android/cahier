@@ -20,31 +20,20 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenu
-import androidx.compose.material3.ExposedDropdownMenuAnchorType
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.ink.brush.ExperimentalInkCustomBrushApi
+import androidx.ink.brush.Version
 import androidx.ink.brush.behavior.BinaryOpNode
 import androidx.ink.brush.behavior.ConstantNode
 import androidx.ink.brush.behavior.DampingNode
 import androidx.ink.brush.behavior.IntegralNode
 import androidx.ink.brush.behavior.InterpolationNode
-import androidx.ink.brush.behavior.Node
 import androidx.ink.brush.behavior.NoiseNode
 import androidx.ink.brush.behavior.PolarTargetNode
 import androidx.ink.brush.behavior.ResponseNode
@@ -53,11 +42,13 @@ import androidx.ink.brush.behavior.TargetNode
 import androidx.ink.brush.behavior.TerminalNode
 import androidx.ink.brush.behavior.ToolTypeFilterNode
 import com.example.cahier.R
+import com.example.cahier.developer.brushgraph.data.BehaviorNodeDefaults
 import com.example.cahier.developer.brushgraph.data.NodeData
 import com.example.cahier.developer.brushgraph.data.displayStringRId
-import kotlin.reflect.KClass
+import com.example.cahier.developer.brushgraph.ui.DropdownGroup
+import com.example.cahier.developer.brushgraph.ui.GroupedEnumDropdown
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalInkCustomBrushApi::class)
 @Composable
 fun BehaviorNodeFields(
   data: NodeData.Behavior,
@@ -66,72 +57,36 @@ fun BehaviorNodeFields(
   onFieldEditComplete: () -> Unit,
   textFieldsLocked: Boolean,
   modifier: Modifier = Modifier,
+  targetVersion: Version = Version.DEVELOPMENT,
 ) {
   val behaviorNode = data.node
   val nodeClass = behaviorNode::class
-  var expandedNodeTypes by remember { mutableStateOf(false) }
 
   Column(modifier = modifier) {
     // Node Type Selector
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-      ExposedDropdownMenuBox(
-        expanded = expandedNodeTypes,
-        onExpandedChange = { expandedNodeTypes = it },
-        modifier = Modifier.weight(1f),
-      ) {
-        // TODO(b/573149579)
-        @Suppress("DEPRECATION")
-        OutlinedTextField(
-          value = stringResource(nodeClass.displayStringRId()),
-          onValueChange = {},
-          readOnly = true,
-          label = { Text(stringResource(R.string.bg_node_type)) },
-          trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedNodeTypes) },
-          modifier =
-            Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
-        )
-        ExposedDropdownMenu(
-          expanded = expandedNodeTypes,
-          onDismissRequest = { expandedNodeTypes = false },
-        ) {
-          @Composable
-          fun DropdownSection(
-            label: String,
-            types: List<KClass<out Node>>,
-            modifier: Modifier = Modifier,
-          ) {
-            Row(
-              verticalAlignment = Alignment.CenterVertically,
-              modifier = modifier.padding(vertical = 4.dp, horizontal = 8.dp),
-            ) {
-              HorizontalDivider(modifier = Modifier.weight(1f))
-              Text(
-                text = label,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.outline,
-                modifier = Modifier.padding(horizontal = 8.dp),
-              )
-              HorizontalDivider(modifier = Modifier.weight(1f))
-            }
-            for (type in types) {
-              DropdownMenuItem(
-                text = { Text(stringResource(type.displayStringRId())) },
-                onClick = {
-                  if (type != nodeClass) {
-                    onUpdate(createDefaultNode(type))
-                    onDropdownEditComplete()
-                  }
-                  expandedNodeTypes = false
-                },
-              )
-            }
+      GroupedEnumDropdown(
+        label = stringResource(R.string.bg_node_type),
+        currentValue = nodeClass,
+        groups =
+          listOf(
+            DropdownGroup(stringResource(R.string.bg_section_start_nodes), NODE_TYPES_START),
+            DropdownGroup(stringResource(R.string.bg_section_operator_nodes), NODE_TYPES_OPERATOR),
+            DropdownGroup(stringResource(R.string.bg_section_terminal_nodes), NODE_TYPES_TERMINAL),
+          ),
+        displayName = { stringResource(it.displayStringRId()) },
+        getItemVersion = {
+          BehaviorNodeDefaults.defaultBehaviorNode(it).calculateMinimumRequiredVersion()
+        },
+        maxVersion = targetVersion,
+        onSelected = { type ->
+          if (type != nodeClass) {
+            onUpdate(createDefaultNode(type))
+            onDropdownEditComplete()
           }
-
-          DropdownSection(stringResource(R.string.bg_section_start_nodes), NODE_TYPES_START)
-          DropdownSection(stringResource(R.string.bg_section_operator_nodes), NODE_TYPES_OPERATOR)
-          DropdownSection(stringResource(R.string.bg_section_terminal_nodes), NODE_TYPES_TERMINAL)
-        }
-      }
+        },
+        modifier = Modifier.weight(1f),
+      )
     }
 
     // Developer Comment
@@ -156,6 +111,7 @@ fun BehaviorNodeFields(
           onUpdate = onUpdate,
           onDropdownEditComplete = onDropdownEditComplete,
           onFieldEditComplete = onFieldEditComplete,
+          targetVersion = targetVersion,
         )
       }
 
@@ -174,11 +130,16 @@ fun BehaviorNodeFields(
           onFieldEditComplete = onFieldEditComplete,
           onDropdownEditComplete = onDropdownEditComplete,
           textFieldsLocked = textFieldsLocked,
+          targetVersion = targetVersion,
         )
       }
 
       is ToolTypeFilterNode -> {
-        ToolTypeFilterNodeFields(filterNode = behaviorNode, onUpdate = onUpdate)
+        ToolTypeFilterNodeFields(
+          filterNode = behaviorNode,
+          onUpdate = onUpdate,
+          targetVersion = targetVersion,
+        )
       }
 
       is DampingNode -> {
@@ -187,11 +148,16 @@ fun BehaviorNodeFields(
           onUpdate = onUpdate,
           onFieldEditComplete = onFieldEditComplete,
           onDropdownEditComplete = onDropdownEditComplete,
+          targetVersion = targetVersion,
         )
       }
 
       is ResponseNode -> {
-        ResponseNodeFields(responseNode = behaviorNode, onUpdate = onUpdate)
+        ResponseNodeFields(
+          responseNode = behaviorNode,
+          onUpdate = onUpdate,
+          targetVersion = targetVersion,
+        )
       }
 
       is IntegralNode -> {
@@ -200,6 +166,7 @@ fun BehaviorNodeFields(
           onUpdate = onUpdate,
           onFieldEditComplete = onFieldEditComplete,
           onDropdownEditComplete = onDropdownEditComplete,
+          targetVersion = targetVersion,
         )
       }
 
@@ -208,11 +175,16 @@ fun BehaviorNodeFields(
           binaryNode = behaviorNode,
           onUpdate = onUpdate,
           onDropdownEditComplete = onDropdownEditComplete,
+          targetVersion = targetVersion,
         )
       }
 
       is InterpolationNode -> {
-        InterpolationNodeFields(interpNode = behaviorNode, onUpdate = onUpdate)
+        InterpolationNodeFields(
+          interpNode = behaviorNode,
+          onUpdate = onUpdate,
+          targetVersion = targetVersion,
+        )
       }
 
       is TargetNode -> {
@@ -221,6 +193,7 @@ fun BehaviorNodeFields(
           onUpdate = onUpdate,
           onFieldEditComplete = onFieldEditComplete,
           onDropdownEditComplete = onDropdownEditComplete,
+          targetVersion = targetVersion,
         )
       }
 
@@ -230,6 +203,7 @@ fun BehaviorNodeFields(
           onUpdate = onUpdate,
           onFieldEditComplete = onFieldEditComplete,
           onDropdownEditComplete = onDropdownEditComplete,
+          targetVersion = targetVersion,
         )
       }
     }

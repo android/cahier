@@ -58,6 +58,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import androidx.ink.brush.Version
 import androidx.ink.rendering.android.canvas.CanvasStrokeRenderer
 import com.example.cahier.R
 import com.example.cahier.developer.brushgraph.data.DisplayText
@@ -216,6 +217,7 @@ fun NodeInspector(
   textFieldsLocked: Boolean,
   onDelete: () -> Unit,
   modifier: Modifier = Modifier,
+  targetVersion: Version = Version.DEVELOPMENT,
   onFieldEditComplete: () -> Unit = {},
   onDropdownEditComplete: () -> Unit = {},
 ) {
@@ -254,6 +256,7 @@ fun NodeInspector(
         onLoadTexture = onLoadTexture,
         strokeRenderer = strokeRenderer,
         textFieldsLocked = textFieldsLocked,
+        targetVersion = targetVersion,
         onFieldEditComplete = onFieldEditComplete,
         onDropdownEditComplete = onDropdownEditComplete,
       )

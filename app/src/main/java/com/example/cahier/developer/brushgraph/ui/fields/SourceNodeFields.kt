@@ -22,17 +22,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Help
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenu
-import androidx.compose.material3.ExposedDropdownMenuAnchorType
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -43,6 +35,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.ink.brush.ExperimentalInkCustomBrushApi
+import androidx.ink.brush.Version
 import androidx.ink.brush.behavior.OutOfRange
 import androidx.ink.brush.behavior.SourceNode
 import androidx.ink.brush.behavior.SourceNode.Source
@@ -50,13 +44,15 @@ import com.example.cahier.R
 import com.example.cahier.developer.brushgraph.data.NodeData
 import com.example.cahier.developer.brushgraph.data.displayStringRId
 import com.example.cahier.developer.brushgraph.data.getNumericLimits
+import com.example.cahier.developer.brushgraph.ui.DropdownGroup
 import com.example.cahier.developer.brushgraph.ui.EnumDropdown
 import com.example.cahier.developer.brushgraph.ui.FieldWithTooltip
+import com.example.cahier.developer.brushgraph.ui.GroupedEnumDropdown
 import com.example.cahier.developer.brushgraph.ui.NumericField
 import com.example.cahier.developer.brushgraph.ui.TooltipDialog
 import com.example.cahier.developer.brushgraph.ui.getTooltip
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalInkCustomBrushApi::class)
 @Composable
 fun SourceNodeFields(
   sourceNode: SourceNode,
@@ -64,115 +60,80 @@ fun SourceNodeFields(
   onDropdownEditComplete: () -> Unit,
   onFieldEditComplete: () -> Unit,
   modifier: Modifier = Modifier,
+  targetVersion: Version = Version.DEVELOPMENT,
 ) {
   val limits = sourceNode.source.getNumericLimits()
-  var expandedSource by remember { mutableStateOf(false) }
   var showSourceTooltip by remember { mutableStateOf(false) }
 
   Column(modifier = modifier) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-      ExposedDropdownMenuBox(
-        expanded = expandedSource,
-        onExpandedChange = { expandedSource = it },
+      GroupedEnumDropdown(
+        label = stringResource(R.string.bg_source),
+        currentValue = sourceNode.source,
+        groups =
+          listOf(
+            DropdownGroup(stringResource(R.string.bg_section_input), SOURCES_INPUT),
+            DropdownGroup(stringResource(R.string.bg_section_movement), SOURCES_MOVEMENT),
+            DropdownGroup(stringResource(R.string.bg_section_distance), SOURCES_DISTANCE),
+            DropdownGroup(stringResource(R.string.bg_section_time), SOURCES_TIME),
+            DropdownGroup(stringResource(R.string.bg_section_acceleration), SOURCES_ACCELERATION),
+          ),
+        displayName = { stringResource(it.displayStringRId()) },
+        getItemVersion = { it.calculateMinimumRequiredVersion() },
+        maxVersion = targetVersion,
         modifier = Modifier.weight(1f),
-      ) {
-        // TODO(b/573149579)
-        @Suppress("DEPRECATION")
-        OutlinedTextField(
-          value = stringResource(sourceNode.source.displayStringRId()),
-          onValueChange = {},
-          readOnly = true,
-          label = { Text(stringResource(R.string.bg_source)) },
-          trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedSource) },
-          modifier =
-            Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
-        )
-        ExposedDropdownMenu(
-          expanded = expandedSource,
-          onDismissRequest = { expandedSource = false },
-        ) {
-          @Composable
-          fun SourceSection(label: String, sources: List<Source>, modifier: Modifier = Modifier) {
-            Row(
-              verticalAlignment = Alignment.CenterVertically,
-              modifier = modifier.padding(vertical = 4.dp, horizontal = 8.dp),
-            ) {
-              HorizontalDivider(modifier = Modifier.weight(1f))
-              Text(
-                text = label,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.outline,
-                modifier = Modifier.padding(horizontal = 8.dp),
-              )
-              HorizontalDivider(modifier = Modifier.weight(1f))
+        onSelected = { source ->
+          val currentDisplayStart =
+            if (sourceNode.source.isAngle()) {
+              Math.toDegrees(sourceNode.sourceValueRangeStart.toDouble()).toFloat()
+            } else {
+              sourceNode.sourceValueRangeStart
             }
-            for (source in sources) {
-              DropdownMenuItem(
-                text = { Text(stringResource(source.displayStringRId())) },
-                onClick = {
-                  val currentDisplayStart =
-                    if (sourceNode.source.isAngle()) {
-                      Math.toDegrees(sourceNode.sourceValueRangeStart.toDouble()).toFloat()
-                    } else {
-                      sourceNode.sourceValueRangeStart
-                    }
-                  val currentDisplayEnd =
-                    if (sourceNode.source.isAngle()) {
-                      Math.toDegrees(sourceNode.sourceValueRangeEnd.toDouble()).toFloat()
-                    } else {
-                      sourceNode.sourceValueRangeEnd
-                    }
-
-                  val newLimits = source.getNumericLimits()
-                  val clampedDisplayStart =
-                    currentDisplayStart.coerceIn(newLimits.min, newLimits.max)
-                  val clampedDisplayEnd = currentDisplayEnd.coerceIn(newLimits.min, newLimits.max)
-
-                  val newStart =
-                    if (source.isAngle()) {
-                      Math.toRadians(clampedDisplayStart.toDouble()).toFloat()
-                    } else {
-                      clampedDisplayStart
-                    }
-                  val newEnd =
-                    if (source.isAngle()) {
-                      Math.toRadians(clampedDisplayEnd.toDouble()).toFloat()
-                    } else {
-                      clampedDisplayEnd
-                    }
-
-                  val needsClamp = source.isTimeSince()
-                  val newOor =
-                    if (needsClamp) {
-                      OutOfRange.CLAMP
-                    } else {
-                      sourceNode.sourceOutOfRangeBehavior
-                    }
-
-                  onUpdate(
-                    NodeData.Behavior(
-                      sourceNode.safeCopy(
-                        source = source,
-                        sourceOutOfRangeBehavior = newOor,
-                        sourceValueRangeStart = newStart,
-                        sourceValueRangeEnd = newEnd,
-                      )
-                    )
-                  )
-                  onDropdownEditComplete()
-                  expandedSource = false
-                },
-              )
+          val currentDisplayEnd =
+            if (sourceNode.source.isAngle()) {
+              Math.toDegrees(sourceNode.sourceValueRangeEnd.toDouble()).toFloat()
+            } else {
+              sourceNode.sourceValueRangeEnd
             }
-          }
 
-          SourceSection(stringResource(R.string.bg_section_input), SOURCES_INPUT)
-          SourceSection(stringResource(R.string.bg_section_movement), SOURCES_MOVEMENT)
-          SourceSection(stringResource(R.string.bg_section_distance), SOURCES_DISTANCE)
-          SourceSection(stringResource(R.string.bg_section_time), SOURCES_TIME)
-          SourceSection(stringResource(R.string.bg_section_acceleration), SOURCES_ACCELERATION)
-        }
-      }
+          val newLimits = source.getNumericLimits()
+          val clampedDisplayStart = currentDisplayStart.coerceIn(newLimits.min, newLimits.max)
+          val clampedDisplayEnd = currentDisplayEnd.coerceIn(newLimits.min, newLimits.max)
+
+          val newStart =
+            if (source.isAngle()) {
+              Math.toRadians(clampedDisplayStart.toDouble()).toFloat()
+            } else {
+              clampedDisplayStart
+            }
+          val newEnd =
+            if (source.isAngle()) {
+              Math.toRadians(clampedDisplayEnd.toDouble()).toFloat()
+            } else {
+              clampedDisplayEnd
+            }
+
+          val needsClamp = source.isTimeSince()
+          val newOor =
+            if (needsClamp) {
+              OutOfRange.CLAMP
+            } else {
+              sourceNode.sourceOutOfRangeBehavior
+            }
+
+          onUpdate(
+            NodeData.Behavior(
+              sourceNode.safeCopy(
+                source = source,
+                sourceOutOfRangeBehavior = newOor,
+                sourceValueRangeStart = newStart,
+                sourceValueRangeEnd = newEnd,
+              )
+            )
+          )
+          onDropdownEditComplete()
+        },
+      )
       IconButton(onClick = { showSourceTooltip = true }) {
         Icon(
           Icons.AutoMirrored.Filled.Help,
@@ -229,6 +190,8 @@ fun SourceNodeFields(
             ALL_OUT_OF_RANGE
           },
         displayName = { stringResource(it.displayStringRId()) },
+        getItemVersion = { it.calculateMinimumRequiredVersion() },
+        maxVersion = targetVersion,
         onSelected = { oor ->
           onUpdate(NodeData.Behavior(sourceNode.safeCopy(sourceOutOfRangeBehavior = oor)))
           onDropdownEditComplete()

@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.ink.brush.ExperimentalInkCustomBrushApi
+import androidx.ink.brush.Version
 import androidx.ink.brush.behavior.NoiseNode
 import com.example.cahier.R
 import com.example.cahier.developer.brushgraph.data.NodeData
@@ -32,6 +34,7 @@ import com.example.cahier.developer.brushgraph.ui.FieldWithTooltip
 import com.example.cahier.developer.brushgraph.ui.NumericField
 import com.example.cahier.developer.brushgraph.ui.getTooltip
 
+@OptIn(ExperimentalInkCustomBrushApi::class)
 @Composable
 fun NoiseNodeFields(
   noiseNode: NoiseNode,
@@ -40,6 +43,7 @@ fun NoiseNodeFields(
   onDropdownEditComplete: () -> Unit,
   textFieldsLocked: Boolean,
   modifier: Modifier = Modifier,
+  targetVersion: Version = Version.DEVELOPMENT,
 ) {
   val limits = noiseNode.varyOver.getNumericLimits(ProgressDomainContext.NOISE)
 
@@ -65,6 +69,8 @@ fun NoiseNodeFields(
         currentValue = noiseNode.varyOver,
         values = ALL_PROGRESS_DOMAINS,
         displayName = { stringResource(it.displayStringRId()) },
+        getItemVersion = { it.calculateMinimumRequiredVersion() },
+        maxVersion = targetVersion,
         onSelected = { domain ->
           val newLimits = domain.getNumericLimits(ProgressDomainContext.NOISE)
           val clampedBasePeriod = noiseNode.basePeriod.coerceIn(newLimits.min, newLimits.max)

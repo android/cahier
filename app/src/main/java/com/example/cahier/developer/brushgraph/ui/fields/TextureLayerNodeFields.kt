@@ -41,6 +41,8 @@ import androidx.ink.brush.BrushPaint.TextureLayer.SizeUnit
 import androidx.ink.brush.BrushPaint.TextureLayer.Wrap
 import androidx.ink.brush.BrushPaint.TilingTexture
 import androidx.ink.brush.BrushPaint.TilingTexture.Origin
+import androidx.ink.brush.ExperimentalInkCustomBrushApi
+import androidx.ink.brush.Version
 import androidx.ink.rendering.android.canvas.CanvasStrokeRenderer
 import com.example.cahier.R
 import com.example.cahier.core.data.TextureIds
@@ -55,9 +57,17 @@ import com.example.cahier.developer.brushgraph.ui.NumericField
 import com.example.cahier.developer.brushgraph.ui.TextureLayerPreviewWidget
 import com.example.cahier.developer.brushgraph.ui.TextureWrapPreviewWidget
 import com.example.cahier.developer.brushgraph.ui.getTooltip
+import kotlin.reflect.KClass
 
 private const val TAG = "TextureLayerNodeFields"
 
+private val DEFAULT_TEXTURE_LAYERS: Map<KClass<out TextureLayer>, Lazy<TextureLayer>> =
+  mapOf(
+    TilingTexture::class to lazy { TilingTexture(clientTextureId = "", sizeX = 20f, sizeY = 20f) },
+    StampingTexture::class to lazy { StampingTexture(clientTextureId = "") },
+  )
+
+@OptIn(ExperimentalInkCustomBrushApi::class)
 @Composable
 fun TextureLayerNodeFields(
   layer: TextureLayer,
@@ -66,6 +76,7 @@ fun TextureLayerNodeFields(
   onUpdate: (NodeData.TextureLayer) -> Unit,
   strokeRenderer: CanvasStrokeRenderer,
   modifier: Modifier = Modifier,
+  targetVersion: Version = Version.DEVELOPMENT,
 ) {
   if (layer !is TilingTexture && layer !is StampingTexture) {
     Text(stringResource(R.string.bg_unknown_texture_layer_type), modifier = modifier.padding(16.dp))
@@ -117,34 +128,39 @@ fun TextureLayerNodeFields(
       tooltipText = stringResource(layer::class.getTooltip()),
       modifier = Modifier.padding(vertical = 4.dp),
     ) {
-      val mappingFactories =
-        mapOf(
-          TilingTexture::class to
-            {
-              TilingTexture(
-                clientTextureId = layer.clientTextureId,
-                blendMode = layer.blendMode,
-                sizeX = 20f,
-                sizeY = 20f,
-              )
-            },
-          StampingTexture::class to
-            {
-              StampingTexture(clientTextureId = layer.clientTextureId, blendMode = layer.blendMode)
-            },
-        )
       EnumDropdown(
         label = stringResource(R.string.bg_mapping_mode),
         currentValue = layer::class,
-        values = mappingFactories.keys.toList(),
+        values = DEFAULT_TEXTURE_LAYERS.keys.toList(),
         displayName = { stringResource(it.displayStringRId()) },
+        getItemVersion = { mappingClass ->
+          DEFAULT_TEXTURE_LAYERS[mappingClass]?.value?.calculateMinimumRequiredVersion()
+            ?: Version.DEVELOPMENT
+        },
+        maxVersion = targetVersion,
         onSelected = { mappingClass ->
           if (mappingClass != layer::class) {
-            val factory = mappingFactories[mappingClass]
-            if (factory == null) {
-              Log.e(TAG, "Unsupported TextureLayer type: $mappingClass")
-            } else {
-              onUpdate(NodeData.TextureLayer(factory()))
+            val newLayer =
+              when (mappingClass) {
+                TilingTexture::class ->
+                  TilingTexture(
+                    clientTextureId = layer.clientTextureId,
+                    blendMode = layer.blendMode,
+                    sizeX = 20f,
+                    sizeY = 20f,
+                  )
+                StampingTexture::class ->
+                  StampingTexture(
+                    clientTextureId = layer.clientTextureId,
+                    blendMode = layer.blendMode,
+                  )
+                else -> {
+                  Log.e(TAG, "Unsupported TextureLayer type: $mappingClass")
+                  null
+                }
+              }
+            if (newLayer != null) {
+              onUpdate(NodeData.TextureLayer(newLayer))
             }
           }
         },
@@ -178,6 +194,8 @@ fun TextureLayerNodeFields(
           currentValue = layer.sizeUnit,
           values = listOf(SizeUnit.BRUSH_SIZE, SizeUnit.STROKE_COORDINATES),
           displayName = { stringResource(it.displayStringRId()) },
+          getItemVersion = { it.calculateMinimumRequiredVersion() },
+          maxVersion = targetVersion,
           onSelected = { unit -> onUpdate(NodeData.TextureLayer(layer.safeCopy(sizeUnit = unit))) },
         )
       }
@@ -202,6 +220,8 @@ fun TextureLayerNodeFields(
           values =
             listOf(Origin.STROKE_SPACE_ORIGIN, Origin.FIRST_STROKE_INPUT, Origin.LAST_STROKE_INPUT),
           displayName = { stringResource(it.displayStringRId()) },
+          getItemVersion = { it.calculateMinimumRequiredVersion() },
+          maxVersion = targetVersion,
           onSelected = { origin ->
             onUpdate(NodeData.TextureLayer(layer.safeCopy(origin = origin)))
           },
@@ -247,6 +267,8 @@ fun TextureLayerNodeFields(
               currentValue = layer.wrapX,
               values = listOf(Wrap.REPEAT, Wrap.MIRROR, Wrap.CLAMP),
               displayName = { stringResource(it.displayStringRId()) },
+              getItemVersion = { it.calculateMinimumRequiredVersion() },
+              maxVersion = targetVersion,
               onSelected = { wrap -> onUpdate(NodeData.TextureLayer(layer.safeCopy(wrapX = wrap))) },
             )
           }
@@ -264,6 +286,8 @@ fun TextureLayerNodeFields(
               currentValue = layer.wrapY,
               values = listOf(Wrap.REPEAT, Wrap.MIRROR, Wrap.CLAMP),
               displayName = { stringResource(it.displayStringRId()) },
+              getItemVersion = { it.calculateMinimumRequiredVersion() },
+              maxVersion = targetVersion,
               onSelected = { wrap -> onUpdate(NodeData.TextureLayer(layer.safeCopy(wrapY = wrap))) },
             )
           }
@@ -314,6 +338,8 @@ fun TextureLayerNodeFields(
                 BlendMode.XOR,
               ),
             displayName = { stringResource(it.displayStringRId()) },
+            getItemVersion = { it.calculateMinimumRequiredVersion() },
+            maxVersion = targetVersion,
             onSelected = { mode ->
               val newLayer =
                 when (layer) {

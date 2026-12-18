@@ -27,8 +27,10 @@ import androidx.compose.material3.ExposedDropdownMenu
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -36,8 +38,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.ink.brush.Version
+import com.example.cahier.R
+import com.example.cahier.developer.brushgraph.data.displayStringRId
 import java.util.Locale
 
 /** A reusable slider control for brush property editing. */
@@ -63,7 +70,6 @@ internal fun BrushSliderControl(
 }
 
 /** A generic [ExposedDropdownMenuBox] for selecting from enum-like value lists. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun <T> EnumDropdown(
   label: String,
@@ -72,8 +78,50 @@ internal fun <T> EnumDropdown(
   displayName: @Composable (T) -> String,
   onSelected: (T) -> Unit,
   modifier: Modifier = Modifier,
+  getItemVersion: (T) -> Version = { Version.V0 },
+  maxVersion: Version = Version.DEVELOPMENT,
+) {
+  GroupedEnumDropdown(
+    label = label,
+    currentValue = currentValue,
+    groups = listOf(DropdownGroup(label = null, items = values)),
+    displayName = displayName,
+    onSelected = onSelected,
+    modifier = modifier,
+    getItemVersion = getItemVersion,
+    maxVersion = maxVersion,
+  )
+}
+
+/** A section of items inside a [GroupedEnumDropdown]. Omit [label] to render without a header. */
+internal data class DropdownGroup<T>(val label: String?, val items: List<T>)
+
+/** A generic [ExposedDropdownMenuBox] displaying options organized into optional labeled groups. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun <T> GroupedEnumDropdown(
+  label: String,
+  currentValue: T,
+  groups: List<DropdownGroup<T>>,
+  displayName: @Composable (T) -> String,
+  onSelected: (T) -> Unit,
+  modifier: Modifier = Modifier,
+  getItemVersion: (T) -> Version = { Version.V0 },
+  maxVersion: Version = Version.DEVELOPMENT,
 ) {
   var expanded by remember { mutableStateOf(false) }
+  val currentRequiredVersion = getItemVersion(currentValue)
+  val isVersionMismatch = currentRequiredVersion > maxVersion
+  val textFieldColors =
+    if (isVersionMismatch) {
+      OutlinedTextFieldDefaults.colors(
+        focusedContainerColor = MaterialTheme.colorScheme.errorContainer,
+        unfocusedContainerColor = MaterialTheme.colorScheme.errorContainer,
+        errorContainerColor = MaterialTheme.colorScheme.errorContainer,
+      )
+    } else {
+      OutlinedTextFieldDefaults.colors()
+    }
 
   ExposedDropdownMenuBox(
     expanded = expanded,
@@ -87,19 +135,67 @@ internal fun <T> EnumDropdown(
       onValueChange = {},
       readOnly = true,
       label = { Text(label) },
+      isError = isVersionMismatch,
+      supportingText =
+        if (isVersionMismatch) {
+          {
+            Text(
+              stringResource(
+                R.string.bg_requires_version,
+                stringResource(currentRequiredVersion.displayStringRId()),
+              )
+            )
+          }
+        } else {
+          null
+        },
       trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+      colors = textFieldColors,
       modifier =
         Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
     )
     ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-      for (value in values) {
-        DropdownMenuItem(
-          text = { Text(displayName(value)) },
-          onClick = {
-            onSelected(value)
-            expanded = false
-          },
-        )
+      for (group in groups) {
+        if (group.label != null) {
+          Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(vertical = 4.dp, horizontal = 8.dp),
+          ) {
+            HorizontalDivider(modifier = Modifier.weight(1f))
+            Text(
+              text = group.label,
+              style = MaterialTheme.typography.labelSmall,
+              color = MaterialTheme.colorScheme.outline,
+              modifier = Modifier.padding(horizontal = 8.dp),
+            )
+            HorizontalDivider(modifier = Modifier.weight(1f))
+          }
+        }
+        for (value in group.items) {
+          val itemVersion = getItemVersion(value)
+          val isCompatible = itemVersion <= maxVersion
+          val itemLabel = displayName(value)
+          DropdownMenuItem(
+            enabled = isCompatible,
+            text = {
+              Text(
+                if (isCompatible) {
+                  itemLabel
+                } else {
+                  stringResource(
+                    R.string.bg_requires_version_suffix,
+                    itemLabel,
+                    stringResource(itemVersion.displayStringRId()),
+                  )
+                }
+              )
+            },
+            onClick = {
+              onSelected(value)
+              expanded = false
+            },
+          )
+        }
       }
     }
   }

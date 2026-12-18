@@ -29,6 +29,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.ink.brush.BrushFamily.InputModel
 import androidx.ink.brush.BrushFamily.InputModel.SlidingWindowModel
+import androidx.ink.brush.ExperimentalInkCustomBrushApi
+import androidx.ink.brush.Version
 import com.example.cahier.R
 import com.example.cahier.developer.brushgraph.data.NodeData
 import com.example.cahier.developer.brushgraph.data.NumericLimits
@@ -38,6 +40,7 @@ import com.example.cahier.developer.brushgraph.ui.FieldWithTooltip
 import com.example.cahier.developer.brushgraph.ui.NumericField
 import com.example.cahier.developer.brushgraph.ui.getInputModelTooltip
 
+@OptIn(ExperimentalInkCustomBrushApi::class)
 @Composable
 fun FamilyNodeFields(
   data: NodeData.Family,
@@ -45,6 +48,7 @@ fun FamilyNodeFields(
   onDropdownEditComplete: () -> Unit,
   textFieldsLocked: Boolean,
   modifier: Modifier = Modifier,
+  targetVersion: Version = Version.DEVELOPMENT,
 ) {
   Column(modifier = modifier) {
     // TODO(b/573149579)
@@ -81,6 +85,13 @@ fun FamilyNodeFields(
         currentValue = data.inputModel.displayStringRId(),
         values = listOf(R.string.bg_model_sliding_window, R.string.bg_model_passthrough),
         displayName = { stringResource(it) },
+        getItemVersion = { modelResId ->
+          when (modelResId) {
+            R.string.bg_model_passthrough -> InputModel.PASSTHROUGH_MODEL
+            else -> InputModel.DEFAULT_INPUT_MODEL
+          }.calculateMinimumRequiredVersion()
+        },
+        maxVersion = targetVersion,
         onSelected = { modelResId ->
           val newModel =
             when (modelResId) {

@@ -41,6 +41,7 @@ import androidx.ink.brush.BrushPaint.ColorFunction.LightnessOffset
 import androidx.ink.brush.BrushPaint.ColorFunction.OpacityMultiplier
 import androidx.ink.brush.BrushPaint.ColorFunction.ReplaceColor
 import androidx.ink.brush.ExperimentalInkCustomBrushApi
+import androidx.ink.brush.Version
 import com.example.cahier.R
 import com.example.cahier.developer.brushgraph.data.NodeData
 import com.example.cahier.developer.brushgraph.data.NumericLimits
@@ -51,6 +52,16 @@ import com.example.cahier.developer.brushgraph.ui.NumericField
 import com.example.cahier.developer.brushgraph.ui.getColorFunctionTooltip
 
 @OptIn(ExperimentalInkCustomBrushApi::class)
+private val DEFAULT_COLOR_FUNCTIONS: Map<Int, Lazy<ColorFunction>> =
+  mapOf(
+    R.string.bg_target_opacity_multiplier to lazy { OpacityMultiplier(1f) },
+    R.string.bg_replace_color to lazy { ReplaceColor.withColorLong(Color.Black.value.toLong()) },
+    R.string.bg_target_hue_offset to lazy { HueOffset(0f) },
+    R.string.bg_target_chroma_multiplier to lazy { ChromaMultiplier(1f) },
+    R.string.bg_target_lightness_offset to lazy { LightnessOffset(0f) },
+  )
+
+@OptIn(ExperimentalInkCustomBrushApi::class)
 @Composable
 fun ColorFunctionNodeFields(
   function: ColorFunction,
@@ -59,6 +70,7 @@ fun ColorFunctionNodeFields(
   onDropdownEditComplete: () -> Unit,
   onFieldEditComplete: () -> Unit,
   modifier: Modifier = Modifier,
+  targetVersion: Version = Version.DEVELOPMENT,
 ) {
   val currentTypeResId = function.displayStringRId()
 
@@ -71,40 +83,16 @@ fun ColorFunctionNodeFields(
       EnumDropdown(
         label = stringResource(R.string.bg_function_type),
         currentValue = currentTypeResId,
-        values =
-          listOf(
-            R.string.bg_target_opacity_multiplier,
-            R.string.bg_replace_color,
-            R.string.bg_target_hue_offset,
-            R.string.bg_target_chroma_multiplier,
-            R.string.bg_target_lightness_offset,
-          ),
+        values = DEFAULT_COLOR_FUNCTIONS.keys.toList(),
         displayName = { stringResource(it) },
+        getItemVersion = { resId ->
+          DEFAULT_COLOR_FUNCTIONS[resId]?.value?.calculateMinimumRequiredVersion()
+            ?: Version.DEVELOPMENT
+        },
+        maxVersion = targetVersion,
         onSelected = { resId ->
           if (resId != currentTypeResId) {
-            onUpdate(
-              when (resId) {
-                R.string.bg_target_opacity_multiplier -> {
-                  NodeData.ColorFunction(OpacityMultiplier(1f))
-                }
-
-                R.string.bg_replace_color -> {
-                  NodeData.ColorFunction(ReplaceColor.withColorLong(Color.Black.value.toLong()))
-                }
-
-                R.string.bg_target_hue_offset -> {
-                  NodeData.ColorFunction(HueOffset(0f))
-                }
-
-                R.string.bg_target_chroma_multiplier -> {
-                  NodeData.ColorFunction(ChromaMultiplier(1f))
-                }
-
-                else -> { // bg_target_lightness_offset
-                  NodeData.ColorFunction(LightnessOffset(0f))
-                }
-              }
-            )
+            DEFAULT_COLOR_FUNCTIONS[resId]?.value?.let { onUpdate(NodeData.ColorFunction(it)) }
           }
           onDropdownEditComplete()
         },

@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.ink.brush.ExperimentalInkCustomBrushApi
+import androidx.ink.brush.Version
 import androidx.ink.brush.behavior.PolarTargetNode
 import com.example.cahier.R
 import com.example.cahier.developer.brushgraph.data.NodeData
@@ -30,6 +32,7 @@ import com.example.cahier.developer.brushgraph.ui.FieldWithTooltip
 import com.example.cahier.developer.brushgraph.ui.NumericField
 import com.example.cahier.developer.brushgraph.ui.getTooltip
 
+@OptIn(ExperimentalInkCustomBrushApi::class)
 @Composable
 fun PolarTargetNodeFields(
   polarNode: PolarTargetNode,
@@ -37,6 +40,7 @@ fun PolarTargetNodeFields(
   onFieldEditComplete: () -> Unit,
   onDropdownEditComplete: () -> Unit,
   modifier: Modifier = Modifier,
+  targetVersion: Version = Version.DEVELOPMENT,
 ) {
   Column(modifier = modifier) {
     FieldWithTooltip(
@@ -52,6 +56,8 @@ fun PolarTargetNodeFields(
         currentValue = polarNode.target,
         values = ALL_POLAR_TARGETS,
         displayName = { stringResource(it.displayStringRId()) },
+        getItemVersion = { it.calculateMinimumRequiredVersion() },
+        maxVersion = targetVersion,
         onSelected = { target ->
           val newMagLimits = NumericLimits(-10.0f, 10.0f, 0.01f)
           val clampedMagStart =

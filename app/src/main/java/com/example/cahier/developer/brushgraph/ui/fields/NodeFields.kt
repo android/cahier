@@ -25,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import androidx.ink.brush.Version
 import androidx.ink.brush.behavior.Node
 import androidx.ink.rendering.android.canvas.CanvasStrokeRenderer
 import com.example.cahier.developer.brushgraph.data.BehaviorNodeDefaults
@@ -43,6 +44,7 @@ fun NodeFields(
   onUpdate: (NodeData) -> Unit,
   onLoadTexture: () -> Unit,
   modifier: Modifier = Modifier,
+  targetVersion: Version = Version.DEVELOPMENT,
   onFieldEditComplete: () -> Unit = {},
   onDropdownEditComplete: () -> Unit = {},
 ) {
@@ -58,6 +60,7 @@ fun NodeFields(
           onDropdownEditComplete = onDropdownEditComplete,
           onFieldEditComplete = onFieldEditComplete,
           textFieldsLocked = textFieldsLocked,
+          targetVersion = targetVersion,
         )
       }
 
@@ -68,6 +71,7 @@ fun NodeFields(
           onChooseColor = onChooseColor,
           onDropdownEditComplete = onDropdownEditComplete,
           onFieldEditComplete = onFieldEditComplete,
+          targetVersion = targetVersion,
         )
       }
 
@@ -77,6 +81,7 @@ fun NodeFields(
           onUpdate = onUpdate,
           onDropdownEditComplete = onDropdownEditComplete,
           textFieldsLocked = textFieldsLocked,
+          targetVersion = targetVersion,
         )
       }
 
@@ -98,6 +103,7 @@ fun NodeFields(
           data = data,
           onUpdate = onUpdate,
           onDropdownEditComplete = onDropdownEditComplete,
+          targetVersion = targetVersion,
         )
       }
 
@@ -108,6 +114,7 @@ fun NodeFields(
           onLoadTexture = onLoadTexture,
           onUpdate = { onUpdate(it) },
           strokeRenderer = strokeRenderer,
+          targetVersion = targetVersion,
         )
       }
     }

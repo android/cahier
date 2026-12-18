@@ -427,6 +427,7 @@ fun BrushGraphScreen(onNavigateUp: () -> Unit, modifier: Modifier = Modifier) {
                   onLoadTexture = { texturePickerLauncher.launch(arrayOf("image/*")) },
                   strokeRenderer = renderer,
                   textFieldsLocked = uiState.textFieldsLocked,
+                  targetVersion = uiState.graph.targetVersion,
                   onDelete = { viewModel.deleteNode(selectedNode.id) },
                   onFieldEditComplete = { viewModel.advanceTutorial(TutorialAction.EDIT_FIELD) },
                   onDropdownEditComplete = {

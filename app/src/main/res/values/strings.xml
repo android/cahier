@@ -342,6 +342,8 @@
     <string name="bg_version_v1">V1</string>
     <string name="bg_version_v2">V2</string>
     <string name="bg_version_development">Development</string>
+    <string name="bg_requires_version">Requires %1$s</string>
+    <string name="bg_requires_version_suffix">%1$s (requires %2$s)</string>
 
     <string name="bg_port_behaviors">Behaviors</string>
     <string name="bg_port_texture">Texture</string>

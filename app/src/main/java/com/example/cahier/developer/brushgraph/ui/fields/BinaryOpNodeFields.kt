@@ -19,6 +19,8 @@ package com.example.cahier.developer.brushgraph.ui.fields
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.ink.brush.ExperimentalInkCustomBrushApi
+import androidx.ink.brush.Version
 import androidx.ink.brush.behavior.BinaryOpNode
 import com.example.cahier.R
 import com.example.cahier.developer.brushgraph.data.NodeData
@@ -27,12 +29,14 @@ import com.example.cahier.developer.brushgraph.ui.EnumDropdown
 import com.example.cahier.developer.brushgraph.ui.FieldWithTooltip
 import com.example.cahier.developer.brushgraph.ui.getTooltip
 
+@OptIn(ExperimentalInkCustomBrushApi::class)
 @Composable
 fun BinaryOpNodeFields(
   binaryNode: BinaryOpNode,
   onUpdate: (NodeData) -> Unit,
   onDropdownEditComplete: () -> Unit,
   modifier: Modifier = Modifier,
+  targetVersion: Version = Version.DEVELOPMENT,
 ) {
   FieldWithTooltip(
     modifier = modifier,
@@ -48,6 +52,8 @@ fun BinaryOpNodeFields(
       currentValue = binaryNode.operation,
       values = ALL_BINARY_OPS,
       displayName = { stringResource(it.displayStringRId()) },
+      getItemVersion = { it.calculateMinimumRequiredVersion() },
+      maxVersion = targetVersion,
       onSelected = { op ->
         onUpdate(NodeData.Behavior(binaryNode.safeCopy(operation = op)))
         onDropdownEditComplete()

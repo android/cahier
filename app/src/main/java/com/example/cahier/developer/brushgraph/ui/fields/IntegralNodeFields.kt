@@ -22,6 +22,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.ink.brush.ExperimentalInkCustomBrushApi
+import androidx.ink.brush.Version
 import androidx.ink.brush.behavior.IntegralNode
 import com.example.cahier.R
 import com.example.cahier.developer.brushgraph.data.NodeData
@@ -31,6 +33,7 @@ import com.example.cahier.developer.brushgraph.data.getNumericLimits
 import com.example.cahier.developer.brushgraph.ui.EnumDropdown
 import com.example.cahier.developer.brushgraph.ui.NumericField
 
+@OptIn(ExperimentalInkCustomBrushApi::class)
 @Composable
 fun IntegralNodeFields(
   integralNode: IntegralNode,
@@ -38,6 +41,7 @@ fun IntegralNodeFields(
   onFieldEditComplete: () -> Unit,
   onDropdownEditComplete: () -> Unit,
   modifier: Modifier = Modifier,
+  targetVersion: Version = Version.DEVELOPMENT,
 ) {
   val limits = integralNode.integrateOver.getNumericLimits(ProgressDomainContext.INTEGRAL)
   Column(modifier = modifier) {
@@ -48,6 +52,8 @@ fun IntegralNodeFields(
         values = ALL_PROGRESS_DOMAINS,
         modifier = Modifier.weight(1f),
         displayName = { stringResource(it.displayStringRId()) },
+        getItemVersion = { it.calculateMinimumRequiredVersion() },
+        maxVersion = targetVersion,
         onSelected = { domain ->
           val newLimits = domain.getNumericLimits(ProgressDomainContext.INTEGRAL)
           val clampedStart =
@@ -92,6 +98,8 @@ fun IntegralNodeFields(
         values = ALL_OUT_OF_RANGE,
         modifier = Modifier.weight(1f),
         displayName = { stringResource(it.displayStringRId()) },
+        getItemVersion = { it.calculateMinimumRequiredVersion() },
+        maxVersion = targetVersion,
         onSelected = { oor ->
           onUpdate(NodeData.Behavior(integralNode.safeCopy(integralOutOfRangeBehavior = oor)))
         },

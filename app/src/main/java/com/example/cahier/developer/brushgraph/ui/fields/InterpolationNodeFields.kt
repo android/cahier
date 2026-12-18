@@ -19,6 +19,8 @@ package com.example.cahier.developer.brushgraph.ui.fields
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.ink.brush.ExperimentalInkCustomBrushApi
+import androidx.ink.brush.Version
 import androidx.ink.brush.behavior.InterpolationNode
 import com.example.cahier.R
 import com.example.cahier.developer.brushgraph.data.NodeData
@@ -27,11 +29,13 @@ import com.example.cahier.developer.brushgraph.ui.EnumDropdown
 import com.example.cahier.developer.brushgraph.ui.FieldWithTooltip
 import com.example.cahier.developer.brushgraph.ui.getTooltip
 
+@OptIn(ExperimentalInkCustomBrushApi::class)
 @Composable
 fun InterpolationNodeFields(
   interpNode: InterpolationNode,
   onUpdate: (NodeData) -> Unit,
   modifier: Modifier = Modifier,
+  targetVersion: Version = Version.DEVELOPMENT,
 ) {
   FieldWithTooltip(
     modifier = modifier,
@@ -47,6 +51,8 @@ fun InterpolationNodeFields(
       currentValue = interpNode.interpolation,
       values = ALL_INTERPOLATIONS,
       displayName = { stringResource(it.displayStringRId()) },
+      getItemVersion = { it.calculateMinimumRequiredVersion() },
+      maxVersion = targetVersion,
       onSelected = { interp ->
         onUpdate(NodeData.Behavior(interpNode.safeCopy(interpolation = interp)))
       },

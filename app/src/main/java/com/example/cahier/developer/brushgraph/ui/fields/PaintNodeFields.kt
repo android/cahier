@@ -21,7 +21,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.ink.brush.ExperimentalInkCustomBrushApi
 import androidx.ink.brush.SelfOverlap
+import androidx.ink.brush.Version
 import com.example.cahier.R
 import com.example.cahier.developer.brushgraph.data.NodeData
 import com.example.cahier.developer.brushgraph.data.displayStringRId
@@ -29,12 +31,14 @@ import com.example.cahier.developer.brushgraph.ui.EnumDropdown
 import com.example.cahier.developer.brushgraph.ui.FieldWithTooltip
 import com.example.cahier.developer.brushgraph.ui.getTooltip
 
+@OptIn(ExperimentalInkCustomBrushApi::class)
 @Composable
 fun PaintNodeFields(
   data: NodeData.Paint,
   onUpdate: (NodeData) -> Unit,
   onDropdownEditComplete: () -> Unit,
   modifier: Modifier = Modifier,
+  targetVersion: Version = Version.DEVELOPMENT,
 ) {
   val paint = data.paint
   FieldWithTooltip(
@@ -51,6 +55,8 @@ fun PaintNodeFields(
       currentValue = paint.selfOverlap,
       values = listOf(SelfOverlap.ANY, SelfOverlap.ACCUMULATE, SelfOverlap.DISCARD),
       displayName = { stringResource(it.displayStringRId()) },
+      getItemVersion = { it.calculateMinimumRequiredVersion() },
+      maxVersion = targetVersion,
       onSelected = { so ->
         onUpdate(
           NodeData.Paint(
