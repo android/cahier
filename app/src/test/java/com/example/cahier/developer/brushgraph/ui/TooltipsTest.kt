@@ -42,7 +42,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
-/** Verifies that all supported brush graph values map to distinct tooltip resources. */
+/**
+ * Verifies that all supported brush graph values map to distinct, non-fallback tooltip resources.
+ */
 @RunWith(RobolectricTestRunner::class)
 class TooltipsTest {
 
@@ -56,17 +58,29 @@ class TooltipsTest {
         it.get(null) as T
       }
 
-  private inline fun <reified T : Any> assertAllTooltipsUnique(noinline getTooltip: (T) -> Int) =
-    assertAllTooltipsUnique(allStaticInstances<T>(), getTooltip)
+  private inline fun <reified T : Any> assertAllTooltipsUniqueAndNonFallback(
+    fallbackTooltip: Int,
+    noinline getTooltip: (T) -> Int,
+  ) {
+    assertAllTooltipsUniqueAndNonFallback(allStaticInstances<T>(), fallbackTooltip, getTooltip)
+  }
 
-  private fun <T> assertAllTooltipsUnique(values: List<T>, getTooltip: (T) -> Int) {
+  private fun <T> assertAllTooltipsUniqueAndNonFallback(
+    values: List<T>,
+    fallbackTooltip: Int,
+    getTooltip: (T) -> Int,
+  ) {
     assertThat(values).isNotEmpty()
-    val duplicates = values.groupBy(getTooltip).filterValues { it.size > 1 }
+    val valuesByTooltip = values.groupBy(getTooltip)
+    assertWithMessage("Values mapped to fallback tooltip")
+      .that(valuesByTooltip[fallbackTooltip].orEmpty())
+      .isEmpty()
+    val duplicates = valuesByTooltip.filterValues { it.size > 1 }
     assertWithMessage("Duplicate tooltips found").that(duplicates).isEmpty()
   }
 
   @Test
-  fun nodeDataTooltips_checked_areUnique() {
+  fun nodeDataTooltips_checked_areUniqueAndNonFallback() {
     val nodes =
       listOf(
         NodeData.Tip(),
@@ -76,69 +90,138 @@ class TooltipsTest {
         NodeData.Coat(),
         NodeData.Family(),
       ) + BehaviorNodeDefaults.DEFAULT_BEHAVIOR_NODES.values.map { NodeData.Behavior(it.value) }
-    assertAllTooltipsUnique(nodes, NodeData::getTooltip)
+    assertAllTooltipsUniqueAndNonFallback(nodes, R.string.bg_node_unknown, NodeData::getTooltip)
   }
 
-  @Test fun sourceEnumsTooltips_checked_areUnique() = assertAllTooltipsUnique(Source::getTooltip)
-
-  @Test fun targetEnumsTooltips_checked_areUnique() = assertAllTooltipsUnique(Target::getTooltip)
-
-  @Test fun wrapEnumsTooltips_checked_areUnique() = assertAllTooltipsUnique(Wrap::getTooltip)
+  @Test
+  fun sourceEnumsTooltips_checked_areUniqueAndNonFallback() {
+    assertAllTooltipsUniqueAndNonFallback(
+      R.string.bg_tooltip_source_unspecified,
+      Source::getTooltip,
+    )
+  }
 
   @Test
-  fun sizeUnitEnumsTooltips_checked_areUnique() = assertAllTooltipsUnique(SizeUnit::getTooltip)
-
-  @Test fun originEnumsTooltips_checked_areUnique() = assertAllTooltipsUnique(Origin::getTooltip)
+  fun targetEnumsTooltips_checked_areUniqueAndNonFallback() {
+    assertAllTooltipsUniqueAndNonFallback(
+      R.string.bg_tooltip_target_unspecified,
+      Target::getTooltip,
+    )
+  }
 
   @Test
-  fun mappingEnumsTooltips_checked_areUnique() =
-    assertAllTooltipsUnique(listOf(TilingTexture::class, StampingTexture::class)) {
+  fun wrapEnumsTooltips_checked_areUniqueAndNonFallback() {
+    assertAllTooltipsUniqueAndNonFallback(R.string.bg_tooltip_wrap_unspecified, Wrap::getTooltip)
+  }
+
+  @Test
+  fun sizeUnitEnumsTooltips_checked_areUniqueAndNonFallback() {
+    assertAllTooltipsUniqueAndNonFallback(
+      R.string.bg_tooltip_size_unit_default,
+      SizeUnit::getTooltip,
+    )
+  }
+
+  @Test
+  fun originEnumsTooltips_checked_areUniqueAndNonFallback() {
+    assertAllTooltipsUniqueAndNonFallback(R.string.bg_tooltip_origin_default, Origin::getTooltip)
+  }
+
+  @Test
+  fun mappingEnumsTooltips_checked_areUniqueAndNonFallback() {
+    assertAllTooltipsUniqueAndNonFallback(
+      listOf(TilingTexture::class, StampingTexture::class),
+      R.string.bg_tooltip_mapping_default,
+    ) {
       it.getTooltip()
     }
+  }
 
   @Test
-  fun blendModeEnumsTooltips_checked_areUnique() = assertAllTooltipsUnique(BlendMode::getTooltip)
+  fun blendModeEnumsTooltips_checked_areUniqueAndNonFallback() {
+    assertAllTooltipsUniqueAndNonFallback(
+      R.string.bg_tooltip_blend_mode_default,
+      BlendMode::getTooltip,
+    )
+  }
 
   @Test
-  fun selfOverlapEnumsTooltips_checked_areUnique() =
-    assertAllTooltipsUnique(SelfOverlap::getTooltip)
+  fun selfOverlapEnumsTooltips_checked_areUniqueAndNonFallback() {
+    assertAllTooltipsUniqueAndNonFallback(
+      R.string.bg_tooltip_self_overlap_default,
+      SelfOverlap::getTooltip,
+    )
+  }
 
   @Test
-  fun polarTargetEnumsTooltips_checked_areUnique() =
-    assertAllTooltipsUnique(PolarTarget::getTooltip)
+  fun polarTargetEnumsTooltips_checked_areUniqueAndNonFallback() {
+    assertAllTooltipsUniqueAndNonFallback(
+      R.string.bg_tooltip_polar_target_unspecified,
+      PolarTarget::getTooltip,
+    )
+  }
 
   @Test
-  fun outOfRangeEnumsTooltips_checked_areUnique() = assertAllTooltipsUnique(OutOfRange::getTooltip)
+  fun outOfRangeEnumsTooltips_checked_areUniqueAndNonFallback() {
+    assertAllTooltipsUniqueAndNonFallback(
+      R.string.bg_tooltip_out_of_range_unspecified,
+      OutOfRange::getTooltip,
+    )
+  }
 
   @Test
-  fun binaryOpEnumsTooltips_checked_areUnique() = assertAllTooltipsUnique(BinaryOp::getTooltip)
+  fun binaryOpEnumsTooltips_checked_areUniqueAndNonFallback() {
+    assertAllTooltipsUniqueAndNonFallback(
+      R.string.bg_tooltip_binary_op_default,
+      BinaryOp::getTooltip,
+    )
+  }
 
   @Test
-  fun progressDomainEnumsTooltips_checked_areUnique() =
-    assertAllTooltipsUnique(ProgressDomain::getTooltip)
+  fun progressDomainEnumsTooltips_checked_areUniqueAndNonFallback() {
+    assertAllTooltipsUniqueAndNonFallback(
+      R.string.bg_tooltip_progress_domain_default,
+      ProgressDomain::getTooltip,
+    )
+  }
 
   @Test
-  fun interpolationEnumsTooltips_checked_areUnique() =
-    assertAllTooltipsUnique(Interpolation::getTooltip)
+  fun interpolationEnumsTooltips_checked_areUniqueAndNonFallback() {
+    assertAllTooltipsUniqueAndNonFallback(
+      R.string.bg_tooltip_interpolation_default,
+      Interpolation::getTooltip,
+    )
+  }
 
   @Test
-  fun predefinedEasingFunctionEnumsTooltips_checked_areUnique() =
-    assertAllTooltipsUnique(Predefined::getTooltip)
+  fun predefinedEasingFunctionEnumsTooltips_checked_areUniqueAndNonFallback() {
+    // EasingFunction.Predefined tooltips use the bg_tooltip_easing_* prefix in Tooltips.kt.
+    assertAllTooltipsUniqueAndNonFallback(
+      R.string.bg_tooltip_easing_default,
+      Predefined::getTooltip,
+    )
+  }
 
   @Test
-  fun stepPositionEnumsTooltips_checked_areUnique() =
-    assertAllTooltipsUnique(StepPosition::getTooltip)
+  fun stepPositionEnumsTooltips_checked_areUniqueAndNonFallback() {
+    assertAllTooltipsUniqueAndNonFallback(
+      R.string.bg_tooltip_step_position_default,
+      StepPosition::getTooltip,
+    )
+  }
 
   @Test
-  fun inputModelTooltips_checked_areUnique() =
-    assertAllTooltipsUnique(
+  fun inputModelTooltips_checked_areUniqueAndNonFallback() {
+    assertAllTooltipsUniqueAndNonFallback(
       listOf(R.string.bg_model_sliding_window, R.string.bg_model_passthrough),
+      R.string.bg_tooltip_model_default,
       ::getInputModelTooltip,
     )
+  }
 
   @Test
-  fun colorFunctionTooltips_checked_areUnique() =
-    assertAllTooltipsUnique(
+  fun colorFunctionTooltips_checked_areUniqueAndNonFallback() {
+    assertAllTooltipsUniqueAndNonFallback(
       listOf(
         R.string.bg_target_opacity_multiplier,
         R.string.bg_replace_color,
@@ -146,6 +229,8 @@ class TooltipsTest {
         R.string.bg_target_hue_offset,
         R.string.bg_target_lightness_offset,
       ),
+      R.string.bg_tooltip_color_func_default,
       ::getColorFunctionTooltip,
     )
+  }
 }
