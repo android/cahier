@@ -63,7 +63,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -95,7 +94,6 @@ constructor(
   /** The brushes that ship with the app. Empty until they have been decoded. */
   val presetBrushes: StateFlow<List<CustomBrush>> =
     flow { emit(brushRegistry.getPresets()) }
-      .flowOn(ioDispatcher)
       .stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),

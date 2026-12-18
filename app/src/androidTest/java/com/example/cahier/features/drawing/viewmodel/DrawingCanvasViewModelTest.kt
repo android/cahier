@@ -113,7 +113,7 @@ class DrawingCanvasViewModelTest {
       fileHelper,
       imageLoader,
       customBrushDao,
-      BrushRegistry(context, customBrushDao, textureStore),
+      BrushRegistry(context, customBrushDao, textureStore, ioDispatcher = testDispatcher),
       textureStore,
       ioDispatcher = testDispatcher,
       defaultDispatcher = defaultDispatcher,

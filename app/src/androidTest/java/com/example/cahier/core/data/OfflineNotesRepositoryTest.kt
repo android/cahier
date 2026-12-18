@@ -48,7 +48,8 @@ class OfflineNotesRepositoryTest {
     Dispatchers.setMain(testDispatcher)
     val context = ApplicationProvider.getApplicationContext<Context>()
     textureStore = CahierTextureBitmapStore(context)
-    brushRegistry = BrushRegistry(context, customBrushDao, textureStore)
+    brushRegistry =
+      BrushRegistry(context, customBrushDao, textureStore, ioDispatcher = testDispatcher)
     repository = OfflineNotesRepository(noteDao, brushRegistry)
   }
 

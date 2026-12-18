@@ -25,13 +25,17 @@ import androidx.ink.brush.BrushFamily
 import androidx.ink.brush.Version
 import androidx.ink.storage.decode
 import com.example.cahier.R
+import com.example.cahier.core.di.IoDispatcher
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.ByteArrayInputStream
 import java.io.InputStream
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 
 /**
  * Provides the presets and the user brushes.
@@ -41,7 +45,8 @@ import kotlinx.coroutines.flow.map
  * Ink provides are not included.
  *
  * This is the one place that decodes presets and user brushes, so every screen uses the same
- * [BrushFamily] objects.
+ * [BrushFamily] objects. It always decodes on the IO dispatcher, so every member can be used on the
+ * main thread.
  */
 @Singleton
 class BrushRegistry
@@ -50,6 +55,7 @@ constructor(
   @param:ApplicationContext private val context: Context,
   private val customBrushDao: CustomBrushDao,
   private val textureStore: CahierTextureBitmapStore,
+  @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
 ) {
   /** A decoded user brush, with the database row that it was decoded from. */
   private data class DecodedUserBrush(val entity: CustomBrushEntity, val brush: CustomBrush)
@@ -104,19 +110,36 @@ constructor(
     )
   }
 
-  /** Returns the brushes that ship with the app. The first call decodes them. */
-  fun getPresets(): List<CustomBrush> = decodedPresets
+  /**
+   * Returns the brushes that ship with the app.
+   *
+   * The first call decodes them. They are decoded on the IO dispatcher, so this can be called on
+   * the main thread.
+   */
+  suspend fun getPresets(): List<CustomBrush> = withContext(ioDispatcher) { decodedPresets }
 
   /**
    * The presets, followed by the user brushes. Emits again when a user brush is added, changed or
    * deleted.
+   *
+   * The brushes are decoded on the IO dispatcher, so this flow can be collected on the main thread.
    */
   val customBrushes: Flow<List<CustomBrush>>
-    get() = customBrushDao.getAllCustomBrushes().map { getPresets() + decodeUserBrushes(it) }
+    get() =
+      customBrushDao
+        .getAllCustomBrushes()
+        .map { decodedPresets + decodeUserBrushes(it) }
+        .flowOn(ioDispatcher)
 
-  /** Returns the user brush with this ID, or null if there is none or it cannot be decoded. */
+  /**
+   * Returns the user brush with this ID, or null if there is none or it cannot be decoded.
+   *
+   * The brush is decoded on the IO dispatcher, so this can be called on the main thread.
+   */
   suspend fun getUserBrush(id: String): CustomBrush? =
-    customBrushDao.getCustomBrushById(id)?.let { getOrDecodeUserBrush(it) }
+    withContext(ioDispatcher) {
+      customBrushDao.getCustomBrushById(id)?.let { getOrDecodeUserBrush(it) }
+    }
 
   /** Decodes [entities], reusing the brushes whose rows have not changed since the last call. */
   @Synchronized

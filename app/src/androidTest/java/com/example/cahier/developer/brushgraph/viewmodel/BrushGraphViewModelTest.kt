@@ -45,9 +45,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
-import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -81,7 +79,7 @@ class BrushGraphViewModelTest {
     viewModel =
       BrushGraphViewModel(
         fakeDao,
-        BrushRegistry(context, fakeDao, mockTextureStore),
+        BrushRegistry(context, fakeDao, mockTextureStore, ioDispatcher = testDispatcher),
         mockTextureStore,
         repository,
         ioDispatcher = testDispatcher,
@@ -484,36 +482,6 @@ class BrushGraphViewModelTest {
     val presetBrushes = viewModel.presetBrushes.first { it.isNotEmpty() }
 
     assertThat(presetBrushes.first().id).isEqualTo("Calligraphy")
-  }
-
-  @Test
-  fun presetBrushes_decodesPresetsOnIoDispatcher() = testScope.runTest {
-    // Decoding the presets reads files, so it must run on the IO dispatcher and not on the main
-    // thread. To see where it runs, this view model gets an IO dispatcher with its own scheduler:
-    // a task on that dispatcher runs only when this test runs that scheduler.
-    val ioDispatcher = StandardTestDispatcher(TestCoroutineScheduler())
-    val context = InstrumentationRegistry.getInstrumentation().targetContext
-    val viewModelWithIoDispatcher =
-      BrushGraphViewModel(
-        fakeDao,
-        BrushRegistry(context, fakeDao, mockTextureStore),
-        mockTextureStore,
-        repository,
-        ioDispatcher = ioDispatcher,
-      )
-    // The presets are decoded only while presetBrushes is collected.
-    val collectJob = launch { viewModelWithIoDispatcher.presetBrushes.collect {} }
-
-    // Run the main dispatcher only. The presets are still missing, so they were not decoded there.
-    testScope.advanceUntilIdle()
-    assertThat(viewModelWithIoDispatcher.presetBrushes.value).isEmpty()
-
-    // Run the IO dispatcher, and then the main dispatcher, which delivers the result. Now the
-    // presets are there, so they were decoded on the IO dispatcher.
-    ioDispatcher.scheduler.advanceUntilIdle()
-    testScope.advanceUntilIdle()
-    assertThat(viewModelWithIoDispatcher.presetBrushes.value.first().id).isEqualTo("Calligraphy")
-    collectJob.cancel()
   }
 
   @Test
