@@ -21,6 +21,7 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Matrix
+import android.graphics.RectF
 import android.net.Uri
 import android.util.Log
 import android.view.DragAndDropPermissions
@@ -39,6 +40,9 @@ import androidx.ink.brush.compose.composeColor
 import androidx.ink.brush.compose.copyWithComposeColor
 import androidx.ink.brush.compose.createWithComposeColor
 import androidx.ink.geometry.AffineTransform
+import androidx.ink.geometry.BoxAccumulator
+import androidx.ink.geometry.ImmutableBox
+import androidx.ink.geometry.ImmutableVec
 import androidx.ink.geometry.Intersection.intersects
 import androidx.ink.rendering.android.canvas.CanvasStrokeRenderer
 import androidx.ink.storage.encode
@@ -86,10 +90,48 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
-// TODO(b/562033248): Replace EraserMode with a unified ActiveTool (brush, erasers, select) so
-// switching tools resets the previous mode automatically.
+private data class Document(
+  val strokes: List<CahierStroke> = emptyList(),
+  val selectedIndices: Set<Int> = emptySet(),
+)
+
+/** An edit operation to the document. */
+private sealed interface DocumentEdit {
+  class Add(val strokes: List<CahierStroke>) : DocumentEdit
+
+  sealed interface Erase : DocumentEdit {
+    val mask: Stroke
+  }
+
+  class PartialErase(override val mask: Stroke) : Erase
+
+  class WholeStrokeErase(override val mask: Stroke) : Erase
+
+  sealed interface Select : DocumentEdit {
+    class Point(val hitBox: ImmutableBox) : Select
+
+    class Area(val bounds: ImmutableBox) : Select
+
+    data object Clear : Select
+  }
+
+  data object Clear : DocumentEdit
+}
+
+data class RenderedDocument(
+  val strokes: List<Stroke> = emptyList(),
+  val selectedBounds: RectF? = null,
+)
+
+sealed interface ActiveTool {
+  data object Brush : ActiveTool
+
+  data class Eraser(val mode: EraserMode) : ActiveTool
+
+  data object Select : ActiveTool
+}
+
 enum class EraserMode {
-  OFF,
   PARTIAL_STROKE,
   WHOLE_STROKE,
 }
@@ -156,8 +198,8 @@ constructor(
   /** The ID of the selected brush if it is a preset or a user brush. Null for a stock brush. */
   private var selectedCustomBrushId: String? = null
 
-  private val _eraserMode = MutableStateFlow(EraserMode.OFF)
-  val eraserMode: StateFlow<EraserMode> = _eraserMode.asStateFlow()
+  private val _activeTool = MutableStateFlow<ActiveTool>(ActiveTool.Brush)
+  val activeTool: StateFlow<ActiveTool> = _activeTool.asStateFlow()
 
   private var eraserSize = DEFAULT_ERASER_SIZE
   // TODO(b/562033248): Take the mask color from the theme's canvas background instead of assuming.
@@ -165,13 +207,13 @@ constructor(
   private val eraserBrushFamily = BrushFamily()
 
   /** History of document snapshots, with the latest document on top (`last()`). */
-  private val documentStack = ArrayDeque(listOf(emptyList<CahierStroke>()))
+  private val documentStack = ArrayDeque(listOf(Document()))
 
   /** Pending document edits. */
   private val pendingEdits = ArrayDeque<DocumentEdit>()
 
   /** Redo stack of documents and edits. */
-  private val redoDocuments = ArrayDeque<List<CahierStroke>>()
+  private val redoDocuments = ArrayDeque<Document>()
   private val redoEdits = ArrayDeque<DocumentEdit>()
 
   /** Wakes the worker coroutine started to handle pending edits. */
@@ -183,7 +225,7 @@ constructor(
   private val latestSaveRequestId = AtomicLong(0L)
 
   /** The render state: the current document with the queued edits temporarily drawn on top. */
-  var renderedStrokes: List<Stroke> by mutableStateOf(emptyList())
+  var renderedDocument: RenderedDocument by mutableStateOf(RenderedDocument())
     private set
 
   private val _canUndo = MutableStateFlow(false)
@@ -224,7 +266,7 @@ constructor(
     redoDocuments.clear()
     redoEdits.clear()
     documentStack.clear()
-    documentStack.addLast(initialStrokes)
+    documentStack.addLast(Document(initialStrokes))
     updateDocumentState(shouldSave = false)
   }
 
@@ -281,39 +323,39 @@ constructor(
     while (pendingEdits.isNotEmpty()) {
       val edit = pendingEdits.first()
       val document = documentStack.last()
-      var isChanged = true
-      val result =
-        when (edit) {
-          is DocumentEdit.Add -> document + edit.strokes
-          // Too slow for the UI thread.
-          is DocumentEdit.PartialErase -> {
-            val erased = withContext(defaultDispatcher) { erasePartial(document, edit.mask) }
-            isChanged = erased !== document
-            erased
-          }
-          is DocumentEdit.WholeStrokeErase -> {
-            val erased = withContext(defaultDispatcher) { eraseWholeStrokes(document, edit.mask) }
-            isChanged = erased !== document
-            erased
-          }
-          DocumentEdit.Clear -> emptyList()
-        }
+      val result = applyEdit(document, edit)
       // Undo may have removed the edit while it was being applied. Then drop its result.
       if (pendingEdits.firstOrNull() !== edit) continue
       pendingEdits.removeFirst()
       // An edit that changed nothing doesn't get a document, so it can't be undone.
-      if (isChanged) documentStack.addLast(result)
+      if (result != document) documentStack.addLast(result)
       updateDocumentState()
     }
   }
 
+  private suspend fun applyEdit(document: Document, edit: DocumentEdit): Document =
+    when (edit) {
+      is DocumentEdit.Add -> document.copy(strokes = document.strokes + edit.strokes)
+      // Too slow for the UI thread.
+      is DocumentEdit.Erase ->
+        Document(withContext(defaultDispatcher) { erase(document.strokes, edit) })
+      is DocumentEdit.Select -> document.copy(selectedIndices = select(document.strokes, edit))
+      DocumentEdit.Clear -> Document()
+    }
+
   /**
-   * Updates everything derived from the edit history: [renderedStrokes] and undo/redo state. Then
+   * Updates everything derived from the edit history: [renderedDocument] and undo/redo state. Then
    * wakes the worker if edits are pending, or else saves the document.
    */
   @UiThread
   private fun updateDocumentState(shouldSave: Boolean = true) {
-    renderedStrokes = computeRenderedStrokes()
+    val rendered = computeRenderedDocument()
+    val strokes = rendered.strokes.map(CahierStroke::stroke)
+    renderedDocument =
+      RenderedDocument(
+        strokes = strokes,
+        selectedBounds = computeUnionBounds(rendered.selectedIndices.map { strokes[it] }),
+      )
     _canUndo.value = documentStack.size > 1 || pendingEdits.isNotEmpty()
     _canRedo.value = redoDocuments.isNotEmpty() || redoEdits.isNotEmpty()
     when {
@@ -324,21 +366,26 @@ constructor(
     }
   }
 
-  /** Returns the current document with each pending edit drawn on top, in order. */
-  private fun computeRenderedStrokes(): List<Stroke> =
-    pendingEdits.fold(documentStack.last().map(CahierStroke::stroke)) { strokes, edit ->
+  /** Returns the current document with each pending edit applied on top, in order. */
+  private fun computeRenderedDocument(): Document =
+    pendingEdits.fold(documentStack.last()) { doc, edit ->
       when (edit) {
-        is DocumentEdit.Add -> strokes + edit.strokes.map(CahierStroke::stroke)
+        is DocumentEdit.Add -> doc.copy(strokes = doc.strokes + edit.strokes)
         // The mask is painted in the background color, so it looks like the finished erase.
-        is DocumentEdit.Erase -> strokes + edit.mask
-        DocumentEdit.Clear -> emptyList()
+        is DocumentEdit.Erase ->
+          doc.copy(strokes = doc.strokes + CahierStroke(edit.mask), selectedIndices = emptySet())
+        is DocumentEdit.Select ->
+          doc.copy(selectedIndices = select(doc.strokes, edit, isEraser = { it.isEraserStroke() }))
+        DocumentEdit.Clear -> Document()
       }
     }
 
-  /** Publishes [document] to [uiState] and saves it to the note. */
-  private fun saveDocument(document: List<CahierStroke>) {
-    _uiState.update { it.copy(strokes = document.map(CahierStroke::stroke)) }
-    saveStrokes(document)
+  /** Publishes [document]'s strokes to [uiState] and saves them when they changed. */
+  private fun saveDocument(document: Document) {
+    val strokes = document.strokes.map(CahierStroke::stroke)
+    if (strokes == _uiState.value.strokes) return
+    _uiState.update { it.copy(strokes = strokes) }
+    saveStrokes(document.strokes)
   }
 
   fun toggleFavorite() {
@@ -363,7 +410,7 @@ constructor(
   suspend fun createExportedBitmap(width: Int, height: Int): Uri? {
     if (width <= 0 || height <= 0) return null
     val backgroundImageUri = _uiState.value.note.imageUriList?.firstOrNull()
-    val strokes = renderedStrokes
+    val strokes = renderedDocument.strokes
 
     return withContext(ioDispatcher) {
       val backgroundBitmap =
@@ -463,7 +510,7 @@ constructor(
         // (if the mode is changed during handoff), and branching on the brush introduces a
         // different set of issues.
         val eraseEdit =
-          if (_eraserMode.value == EraserMode.WHOLE_STROKE) {
+          if (_activeTool.value == ActiveTool.Eraser(EraserMode.WHOLE_STROKE)) {
             DocumentEdit.WholeStrokeErase(stroke)
           } else {
             DocumentEdit.PartialErase(stroke)
@@ -498,7 +545,7 @@ constructor(
 
   /** Selects a stock brush. */
   fun changeBrush(brushFamily: BrushFamily) {
-    setEraserMode(EraserMode.OFF)
+    setActiveTool(ActiveTool.Brush)
     isBrushSelectedInSession = true
     selectedCustomBrushId = null
     _selectedBrush.update { currentBrush ->
@@ -549,7 +596,7 @@ constructor(
   }
 
   fun changeBrushSize(size: Float) {
-    if (_eraserMode.value != EraserMode.OFF) {
+    if (_activeTool.value is ActiveTool.Eraser) {
       eraserSize = size
       return
     }
@@ -557,8 +604,34 @@ constructor(
     _selectedBrush.update { currentBrush -> currentBrush.copy(size = size) }
   }
 
-  fun setEraserMode(mode: EraserMode) {
-    _eraserMode.value = mode
+  fun setActiveTool(tool: ActiveTool) {
+    _activeTool.value = tool
+    if (tool !is ActiveTool.Select) {
+      clearSelection()
+    }
+  }
+
+  /** Selects the topmost stroke intersecting a hit box around ([x], [y]). */
+  fun selectAt(x: Float, y: Float, hitRadius: Float) {
+    enqueueEdit(
+      DocumentEdit.Select.Point(
+        ImmutableBox.fromCenterAndDimensions(ImmutableVec(x, y), hitRadius * 2f, hitRadius * 2f)
+      )
+    )
+  }
+
+  /** Selects all strokes whose bounding box is fully enclosed by the rectangle. */
+  fun selectInRect(left: Float, top: Float, right: Float, bottom: Float) {
+    enqueueEdit(
+      DocumentEdit.Select.Area(
+        ImmutableBox.fromTwoPoints(ImmutableVec(left, top), ImmutableVec(right, bottom))
+      )
+    )
+  }
+
+  fun clearSelection() {
+    if (computeRenderedDocument().selectedIndices.isEmpty()) return
+    enqueueEdit(DocumentEdit.Select.Clear)
   }
 
   fun clearStrokes() {
@@ -587,7 +660,7 @@ constructor(
   }
 
   fun getCurrentBrush(): Brush {
-    if (_eraserMode.value == EraserMode.OFF) return _selectedBrush.value
+    if (_activeTool.value !is ActiveTool.Eraser) return _selectedBrush.value
     return Brush.createWithComposeColor(
       family = eraserBrushFamily,
       color = eraserMaskColor,
@@ -627,20 +700,39 @@ constructor(
   }
 }
 
-/** An edit operation to the document. */
-private sealed interface DocumentEdit {
-  class Add(val strokes: List<CahierStroke>) : DocumentEdit
-
-  sealed interface Erase : DocumentEdit {
-    val mask: Stroke
+private fun select(
+  strokes: List<CahierStroke>,
+  edit: DocumentEdit.Select,
+  isEraser: (Stroke) -> Boolean = { false },
+): Set<Int> =
+  when (edit) {
+    is DocumentEdit.Select.Point -> {
+      val hitIndex = strokes.indexOfLast {
+        !isEraser(it.stroke) && edit.hitBox.intersects(it.stroke.shape, AffineTransform.IDENTITY)
+      }
+      if (hitIndex >= 0) setOf(hitIndex) else emptySet()
+    }
+    is DocumentEdit.Select.Area ->
+      strokes.indices
+        .filter { i ->
+          val stroke = strokes[i].stroke
+          !isEraser(stroke) && stroke.shape.computeBoundingBox()?.let { it in edit.bounds } == true
+        }
+        .toSet()
+    DocumentEdit.Select.Clear -> emptySet()
   }
 
-  class PartialErase(override val mask: Stroke) : Erase
+private fun computeUnionBounds(strokes: List<Stroke>): RectF? =
+  BoxAccumulator()
+    .apply { strokes.forEach { add(it.shape) } }
+    .box
+    ?.let { RectF(it.xMin, it.yMin, it.xMax, it.yMax) }
 
-  class WholeStrokeErase(override val mask: Stroke) : Erase
-
-  data object Clear : DocumentEdit
-}
+private fun erase(strokes: List<CahierStroke>, edit: DocumentEdit.Erase): List<CahierStroke> =
+  when (edit) {
+    is DocumentEdit.PartialErase -> erasePartial(strokes, edit.mask)
+    is DocumentEdit.WholeStrokeErase -> eraseWholeStrokes(strokes, edit.mask)
+  }
 
 /**
  * Returns [strokes] with [mask] subtracted from every stroke it touches, with strokes that break
