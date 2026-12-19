@@ -654,6 +654,16 @@ constructor(
     }
   }
 
+  /**
+   * Stores the texture [textureId] under the name [newName] too, and makes every Texture Layer node
+   * that uses [textureId] use that copy instead, including disabled and unconnected nodes.
+   */
+  fun copyTextureAs(textureId: String, newName: String) {
+    if (repository.copyTextureAs(textureId, newName) == null) {
+      postDebug(DisplayText.Resource(R.string.bg_err_copy_texture_failed))
+    }
+  }
+
   /** Loads the user brush that [entity] holds into the graph. */
   fun loadFromPalette(entity: CustomBrushEntity) {
     viewModelScope.launch(ioDispatcher) {

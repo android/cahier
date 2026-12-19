@@ -17,6 +17,8 @@
 package com.example.cahier.developer.brushgraph.data
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Color
 import androidx.ink.brush.BrushFamily
 import androidx.ink.brush.BrushPaint
 import androidx.ink.brush.BrushPaint.ColorFunction.HueOffset
@@ -27,11 +29,16 @@ import androidx.ink.brush.Version
 import androidx.ink.brush.behavior.BinaryOpNode
 import androidx.ink.brush.behavior.SourceNode
 import androidx.ink.brush.behavior.TargetNode
+import androidx.ink.storage.decode
+import androidx.ink.storage.encode
 import androidx.test.core.app.ApplicationProvider
 import com.example.cahier.R
 import com.example.cahier.core.data.CahierTextureBitmapStore
+import com.example.cahier.core.data.TextureIds
 import com.example.cahier.developer.brushdesigner.data.FakeCustomBrushDao
 import com.google.common.truth.Truth.assertThat
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
 import kotlin.test.assertNotNull
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -399,5 +406,221 @@ class BrushGraphRepositoryTest {
         severity = ValidationSeverity.WARNING,
       )
     assertThat(repository.graphIssues.value).contains(expectedWarning)
+  }
+
+  @Test
+  fun copyTextureAs_textureUsedByLayers_storesCopyAndMakesEveryLayerUseIt() = testScope.runTest {
+    val pencilId = textureStore.builtInTextureId("pencil")
+    repository.loadBrushFamily(
+      BrushFamily(
+        paint =
+          BrushPaint(
+            textureLayers =
+              listOf(
+                TilingTexture(clientTextureId = pencilId, sizeX = 1f, sizeY = 4f),
+                TilingTexture(clientTextureId = pencilId, sizeX = 2f, sizeY = 4f),
+              )
+          )
+      )
+    )
+
+    val copyId = assertNotNull(repository.copyTextureAs(pencilId, "my-pencil"))
+
+    assertThat(TextureIds.withoutHash(copyId)).isEqualTo("my-pencil")
+    assertThat(assertNotNull(textureStore[copyId]).sameAs(assertNotNull(textureStore[pencilId])))
+      .isTrue()
+    assertThat(
+        repository.graph.value.nodes.mapNotNull {
+          (it.data as? NodeData.TextureLayer)?.layer?.clientTextureId
+        }
+      )
+      .isEqualTo(listOf(copyId, copyId))
+  }
+
+  @Test
+  fun copyTextureAs_oneOfTwoSameNamedTextures_clearsTextureNameConflict() = testScope.runTest {
+    val builtInPencilId = textureStore.builtInTextureId("pencil")
+    val otherPencilId =
+      textureStore.loadTexture(
+        "pencil",
+        Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.MAGENTA) },
+      )
+    repository.loadBrushFamily(
+      BrushFamily(
+        paint =
+          BrushPaint(
+            textureLayers =
+              listOf(
+                TilingTexture(clientTextureId = builtInPencilId, sizeX = 1f, sizeY = 4f),
+                TilingTexture(clientTextureId = otherPencilId, sizeX = 1f, sizeY = 4f),
+              )
+          )
+      )
+    )
+    val conflictMessage =
+      DisplayText.Resource(
+        R.string.bg_err_texture_name_conflict,
+        listOf("pencil", DisplayText.Resource(R.string.bg_copy_texture_as)),
+      )
+    assertThat(repository.graphIssues.value.map { it.displayMessage }).contains(conflictMessage)
+
+    val copyId = repository.copyTextureAs(otherPencilId, "my-pencil")
+
+    assertThat(repository.graphIssues.value.map { it.displayMessage })
+      .doesNotContain(conflictMessage)
+    assertThat(
+        BrushFamilyConverter.convert(repository.graph.value)
+          .coats[0]
+          .paintPreferences[0]
+          .textureLayers
+          .map { it.clientTextureId }
+      )
+      .isEqualTo(listOf(builtInPencilId, copyId))
+  }
+
+  @Test
+  fun copyTextureAs_oneOfTwoSameNamedTextures_encodedBrushKeepsBothTextures() = testScope.runTest {
+    val magenta =
+      Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.MAGENTA) }
+    val builtInPencilId = textureStore.builtInTextureId("pencil")
+    val otherPencilId = textureStore.loadTexture("pencil", magenta)
+    repository.loadBrushFamily(
+      BrushFamily(
+        paint =
+          BrushPaint(
+            textureLayers =
+              listOf(
+                TilingTexture(clientTextureId = builtInPencilId, sizeX = 1f, sizeY = 4f),
+                TilingTexture(clientTextureId = otherPencilId, sizeX = 1f, sizeY = 4f),
+              )
+          )
+      )
+    )
+
+    repository.copyTextureAs(otherPencilId, "my-pencil")
+
+    val encoded =
+      ByteArrayOutputStream()
+        .also { BrushFamilyConverter.convert(repository.graph.value).encode(it, textureStore) }
+        .toByteArray()
+    val receiverStore =
+      CahierTextureBitmapStore(ApplicationProvider.getApplicationContext<Context>())
+    val decoded =
+      ByteArrayInputStream(encoded).use {
+        BrushFamily.decode(it, Version.DEVELOPMENT, receiverStore.decodeCallback)
+      }
+    val decodedTextureIds =
+      decoded.coats[0].paintPreferences[0].textureLayers.map { it.clientTextureId }
+    assertThat(decodedTextureIds.map(TextureIds::withoutHash))
+      .isEqualTo(listOf("pencil", "my-pencil"))
+    assertThat(
+        assertNotNull(receiverStore[decodedTextureIds[0]])
+          .sameAs(assertNotNull(textureStore[builtInPencilId]))
+      )
+      .isTrue()
+    assertThat(assertNotNull(receiverStore[decodedTextureIds[1]]).sameAs(magenta)).isTrue()
+  }
+
+  @Test
+  fun copyTextureAs_disabledLayerUsesTexture_makesLayerUseCopy() = testScope.runTest {
+    val pencilId = textureStore.builtInTextureId("pencil")
+    repository.loadBrushFamily(
+      BrushFamily(
+        paint =
+          BrushPaint(
+            textureLayers =
+              listOf(TilingTexture(clientTextureId = pencilId, sizeX = 1f, sizeY = 4f))
+          )
+      )
+    )
+    val layerNodeId = repository.graph.value.nodes.single { it.data is NodeData.TextureLayer }.id
+    repository.setNodeDisabled(layerNodeId, true)
+
+    val copyId = repository.copyTextureAs(pencilId, "my-pencil")
+
+    val layerNode = repository.graph.value.nodes.single { it.id == layerNodeId }
+    assertThat((layerNode.data as NodeData.TextureLayer).layer.clientTextureId).isEqualTo(copyId)
+  }
+
+  @Test
+  fun copyTextureAs_unconnectedLayerUsesTexture_makesLayerUseCopy() = testScope.runTest {
+    val pencilId = textureStore.builtInTextureId("pencil")
+    val layerNodeId =
+      repository.addNode(
+        NodeData.TextureLayer(TilingTexture(clientTextureId = pencilId, sizeX = 1f, sizeY = 4f))
+      )
+
+    val copyId = repository.copyTextureAs(pencilId, "my-pencil")
+
+    val layerNode = repository.graph.value.nodes.single { it.id == layerNodeId }
+    assertThat((layerNode.data as NodeData.TextureLayer).layer.clientTextureId).isEqualTo(copyId)
+  }
+
+  @Test
+  fun copyTextureAs_sameTextureAlreadyStoredUnderNewName_returnsExistingIdAndAddsNoTexture() =
+    testScope.runTest {
+      val pencilId = textureStore.builtInTextureId("pencil")
+      val existingId = textureStore.loadTexture("my-pencil", assertNotNull(textureStore[pencilId]))
+      val textureIdsBefore = textureStore.getAllIds()
+
+      val copyId = repository.copyTextureAs(pencilId, "my-pencil")
+
+      assertThat(copyId).isEqualTo(existingId)
+      assertThat(textureStore.getAllIds()).isEqualTo(textureIdsBefore)
+    }
+
+  @Test
+  fun copyTextureAs_newNameIsCurrentName_returnsSameIdAndAddsNoTexture() = testScope.runTest {
+    val pencilId = textureStore.builtInTextureId("pencil")
+    val textureIdsBefore = textureStore.getAllIds()
+
+    val copyId = repository.copyTextureAs(pencilId, "pencil")
+
+    assertThat(copyId).isEqualTo(pencilId)
+    assertThat(textureStore.getAllIds()).isEqualTo(textureIdsBefore)
+  }
+
+  @Test
+  fun copyTextureAs_newNameContainsReservedMarker_returnsNull() = testScope.runTest {
+    val pencilId = textureStore.builtInTextureId("pencil")
+
+    assertThat(repository.copyTextureAs(pencilId, "my-pencil__CAHIER_TUID__0123456789abcdef"))
+      .isNull()
+  }
+
+  @Test
+  fun copyTextureAs_noTextureWithThatId_returnsNull() = testScope.runTest {
+    assertThat(repository.copyTextureAs("unknown__CAHIER_TUID__0123456789abcdef", "my-pencil"))
+      .isNull()
+  }
+
+  @Test
+  fun copyTextureAs_blankNewName_returnsNull() = testScope.runTest {
+    val pencilId = textureStore.builtInTextureId("pencil")
+
+    assertThat(repository.copyTextureAs(pencilId, " ")).isNull()
+  }
+
+  @Test
+  fun copyTextureAs_layerUsesAnotherTexture_leavesLayerUnchanged() = testScope.runTest {
+    val pencilId = textureStore.builtInTextureId("pencil")
+    val heartId = textureStore.builtInTextureId("emoji-heart")
+    repository.loadBrushFamily(
+      BrushFamily(
+        paint =
+          BrushPaint(
+            textureLayers = listOf(TilingTexture(clientTextureId = heartId, sizeX = 1f, sizeY = 4f))
+          )
+      )
+    )
+
+    repository.copyTextureAs(pencilId, "my-pencil")
+
+    assertThat(
+        repository.graph.value.nodes.mapNotNull {
+          (it.data as? NodeData.TextureLayer)?.layer?.clientTextureId
+        }
+      )
+      .isEqualTo(listOf(heartId))
   }
 }

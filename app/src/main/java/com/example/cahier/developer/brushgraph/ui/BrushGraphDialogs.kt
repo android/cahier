@@ -42,10 +42,14 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.example.cahier.R
 
+/** Asks for the ID to store a texture under. Shows [notice] under the ID, if it is not null. */
 @Composable
 fun NameTextureDialog(
   show: Boolean,
+  title: String,
   textureNameInput: String,
+  notice: String?,
+  confirmEnabled: Boolean,
   onTextureNameInputChange: (String) -> Unit,
   onConfirm: () -> Unit,
   onDismiss: () -> Unit,
@@ -55,7 +59,7 @@ fun NameTextureDialog(
     AlertDialog(
       modifier = modifier,
       onDismissRequest = onDismiss,
-      title = { Text(stringResource(R.string.bg_name_texture)) },
+      title = { Text(title) },
       text = {
         // TODO(b/573149579)
         @Suppress("DEPRECATION")
@@ -63,11 +67,16 @@ fun NameTextureDialog(
           value = textureNameInput,
           onValueChange = onTextureNameInputChange,
           label = { Text(stringResource(R.string.bg_texture_id)) },
+          supportingText = notice?.let { { Text(it) } },
           singleLine = true,
           modifier = Modifier.fillMaxWidth(),
         )
       },
-      confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(R.string.bg_ok)) } },
+      confirmButton = {
+        TextButton(onClick = onConfirm, enabled = confirmEnabled) {
+          Text(stringResource(R.string.bg_ok))
+        }
+      },
       dismissButton = {
         TextButton(onClick = onDismiss) { Text(stringResource(R.string.bg_cancel)) }
       },

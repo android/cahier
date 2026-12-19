@@ -129,6 +129,12 @@
 
     <!-- Brush Graph -->
     <string name="bg_name_texture">Name Texture</string>
+    <string name="bg_copy_texture_as">Copy Texture As…</string>
+    <string name="bg_copy_texture_as_title">Copy Texture As</string>
+    <string name="bg_notice_texture_name_in_use">A texture with the ID \"%1$s\" already exists. If the new texture has a different image, both are kept.</string>
+    <string name="bg_notice_copy_texture_id_in_use">A texture with the ID \"%1$s\" already exists. If the copy has a different image, both are kept.</string>
+    <string name="bg_notice_copy_needs_new_name">The copy needs an ID other than \"%1$s\".</string>
+    <string name="bg_notice_texture_id_reserved">A texture ID cannot contain \"%1$s\".</string>
     <string name="bg_texture_id">Texture ID</string>
     <string name="bg_save">Save</string>
     <string name="bg_save_to_cahier">Save to Cahier</string>
@@ -315,6 +321,7 @@
     <string name="bg_warn_texture_not_loaded">The texture \"%1$s\" is not loaded. Select or upload a texture for this Texture Layer.</string>
     <string name="bg_warn_texture_layer_no_texture">This Texture Layer has no texture. Select or upload one.</string>
     <string name="bg_err_load_texture_failed_with_msg">Failed to load texture: %1$s</string>
+    <string name="bg_err_copy_texture_failed">Failed to copy texture.</string>
     <string name="bg_msg_brush_exported_success">Brush exported successfully</string>
     <string name="bg_err_export_brush_failed_with_msg">Failed to export brush: %1$s</string>
     <string name="bg_msg_graph_cleared">Graph cleared</string>
@@ -333,6 +340,7 @@
     <string name="bg_err_tip_only_accepts_target">Tip can only accept input from Target or PolarTarget</string>
     <string name="bg_err_family_only_accepts_coat">Family can only connect to Coat</string>
     <string name="bg_err_texture_cannot_accept_inputs">TextureLayer cannot accept inputs</string>
+    <string name="bg_err_texture_name_conflict">This brush uses different textures that have the same ID, \"%1$s\". Use \"%2$s\" on a Texture Layer to give its texture another ID.</string>
     <string name="bg_err_color_cannot_accept_inputs">ColorFunction cannot accept inputs</string>
     <string name="bg_none">none</string>
     <string name="bg_err_invalid_port_coat">Invalid port for Coat</string>

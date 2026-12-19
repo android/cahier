@@ -147,14 +147,30 @@ fun BrushGraphScreen(onNavigateUp: () -> Unit, modifier: Modifier = Modifier) {
       }
     }
 
+  val textureName = TextureIds.nameFromUserInput(textureNameInput)
+
   NameTextureDialog(
     show = showTextureNameDialog,
-    onDismiss = { showTextureNameDialog = false },
+    title = stringResource(R.string.bg_name_texture),
+    onDismiss = {
+      showTextureNameDialog = false
+      textureNameInput = ""
+    },
     textureNameInput = textureNameInput,
+    notice =
+      when {
+        textureNameInput.isBlank() -> null
+        textureName == null ->
+          stringResource(R.string.bg_notice_texture_id_reserved, TextureIds.TUID_MARKER)
+        TextureIds.isNameInUse(textureName, uiState.allTextureIds) ->
+          stringResource(R.string.bg_notice_texture_name_in_use, textureName)
+        else -> null
+      },
+    confirmEnabled = textureName != null,
     onTextureNameInputChange = { textureNameInput = it },
     onConfirm = {
       val uri = pendingTextureUri
-      val name = TextureIds.nameFromUserInput(textureNameInput)
+      val name = textureName
       if (name != null && uri != null) {
         // The node that is selected now gets the texture, even if the selection changes while the
         // image loads.
@@ -392,6 +408,7 @@ fun BrushGraphScreen(onNavigateUp: () -> Unit, modifier: Modifier = Modifier) {
                   },
                   allTextureIds = uiState.allTextureIds,
                   onLoadTexture = { texturePickerLauncher.launch(arrayOf("image/*")) },
+                  onCopyTextureAs = viewModel::copyTextureAs,
                   strokeRenderer = renderer,
                   textFieldsLocked = uiState.textFieldsLocked,
                   targetVersion = uiState.graph.targetVersion,

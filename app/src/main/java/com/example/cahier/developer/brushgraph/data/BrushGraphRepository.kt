@@ -35,6 +35,7 @@ import com.example.cahier.core.data.AUTOSAVE_KEY
 import com.example.cahier.core.data.CahierTextureBitmapStore
 import com.example.cahier.core.data.CustomBrushDao
 import com.example.cahier.core.data.CustomBrushEntity
+import com.example.cahier.core.data.TextureIds
 import com.example.cahier.core.di.ApplicationScope
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.ByteArrayInputStream
@@ -87,6 +88,16 @@ interface BrushGraphRepository {
   fun addNode(data: NodeData): String
 
   fun updateNodeData(nodeId: String, newData: NodeData)
+
+  /**
+   * Stores the texture [textureId] under the name [newName] too, and makes every Texture Layer node
+   * that uses [textureId] use that copy instead, including disabled and unconnected nodes. Returns
+   * the ID of the copy, or null if no texture is stored under [textureId] or [newName] is not a
+   * name that [TextureIds.nameFromUserInput] returns.
+   *
+   * If the same texture is already stored under [newName], that texture is used as the copy.
+   */
+  fun copyTextureAs(textureId: String, newName: String): String?
 
   fun setNodeDisabled(nodeId: String, isDisabled: Boolean)
 
@@ -620,6 +631,28 @@ constructor(
       newGraph
     }
     validate()
+  }
+
+  override fun copyTextureAs(textureId: String, newName: String): String? {
+    if (TextureIds.nameFromUserInput(newName) != newName) {
+      return null
+    }
+    val copyId = textureStore.copyTexture(textureId, newName) ?: return null
+    _graph.update { currentGraph ->
+      currentGraph.copy(
+        nodes =
+          currentGraph.nodes.map { node ->
+            val newLayer =
+              (node.data as? NodeData.TextureLayer)
+                ?.layer
+                ?.takeIf { it.clientTextureId == textureId }
+                ?.withClientTextureId(copyId)
+            if (newLayer != null) node.copy(data = NodeData.TextureLayer(newLayer)) else node
+          }
+      )
+    }
+    validate()
+    return copyId
   }
 
   override fun setNodeDisabled(nodeId: String, isDisabled: Boolean) {
