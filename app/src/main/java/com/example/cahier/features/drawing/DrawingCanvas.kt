@@ -81,6 +81,7 @@ import com.example.cahier.core.ui.FocusedFieldEnum
 import com.example.cahier.core.ui.LocalTextureStore
 import com.example.cahier.core.ui.theme.CahierAppTheme
 import com.example.cahier.core.utils.createDropTarget
+import com.example.cahier.features.drawing.viewmodel.ActiveTool
 import com.example.cahier.features.drawing.viewmodel.DrawingCanvasViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -269,6 +270,7 @@ private fun DrawingSurfaceWithTarget(
 ) {
   val uiState by drawingCanvasViewModel.uiState.collectAsStateWithLifecycle()
   val currentBrush by drawingCanvasViewModel.currentBrush.collectAsStateWithLifecycle()
+  val activeTool by drawingCanvasViewModel.activeTool.collectAsStateWithLifecycle()
   val textureStore = LocalTextureStore.current
   val cacheGen by textureStore.generation.collectAsState()
   val canvasStrokeRenderer =
@@ -296,7 +298,7 @@ private fun DrawingSurfaceWithTarget(
         )
   ) {
     DrawingSurface(
-      strokes = { drawingCanvasViewModel.renderedStrokes },
+      strokes = { drawingCanvasViewModel.renderedDocument.strokes },
       canvasStrokeRenderer = canvasStrokeRenderer,
       onStrokesFinished = drawingCanvasViewModel::onStrokesFinished,
       onStartDrag = onStartDrag@{
@@ -329,6 +331,10 @@ private fun DrawingSurfaceWithTarget(
       currentBrush = currentBrush,
       onGetNextBrush = drawingCanvasViewModel::getCurrentBrush,
       backgroundImageUri = uiState.note.imageUriList?.firstOrNull(),
+      isSelectMode = activeTool is ActiveTool.Select,
+      selectedBounds = { drawingCanvasViewModel.renderedDocument.selectedBounds },
+      onSelectPoint = drawingCanvasViewModel::selectAt,
+      onSelectArea = drawingCanvasViewModel::selectInRect,
       modifier = Modifier.fillMaxSize(),
     )
   }

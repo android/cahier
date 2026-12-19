@@ -41,6 +41,7 @@
     <string name="eraser">Eraser</string>
     <string name="partial_stroke_eraser">Partial stroke</string>
     <string name="whole_stroke_eraser">Whole stroke</string>
+    <string name="select">Select</string>
     <string name="clear">Clear</string>
     <string name="save">Save</string>
     <string name="select_color">Select color</string>
