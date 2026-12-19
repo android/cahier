@@ -48,10 +48,10 @@ class OfflineNotesRepository(
   }
 
   override suspend fun deleteNote(note: Note) {
-    note.imageUriList?.onEach { img ->
+    notesDao.deleteNote(note)
+    note.imageUriList?.forEach { img ->
       fileHelper.deleteImageFileUri(img.toUri())
     }
-    notesDao.deleteNote(note)
   }
 
   override suspend fun updateNote(note: Note) = notesDao.updateNote(note)

@@ -22,16 +22,24 @@ import android.graphics.Bitmap
 import android.net.Uri
 import android.util.Log
 import androidx.core.content.FileProvider
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
 import java.util.UUID
-import kotlin.io.copyTo
-import kotlin.io.use
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 class FileHelper(private val context: Context) {
+
+  /**
+   * Authority of this app's `FileProvider`, `<packageName>.provider`. Matches the
+   * `${applicationId}.provider` authority declared in the manifest.
+   */
+  private val fileProviderAuthority: String by lazy {
+    "${context.packageName}.provider"
+  }
+
+
   /**
    * Copies the content from a given URI to a new file in the app's internal storage. This is
    * crucial for handling URIs from external sources like drag-and-drop, where permissions are
@@ -76,7 +84,7 @@ class FileHelper(private val context: Context) {
       val file = File(cachePath, fileName)
       val fileOutputStream = FileOutputStream(file)
       fileOutputStream.use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
-      FileProvider.getUriForFile(context, "${context.packageName}.provider", file)
+      FileProvider.getUriForFile(context, fileProviderAuthority, file)
     }
   }
 
@@ -92,46 +100,44 @@ class FileHelper(private val context: Context) {
       shareCachePath.mkdirs()
 
       val tempFile = File(shareCachePath, originalFile.name)
-
       originalFile.copyTo(tempFile, overwrite = true)
-
-      val authority = "${context.packageName}.provider"
-      FileProvider.getUriForFile(context, authority, tempFile)
+      FileProvider.getUriForFile(context, fileProviderAuthority, tempFile)
     }
   }
 
   /**
-   * Deletes an image referenced by a `file://` or `content://` URI.
+   * Deletes the image at [imageUri]: a `file://` file, or a `content://` entry whose authority is
+   * [fileProviderAuthority]. Failures are logged, not thrown.
    *
-   * @param imageUri The URI of the image file or content entry to delete.
-   * @return `true` if the target was deleted (or already absent for a file URI), or `false` if
-   * deletion failed or the URI scheme is unsupported.
+   * @param imageUri The `file://` or `content://` URI of the image to delete.
    */
-  suspend fun deleteImageFileUri(imageUri: Uri): Boolean {
-    return withContext(Dispatchers.IO) {
+  suspend fun deleteImageFileUri(imageUri: Uri) {
+    withContext(Dispatchers.IO) {
       try {
         when (imageUri.scheme) {
           ContentResolver.SCHEME_CONTENT -> {
+            if (imageUri.authority != fileProviderAuthority) {
+              Log.w("FileHelper","Refusing to delete URI with foreign authority: $imageUri")
+              return@withContext
+            }
             context.contentResolver.delete(imageUri, null, null) > 0
           }
 
           ContentResolver.SCHEME_FILE -> {
-            val path = imageUri.path ?: return@withContext false
-            val file = File(path)
-            !file.exists() || file.delete()
+            imageUri.path?.let { path ->
+              File(path).delete()
+            }
           }
 
-          else -> false
+          else -> Unit
         }
       } catch (e: SecurityException) {
         Log.e("FileHelper", "Permission denied deleting URI: $imageUri", e)
-        false
-      } catch (e: Exception) {
-        Log.e("FileHelper", "Failed to delete URI: $imageUri", e)
-        false
+      } catch (e: IllegalArgumentException) {
+        // Thrown by FileProvider when the URI doesn't map to a configured path
+        Log.e("FileHelper", "URI not handled by provider: $imageUri", e)
       }
     }
   }
-
 
 }
