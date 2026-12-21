@@ -98,11 +98,28 @@ class CahierTextureBitmapStore @Inject constructor(@ApplicationContext context: 
    */
   fun loadTexture(textureId: String, bitmap: Bitmap): String {
     val id = TextureIds.withHash(textureId, bitmap)
+    storeIfAbsent(id, bitmap)
+    return id
+  }
+
+  /**
+   * Stores the bitmap of the texture [textureId] under the name [newName] too, and returns the
+   * texture ID to reference it by, or null if no texture is stored under [textureId]. The bitmap
+   * itself is shared, not copied.
+   */
+  fun copyTexture(textureId: String, newName: String): String? {
+    val bitmap = loadedBitmaps[textureId] ?: return null
+    // The bitmap is the same, so the copy has the same content hash.
+    val id = TextureIds.withName(textureId, newName) ?: return null
+    storeIfAbsent(id, bitmap)
+    return id
+  }
+
+  private fun storeIfAbsent(id: String, bitmap: Bitmap) {
     val added = loadedBitmaps.putIfAbsent(id, bitmap) == null
     if (added) {
       _generation.update { it + 1 }
     }
-    return id
   }
 
   /**

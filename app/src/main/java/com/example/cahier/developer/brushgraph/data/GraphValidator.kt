@@ -60,6 +60,10 @@ object GraphValidator {
    *
    * Warns about each active Texture Layer whose texture [isTextureStored] returns false for. Such a
    * layer is drawn without a texture. By default, every texture counts as stored.
+   *
+   * Reports an error on each active Texture Layer whose texture has the same name as a different
+   * texture of another active Texture Layer. A brush is encoded with one bitmap per texture name,
+   * so such a brush would lose a texture.
    */
   fun validateAll(
     graph: BrushGraph,
@@ -434,6 +438,34 @@ object GraphValidator {
               }
             }
           }
+        }
+      }
+    }
+
+    // A brush is encoded with one bitmap per texture name, so the textures it uses must have
+    // different names. Only active nodes count, which leaves out disabled and unconnected ones.
+    val activeLayerNodeAndTextureIds: List<Pair<String, String>> =
+      graph.nodes.mapNotNull { node ->
+        (node.data as? NodeData.TextureLayer)
+          ?.takeIf { node.id in activeNodeIds }
+          ?.let { node.id to it.layer.clientTextureId }
+      }
+    val layersByTextureName = activeLayerNodeAndTextureIds.groupBy { (_, textureId) ->
+      TextureIds.withoutHash(textureId)
+    }
+    for ((textureName, layers) in layersByTextureName) {
+      if (layers.distinctBy { (_, textureId) -> textureId }.size > 1) {
+        for ((nodeId, _) in layers) {
+          issues.add(
+            GraphValidationException(
+              displayMessage =
+                DisplayText.Resource(
+                  R.string.bg_err_texture_name_conflict,
+                  listOf(textureName, DisplayText.Resource(R.string.bg_copy_texture_as)),
+                ),
+              nodeId = nodeId,
+            )
+          )
         }
       }
     }

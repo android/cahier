@@ -31,6 +31,7 @@ import com.example.cahier.R
 import com.google.common.truth.Truth.assertThat
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import kotlin.test.assertNotNull
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -105,6 +106,57 @@ class CahierTextureBitmapStoreTest {
 
     store.loadTexture("custom", solidBitmap(Color.RED))
 
+    assertThat(store.generation.value).isEqualTo(generationBefore)
+  }
+
+  @Test
+  fun copyTexture_storedTexture_storesSameBitmapUnderNewName() {
+    val redId = store.loadTexture("custom", solidBitmap(Color.RED))
+
+    val copyId = assertNotNull(store.copyTexture(redId, "custom-copy"))
+
+    assertThat(TextureIds.withoutHash(copyId)).isEqualTo("custom-copy")
+    assertThat(store[copyId]).isSameInstanceAs(store[redId])
+    assertThat(store.getAllIds()).containsAtLeast(redId, copyId)
+  }
+
+  @Test
+  fun copyTexture_storedTexture_returnsIdOfThatBitmapUnderNewName() {
+    val redId = store.loadTexture("custom", solidBitmap(Color.RED))
+
+    val copyId = store.copyTexture(redId, "custom-copy")
+
+    assertThat(copyId).isEqualTo(store.loadTexture("custom-copy", solidBitmap(Color.RED)))
+  }
+
+  @Test
+  fun copyTexture_newCopy_incrementsGeneration() {
+    val redId = store.loadTexture("custom", solidBitmap(Color.RED))
+    val generationBefore = store.generation.value
+
+    store.copyTexture(redId, "custom-copy")
+
+    assertThat(store.generation.value).isEqualTo(generationBefore + 1)
+  }
+
+  @Test
+  fun copyTexture_copyAlreadyStored_leavesGenerationUnchanged() {
+    val redId = store.loadTexture("custom", solidBitmap(Color.RED))
+    store.copyTexture(redId, "custom-copy")
+    val generationBefore = store.generation.value
+
+    store.copyTexture(redId, "custom-copy")
+
+    assertThat(store.generation.value).isEqualTo(generationBefore)
+  }
+
+  @Test
+  fun copyTexture_noTextureWithThatId_returnsNullAndLeavesGenerationUnchanged() {
+    val generationBefore = store.generation.value
+
+    val copyId = store.copyTexture("unknown__CAHIER_TUID__0123456789abcdef", "custom-copy")
+
+    assertThat(copyId).isNull()
     assertThat(store.generation.value).isEqualTo(generationBefore)
   }
 

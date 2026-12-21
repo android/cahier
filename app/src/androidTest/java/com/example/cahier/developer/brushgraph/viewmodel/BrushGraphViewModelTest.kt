@@ -44,6 +44,7 @@ import com.example.cahier.developer.brushgraph.data.clientTextureId
 import com.google.common.truth.Truth.assertThat
 import java.io.ByteArrayOutputStream
 import java.io.File
+import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -511,6 +512,44 @@ class BrushGraphViewModelTest {
         }
       )
       .contains(R.string.bg_err_load_texture_failed_with_msg)
+  }
+
+  @Test
+  fun copyTextureAs_textureUsedByLayer_makesLayerUseCopyUnderNewName() = testScope.runTest {
+    val layerNodeId = viewModel.addTextureLayerNode()
+    viewModel.uploadTexture(
+      "uploaded-texture",
+      Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888),
+      layerNodeId,
+    )
+    testScope.advanceUntilIdle()
+    val uploadedId =
+      assertIs<NodeData.TextureLayer>(
+          viewModel.uiState.value.graph.nodes.single { it.id == layerNodeId }.data
+        )
+        .layer
+        .clientTextureId
+
+    viewModel.copyTextureAs(uploadedId, "copied-texture")
+
+    testScope.advanceUntilIdle()
+
+    val layerNode = viewModel.uiState.value.graph.nodes.single { it.id == layerNodeId }
+    val copyId = assertIs<NodeData.TextureLayer>(layerNode.data).layer.clientTextureId
+    assertThat(TextureIds.withoutHash(copyId)).isEqualTo("copied-texture")
+    assertThat(viewModel.uiState.value.allTextureIds).contains(copyId)
+  }
+
+  @Test
+  fun copyTextureAs_unknownTexture_reportsError() = testScope.runTest {
+    testScope.advanceUntilIdle()
+
+    viewModel.copyTextureAs("unknown__CAHIER_TUID__0123456789abcdef", "copied-texture")
+
+    testScope.advanceUntilIdle()
+
+    assertThat(viewModel.uiState.value.graphIssues.map { it.displayMessage })
+      .contains(DisplayText.Resource(R.string.bg_err_copy_texture_failed))
   }
 
   @Test

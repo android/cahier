@@ -143,6 +143,31 @@ class TextureIdsTest {
   }
 
   @Test
+  fun withName_idWithHash_returnsIdWithNewNameAndSameHash() {
+    assertThat(TextureIds.withName("pencil__CAHIER_TUID__085f5d1ec8042e62", "my-pencil"))
+      .isEqualTo("my-pencil__CAHIER_TUID__085f5d1ec8042e62")
+  }
+
+  @Test
+  fun withName_idWithoutHash_returnsNull() {
+    assertThat(TextureIds.withName("pencil", "my-pencil")).isNull()
+  }
+
+  @Test
+  fun isNameInUse_textureWithThatName_returnsTrue() {
+    val pencil = "pencil__CAHIER_TUID__085f5d1ec8042e62"
+
+    assertThat(TextureIds.isNameInUse("pencil", setOf(pencil))).isTrue()
+  }
+
+  @Test
+  fun isNameInUse_onlyTexturesWithOtherNames_returnsFalse() {
+    val pencil = "pencil__CAHIER_TUID__085f5d1ec8042e62"
+
+    assertThat(TextureIds.isNameInUse("pen", setOf(pencil))).isFalse()
+  }
+
+  @Test
   fun displayName_uniqueName_returnsNameWithoutHash() {
     val pencil = "pencil__CAHIER_TUID__085f5d1ec8042e62"
     val heart = "emoji-heart__CAHIER_TUID__1111222233334444"
