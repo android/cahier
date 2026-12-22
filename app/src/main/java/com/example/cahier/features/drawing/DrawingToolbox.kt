@@ -31,6 +31,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.DeleteSweep
+import androidx.compose.material.icons.filled.HighlightAlt
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -68,6 +69,7 @@ import com.example.cahier.core.data.CustomBrush
 import com.example.cahier.core.ui.BRUSH_SIZES
 import com.example.cahier.core.ui.ColorPickerDropdownMenu
 import com.example.cahier.core.ui.LocalTextureStore
+import com.example.cahier.features.drawing.viewmodel.ActiveTool
 import com.example.cahier.features.drawing.viewmodel.DrawingCanvasViewModel
 import com.example.cahier.features.drawing.viewmodel.EraserMode
 import kotlinx.coroutines.launch
@@ -126,7 +128,7 @@ internal fun ToolboxBrushControls(
   val colorMenuExpanded = rememberSaveable { mutableStateOf(false) }
   val sizeMenuExpanded = rememberSaveable { mutableStateOf(false) }
   val customBrushes by drawingCanvasViewModel.customBrushes.collectAsStateWithLifecycle()
-  val eraserMode by drawingCanvasViewModel.eraserMode.collectAsStateWithLifecycle()
+  val activeTool by drawingCanvasViewModel.activeTool.collectAsStateWithLifecycle()
 
   if (isVertical) {
     Column(modifier = modifier) {
@@ -137,7 +139,7 @@ internal fun ToolboxBrushControls(
         sizeMenuExpanded = sizeMenuExpanded,
         customBrushes = customBrushes,
         onColorPickerClick = onColorPickerClick,
-        isEraserMode = eraserMode != EraserMode.OFF,
+        isBrushSelected = activeTool is ActiveTool.Brush,
       )
     }
   } else {
@@ -149,7 +151,7 @@ internal fun ToolboxBrushControls(
         sizeMenuExpanded = sizeMenuExpanded,
         customBrushes = customBrushes,
         onColorPickerClick = onColorPickerClick,
-        isEraserMode = eraserMode != EraserMode.OFF,
+        isBrushSelected = activeTool is ActiveTool.Brush,
       )
     }
   }
@@ -163,7 +165,7 @@ private fun ToolBoxContent(
   sizeMenuExpanded: MutableState<Boolean>,
   customBrushes: List<CustomBrush>,
   onColorPickerClick: () -> Unit,
-  isEraserMode: Boolean,
+  isBrushSelected: Boolean,
   modifier: Modifier = Modifier,
 ) {
   Box(modifier = modifier) {
@@ -174,7 +176,7 @@ private fun ToolBoxContent(
         modifier =
           Modifier.background(
             color =
-              if (isEraserMode) Color.Transparent else MaterialTheme.colorScheme.inversePrimary,
+              if (isBrushSelected) MaterialTheme.colorScheme.inversePrimary else Color.Transparent,
             shape = CircleShape,
           ),
       )
@@ -197,7 +199,7 @@ private fun ToolBoxContent(
     IconButton(
       onClick = {
         colorMenuExpanded.value = true
-        drawingCanvasViewModel.setEraserMode(EraserMode.OFF)
+        drawingCanvasViewModel.setActiveTool(ActiveTool.Brush)
       },
       modifier = Modifier.size(48.dp),
     ) {
@@ -282,7 +284,7 @@ private fun ToolboxHistoryControlsContent(
   canRedo: Boolean,
   onClear: () -> Unit,
 ) {
-  val eraserMode by drawingCanvasViewModel.eraserMode.collectAsStateWithLifecycle()
+  val activeTool by drawingCanvasViewModel.activeTool.collectAsStateWithLifecycle()
   var eraserMenuExpanded by rememberSaveable { mutableStateOf(false) }
   val coroutineScope = rememberCoroutineScope()
   IconButton(onClick = onUndo, enabled = canUndo, modifier = Modifier.size(48.dp)) {
@@ -302,11 +304,11 @@ private fun ToolboxHistoryControlsContent(
       val eraserIconModifier =
         Modifier.background(
           color =
-            if (eraserMode != EraserMode.OFF) MaterialTheme.colorScheme.inversePrimary
+            if (activeTool is ActiveTool.Eraser) MaterialTheme.colorScheme.inversePrimary
             else Color.Transparent,
           shape = CircleShape,
         )
-      if (eraserMode == EraserMode.WHOLE_STROKE) {
+      if (activeTool == ActiveTool.Eraser(EraserMode.WHOLE_STROKE)) {
         Icon(
           imageVector = Icons.Default.DeleteSweep,
           contentDescription = stringResource(R.string.eraser),
@@ -327,25 +329,41 @@ private fun ToolboxHistoryControlsContent(
     ) {
       EraserModeMenuItem(
         text = stringResource(R.string.partial_stroke_eraser),
-        selected = eraserMode == EraserMode.PARTIAL_STROKE,
+        selected = activeTool == ActiveTool.Eraser(EraserMode.PARTIAL_STROKE),
         leadingIcon = {
           Icon(painter = painterResource(R.drawable.ink_eraser_24px), contentDescription = null)
         },
         onClick = {
-          drawingCanvasViewModel.setEraserMode(EraserMode.PARTIAL_STROKE)
+          drawingCanvasViewModel.setActiveTool(ActiveTool.Eraser(EraserMode.PARTIAL_STROKE))
           eraserMenuExpanded = false
         },
       )
       EraserModeMenuItem(
         text = stringResource(R.string.whole_stroke_eraser),
-        selected = eraserMode == EraserMode.WHOLE_STROKE,
+        selected = activeTool == ActiveTool.Eraser(EraserMode.WHOLE_STROKE),
         leadingIcon = { Icon(imageVector = Icons.Default.DeleteSweep, contentDescription = null) },
         onClick = {
-          drawingCanvasViewModel.setEraserMode(EraserMode.WHOLE_STROKE)
+          drawingCanvasViewModel.setActiveTool(ActiveTool.Eraser(EraserMode.WHOLE_STROKE))
           eraserMenuExpanded = false
         },
       )
     }
+  }
+  IconButton(
+    onClick = { drawingCanvasViewModel.setActiveTool(ActiveTool.Select) },
+    modifier = Modifier.size(48.dp),
+  ) {
+    Icon(
+      imageVector = Icons.Default.HighlightAlt,
+      contentDescription = stringResource(R.string.select),
+      modifier =
+        Modifier.background(
+          color =
+            if (activeTool is ActiveTool.Select) MaterialTheme.colorScheme.inversePrimary
+            else Color.Transparent,
+          shape = CircleShape,
+        ),
+    )
   }
   IconButton(onClick = { coroutineScope.launch { onClear() } }, modifier = Modifier.size(48.dp)) {
     Icon(
