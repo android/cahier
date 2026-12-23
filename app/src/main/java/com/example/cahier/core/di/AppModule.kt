@@ -22,6 +22,8 @@ import coil3.ImageLoader
 import com.example.cahier.core.data.BrushRegistry
 import com.example.cahier.core.data.CahierTextureBitmapStore
 import com.example.cahier.core.data.CustomBrushDao
+import com.example.cahier.core.data.DraftBrushDao
+import com.example.cahier.core.data.MIGRATION_10_11
 import com.example.cahier.core.data.MIGRATION_7_8
 import com.example.cahier.core.data.MIGRATION_8_9
 import com.example.cahier.core.data.MIGRATION_9_10
@@ -69,7 +71,7 @@ object AppModule {
   @Singleton
   fun provideNoteDatabase(@ApplicationContext context: Context): NoteDatabase {
     return Room.databaseBuilder(context, NoteDatabase::class.java, NoteDatabase.DATABASE_NAME)
-      .addMigrations(MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10)
+      .addMigrations(MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11)
       .build()
   }
 
@@ -77,6 +79,12 @@ object AppModule {
   @Singleton
   fun provideCustomBrushDao(database: NoteDatabase): CustomBrushDao {
     return database.customBrushDao()
+  }
+
+  @Provides
+  @Singleton
+  fun provideDraftBrushDao(database: NoteDatabase): DraftBrushDao {
+    return database.draftBrushDao()
   }
 
   @Provides

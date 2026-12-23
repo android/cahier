@@ -85,45 +85,11 @@ class CustomBrushDaoTest {
   }
 
   @Test
-  fun saveCustomBrushByName_nameOfAutosaveRow_savesNewBrushAndKeepsAutosaveRow() = runTest {
-    val autosaveRow =
-      CustomBrushEntity(name = "Brush", brushBytes = byteArrayOf(1), id = AUTOSAVE_KEY)
-    customBrushDao.saveCustomBrush(autosaveRow)
+  fun getAllCustomBrushes_emitsSavedBrushes() = runTest {
+    val brush = CustomBrushEntity(name = "Brush", brushBytes = byteArrayOf(1), id = "id")
+    customBrushDao.saveCustomBrush(brush)
 
-    customBrushDao.saveCustomBrushByName("Brush", byteArrayOf(2))
-
-    expect.that(customBrushDao.getAutoSaveBrush().first()).isEqualTo(autosaveRow)
-    val savedBrush = customBrushDao.getAllCustomBrushesSync().single()
-    expect.that(savedBrush.name).isEqualTo("Brush")
-    expect.that(savedBrush.brushBytes).isEqualTo(byteArrayOf(2))
-  }
-
-  @Test
-  fun saveCustomBrushByName_nameIsAutosaveKey_savesNewBrushAndKeepsAutosaveRow() = runTest {
-    val autosaveRow =
-      CustomBrushEntity(name = AUTOSAVE_KEY, brushBytes = byteArrayOf(1), id = AUTOSAVE_KEY)
-    customBrushDao.saveCustomBrush(autosaveRow)
-
-    customBrushDao.saveCustomBrushByName(AUTOSAVE_KEY, byteArrayOf(2))
-
-    expect.that(customBrushDao.getAutoSaveBrush().first()).isEqualTo(autosaveRow)
-    val savedBrush = customBrushDao.getAllCustomBrushesSync().single()
-    expect.that(savedBrush.name).isEqualTo(AUTOSAVE_KEY)
-    expect.that(savedBrush.brushBytes).isEqualTo(byteArrayOf(2))
-  }
-
-  @Test
-  fun autosaveRow_isFoundByIdAndNotByName() = runTest {
-    val autosaveRow =
-      CustomBrushEntity(name = "Draft", brushBytes = byteArrayOf(1), id = AUTOSAVE_KEY)
-    val savedBrush =
-      CustomBrushEntity(name = AUTOSAVE_KEY, brushBytes = byteArrayOf(2), id = "saved-id")
-    customBrushDao.saveCustomBrush(autosaveRow)
-    customBrushDao.saveCustomBrush(savedBrush)
-
-    expect.that(customBrushDao.getAutoSaveBrush().first()).isEqualTo(autosaveRow)
-    expect.that(customBrushDao.getAllCustomBrushesSync()).containsExactly(savedBrush)
-    expect.that(customBrushDao.getAllCustomBrushes().first()).containsExactly(savedBrush)
+    assertThat(customBrushDao.getAllCustomBrushes().first()).containsExactly(brush)
   }
 
   @Test
@@ -140,13 +106,6 @@ class CustomBrushDaoTest {
     customBrushDao.saveCustomBrush(CustomBrushEntity("Brush", byteArrayOf(1), id = "other-id"))
 
     assertThat(customBrushDao.getCustomBrushById("id")).isNull()
-  }
-
-  @Test
-  fun getCustomBrushById_idOfAutosaveRow_returnsNull() = runTest {
-    customBrushDao.saveCustomBrush(CustomBrushEntity("Draft", byteArrayOf(1), id = AUTOSAVE_KEY))
-
-    assertThat(customBrushDao.getCustomBrushById(AUTOSAVE_KEY)).isNull()
   }
 
   @Test
