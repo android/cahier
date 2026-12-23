@@ -26,6 +26,7 @@ import com.example.cahier.developer.brushdesigner.data.FakeCustomBrushDao
 import com.google.common.truth.Expect
 import com.google.common.truth.Truth.assertThat
 import java.io.ByteArrayOutputStream
+import java.time.Instant
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -139,6 +140,50 @@ class BrushRegistryTest {
     // Run the tasks of the IO dispatcher. Now the brushes are there, so they were decoded on it.
     runCurrent()
     assertThat(emittedBrushes.single().first().id).isEqualTo("Calligraphy")
+  }
+
+  @Test
+  fun userBrushes_emitsUserBrushesWithoutPresets() = testScope.runTest {
+    customBrushDao.saveCustomBrush(userBrush(StockBrushes.dashedLine()))
+
+    val userBrushes = brushRegistry.userBrushes.first()
+
+    assertThat(userBrushes.map { it.id }).containsExactly(USER_BRUSH_ID)
+  }
+
+  @Test
+  fun userBrushes_userBrushHasLastModifiedOfItsRow() = testScope.runTest {
+    customBrushDao.saveCustomBrush(
+      userBrush(StockBrushes.dashedLine()).copy(lastModifiedMillis = 1234L)
+    )
+
+    val userBrushes = brushRegistry.userBrushes.first()
+
+    assertThat(userBrushes.single().lastModified).isEqualTo(Instant.ofEpochMilli(1234L))
+  }
+
+  @Test
+  fun userBrushes_decodesBrushesOnIoDispatcher() = testScope.runTest {
+    // As in customBrushes_decodesBrushesOnIoDispatcher: the collector runs at once, and the IO
+    // dispatcher only queues its tasks.
+    customBrushDao.saveCustomBrush(userBrush(StockBrushes.dashedLine()))
+    val emittedBrushes = mutableListOf<List<CustomBrush>>()
+    backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+      brushRegistry.userBrushes.collect { emittedBrushes += it }
+    }
+
+    // The collector has run as far as it can. Nothing was emitted, so the brushes were not decoded
+    // on the dispatcher of the collector.
+    assertThat(emittedBrushes).isEmpty()
+
+    // Run the tasks of the IO dispatcher. Now the brushes are there, so they were decoded on it.
+    runCurrent()
+    assertThat(emittedBrushes.single().single().id).isEqualTo(USER_BRUSH_ID)
+  }
+
+  @Test
+  fun getPresets_presetsHaveNoLastModified() = testScope.runTest {
+    assertThat(brushRegistry.getPresets().mapNotNull { it.lastModified }).isEmpty()
   }
 
   @Test

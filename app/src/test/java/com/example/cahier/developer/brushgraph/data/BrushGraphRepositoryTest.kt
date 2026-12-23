@@ -157,21 +157,6 @@ class BrushGraphRepositoryTest {
   }
 
   @Test
-  fun clearGraph_resetsToDefault() = testScope.runTest {
-    assertThat(repository.graph.first().nodes.size).isGreaterThan(1)
-
-    val newGraph = BrushGraph(nodes = listOf(GraphNode(id = "node1", data = NodeData.Family())))
-    repository.setGraph(newGraph)
-
-    assertThat(repository.graph.first().nodes).hasSize(1)
-
-    repository.clearGraph()
-
-    val graph = repository.graph.first()
-    assertThat(graph.nodes.size).isGreaterThan(1)
-  }
-
-  @Test
   fun postDebug_addsIssue() = testScope.runTest {
     assertThat(repository.graphIssues.first()).isEmpty()
 

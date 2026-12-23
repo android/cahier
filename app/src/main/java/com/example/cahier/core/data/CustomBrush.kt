@@ -17,12 +17,14 @@
 package com.example.cahier.core.data
 
 import androidx.ink.brush.BrushFamily
+import java.time.Instant
 
 /**
  * A preset or a user brush. A user brush is a brush that the user saved.
  *
  * @property id Identifies this brush for as long as it exists. Notes refer to a brush by this ID.
  * @property name The name that the user sees. It can change.
+ * @property lastModified When a user brush was last saved. Null for a preset.
  */
 data class CustomBrush(
   val id: String,
@@ -30,4 +32,5 @@ data class CustomBrush(
   val icon: Int,
   val brushFamily: BrushFamily,
   val isRemovable: Boolean = false,
+  val lastModified: Instant? = null,
 )
