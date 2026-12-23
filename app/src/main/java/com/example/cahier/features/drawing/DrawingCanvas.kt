@@ -80,7 +80,7 @@ import com.example.cahier.core.ui.DrawingSurface
 import com.example.cahier.core.ui.FocusedFieldEnum
 import com.example.cahier.core.ui.LocalTextureStore
 import com.example.cahier.core.ui.theme.CahierAppTheme
-import com.example.cahier.core.utils.createDropTarget
+import com.example.cahier.core.utils.DragAndDropUtils
 import com.example.cahier.features.drawing.viewmodel.DrawingCanvasViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -280,7 +280,7 @@ private fun DrawingSurfaceWithTarget(
   val activity = LocalActivity.current as ComponentActivity
 
   val dropTarget = remember {
-    createDropTarget(activity) { uri, permissions ->
+    DragAndDropUtils.createDropTarget(activity) { uri, permissions ->
       drawingCanvasViewModel.handleDroppedUri(uri, permissions)
     }
   }

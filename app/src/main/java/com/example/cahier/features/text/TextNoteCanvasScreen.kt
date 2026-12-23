@@ -83,7 +83,7 @@ import com.example.cahier.core.data.Note
 import com.example.cahier.core.ui.CahierUiState
 import com.example.cahier.core.ui.FocusedFieldEnum
 import com.example.cahier.core.ui.theme.CahierAppTheme
-import com.example.cahier.core.utils.createDropTarget
+import com.example.cahier.core.utils.DragAndDropUtils
 import com.example.cahier.features.home.NotePreviewParameterProvider
 import com.example.cahier.features.text.viewmodel.CanvasScreenViewModel
 
@@ -179,7 +179,9 @@ fun NoteCanvasContent(
     }
   }
 
-  val dropTarget: DragAndDropTarget = remember { createDropTarget(activity, onDroppedUri) }
+  val dropTarget: DragAndDropTarget = remember {
+    DragAndDropUtils.createDropTarget(activity, onDroppedUri)
+  }
 
   Surface(
     modifier =

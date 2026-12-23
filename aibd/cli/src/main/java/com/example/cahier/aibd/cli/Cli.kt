@@ -132,7 +132,7 @@ private fun GenAiIOException.isTimeout(): Boolean {
     (cause is InterruptedIOException && cause.message == "timeout")
 }
 
-fun <R> runWithSpinnerAndCancel(
+internal fun <R> runWithSpinnerAndCancel(
   harness: Harness<ByteArray>,
   terminal: Terminal,
   spinner: LoadingSpinner,
@@ -218,7 +218,7 @@ fun <R> runWithSpinnerAndCancel(
   }
 }
 
-fun deployWithRetriesWithSpinner(
+internal fun deployWithRetriesWithSpinner(
   harness: Harness<ByteArray>,
   terminal: Terminal,
   dispatcher: CoroutineDispatcher,

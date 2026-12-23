@@ -106,6 +106,6 @@ class RealAdb(override var device: String? = null) : Adb {
       check(result.exitCode == 0 || result.stderr.isBlank()) {
         "adb shell pm path $pkg failed: ${result.stderr.trim()}"
       }
-      result.stdout.contains("package:")
+      "package:" in result.stdout
     }
 }

@@ -19,6 +19,7 @@ package com.example.cahier.aibd.prompt
 import com.google.protobuf.ByteString
 import com.google.protobuf.TextFormat
 import ink.proto.BrushFamily as BrushFamilyProto
+import ink.proto.copy
 import java.io.File
 import java.util.concurrent.Callable
 import java.util.zip.GZIPInputStream
@@ -61,22 +62,22 @@ object Prompt {
               it.isEmpty()
           }
           .withIndex()) {
-        if (line.contains("// LINT.IfChange") || line.contains("// LINT.ThenChange")) {
+        if ("// LINT.IfChange" in line || "// LINT.ThenChange" in line) {
           continue
         }
 
         val copy = "copybara"
 
-        if (line.contains("// $copy:")) {
+        if ("// $copy:" in line) {
           copierState =
             when {
-              line.contains("// $copy:strip_begin") -> CopierState.STRIPPING
-              line.contains("// $copy:insert_begin") ||
-                line.contains("// $copy:strip_end_and_replace_begin") -> CopierState.INSERTING
-              line.contains("// $copy:replace_end") ||
-                line.contains("// $copy:strip_end") ||
-                line.contains("// $copy:insert_end") -> CopierState.COPYING
-              line.contains("// $copy:strip") -> copierState // Single line strip
+              "// $copy:strip_begin" in line -> CopierState.STRIPPING
+              "// $copy:insert_begin" in line || "// $copy:strip_end_and_replace_begin" in line ->
+                CopierState.INSERTING
+              "// $copy:replace_end" in line ||
+                "// $copy:strip_end" in line ||
+                "// $copy:insert_end" in line -> CopierState.COPYING
+              "// $copy:strip" in line -> copierState // Single line strip
               else ->
                 throw IllegalArgumentException(
                   "Failed to parse copybara annotation from ${file.path}:$lineNumber: $line"
@@ -101,10 +102,9 @@ object Prompt {
 
   fun filterTextureBitmap(proto: BrushFamilyProto): BrushFamilyProto {
     val placeholder = ByteString.copyFromUtf8("<PNG bytes omitted for brevity>")
-    return proto
-      .toBuilder()
-      .putAllTextureIdToBitmap(proto.textureIdToBitmapMap.mapValues { placeholder })
-      .build()
+    return proto.copy {
+      textureIdToBitmap.putAll(proto.textureIdToBitmapMap.mapValues { placeholder })
+    }
   }
 
   fun generatePromptContent(
@@ -137,7 +137,7 @@ ${stripFileContent(colorProtoFile)}
         throw IllegalArgumentException("Examples directory not found: ${examplesDir.path}")
       }
       val inputFiles =
-        examplesDir.listFiles { f -> f.extension == "brushfamily" }!!.sortedBy { it.name }
+        examplesDir.listFiles { f -> f.extension == "brushfamily" }.orEmpty().sortedBy { it.name }
 
       if (inputFiles.isNotEmpty()) {
         append("\n# Annotated Examples\n")

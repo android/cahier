@@ -136,7 +136,7 @@ class Converters(private val textureStore: CahierTextureBitmapStore? = null) {
   }
 
   @TypeConverter
-  fun toStringList(jsonString: String?): List<String>? {
+  fun toStringList(jsonString: String?): List<String> {
     if (jsonString == null) {
       return emptyList()
     }

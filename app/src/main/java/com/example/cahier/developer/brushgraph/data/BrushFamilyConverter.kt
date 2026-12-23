@@ -188,7 +188,7 @@ object BrushFamilyConverter {
     context: ConversionContext,
     path: MutableSet<String>,
   ): List<Node> {
-    if (path.contains(nodeId)) {
+    if (nodeId in path) {
       throw GraphValidationException(
         displayMessage = DisplayText.Resource(R.string.bg_err_cycle_detected, listOf(nodeId)),
         nodeId = nodeId,

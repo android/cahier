@@ -55,11 +55,12 @@ constructor(@param:ApplicationContext private val context: Context) : ViewModel(
 
   @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
   fun checkNotesRoleStatus() {
-    if (roleManager != null) {
+    val manager = roleManager
+    if (manager != null) {
       viewModelScope.launch {
         try {
-          _isRoleAvailable.value = roleManager!!.isRoleAvailable(RoleManager.ROLE_NOTES)
-          _isRoleHeld.value = roleManager!!.isRoleHeld(RoleManager.ROLE_NOTES)
+          _isRoleAvailable.value = manager.isRoleAvailable(RoleManager.ROLE_NOTES)
+          _isRoleHeld.value = manager.isRoleHeld(RoleManager.ROLE_NOTES)
           Log.d(
             TAG,
             "Role Status Check: " + "Available=${_isRoleAvailable.value}, Held=${_isRoleHeld.value}",
@@ -97,10 +98,11 @@ constructor(@param:ApplicationContext private val context: Context) : ViewModel(
   }
 
   fun updateRoleHeldStatus() {
-    if (roleManager != null) {
+    val manager = roleManager
+    if (manager != null) {
       viewModelScope.launch {
         try {
-          val currentlyHeld = roleManager!!.isRoleHeld(RoleManager.ROLE_NOTES)
+          val currentlyHeld = manager.isRoleHeld(RoleManager.ROLE_NOTES)
           _isRoleHeld.value = currentlyHeld
           Log.d(TAG, "Role Status Updated: Held=$currentlyHeld")
         } catch (e: Exception) {

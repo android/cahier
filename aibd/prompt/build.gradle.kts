@@ -27,12 +27,14 @@ application { mainClass.set("com.example.cahier.aibd.prompt.PromptKt") }
 // whereas Prompt.kt runs on the JVM and requires Protobuf Full for parsing textprotos.
 protobuf {
   protoc { artifact = "com.google.protobuf:protoc:${libs.versions.protobufJavalite.get()}" }
+  generateProtoTasks { all().forEach { task -> task.builtins { create("kotlin") } } }
 }
 
 sourceSets { main { proto { srcDir("../../ink-proto/src/main/proto") } } }
 
 dependencies {
   implementation(libs.protobuf.java)
+  implementation(libs.protobuf.kotlin)
   implementation(kotlin("stdlib"))
   implementation(libs.picocli)
 

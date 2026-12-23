@@ -26,7 +26,8 @@ import java.io.InputStreamReader
 import java.util.zip.GZIPOutputStream
 import kotlin.system.exitProcess
 
-fun validateAndCompressBrushFamily(textproto: String): ByteArray {
+@JvmName("validateAndCompressBrushFamily")
+internal fun validateAndCompressBrushFamily(textproto: String): ByteArray {
   val proto =
     try {
       TextFormat.parse(textproto, BrushFamilyProto::class.java)

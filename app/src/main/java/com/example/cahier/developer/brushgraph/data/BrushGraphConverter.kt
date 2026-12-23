@@ -137,7 +137,7 @@ object BrushGraphConverter {
 
     var layerIndex = 0
     for (layer in paint.textureLayers) {
-      val isNew = !textureDeduplicationMap.containsKey(layer)
+      val isNew = layer !in textureDeduplicationMap
       val layerId = textureDeduplicationMap.getOrPut(layer) { UUID.randomUUID().toString() }
       val layerData = NodeData.TextureLayer(layer)
 
@@ -156,7 +156,7 @@ object BrushGraphConverter {
 
     var colorIndex = 0
     for (cf in paint.colorFunctions) {
-      val isNew = !colorDeduplicationMap.containsKey(cf)
+      val isNew = cf !in colorDeduplicationMap
       val cfId = colorDeduplicationMap.getOrPut(cf) { UUID.randomUUID().toString() }
       val cfData = NodeData.ColorFunction(cf)
 
@@ -227,7 +227,7 @@ object BrushGraphConverter {
     val terminalNodeInfos = behavior.terminalNodes.map { convertNode(it) }
 
     fun buildGraphNode(info: InternalNodeInfo, depth: Int) {
-      if (assignedNodeIds.contains(info.id)) {
+      if (info.id in assignedNodeIds) {
         return
       }
 
@@ -277,7 +277,7 @@ object BrushGraphConverter {
     val processedNodes = mutableMapOf<Triple<Node, String, List<String>>, GraphNode>()
 
     for (node in behaviorNodes) {
-      if (removedNodeIds.contains(node.id)) continue
+      if (node.id in removedNodeIds) continue
 
       val nodeData = node.data as NodeData.Behavior
       if (nodeData.node is InterpolationNode || nodeData.node is BinaryOpNode) continue

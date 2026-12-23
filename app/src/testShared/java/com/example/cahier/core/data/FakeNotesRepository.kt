@@ -108,7 +108,7 @@ class FakeNotesRepository : NotesRepository {
     updateNoteField(noteId) { it.copy(isFavorite = !it.isFavorite) }
   }
 
-  override suspend fun updateNoteImageUriList(noteId: Long, imageUriList: List<String>?) {
+  override suspend fun updateNoteImageUriList(noteId: Long, imageUriList: List<String>) {
     updateNoteField(noteId) { it.copy(imageUriList = imageUriList) }
   }
 

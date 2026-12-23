@@ -48,5 +48,5 @@ interface NotesRepository {
   suspend fun toggleFavorite(noteId: Long)
 
   /** Updates the image URI list of a note. */
-  suspend fun updateNoteImageUriList(noteId: Long, imageUriList: List<String>?)
+  suspend fun updateNoteImageUriList(noteId: Long, imageUriList: List<String>)
 }

@@ -72,12 +72,11 @@ class DesktopDeployer(val adb: Adb = RealAdb(), val targetAppKey: String = "auto
         else -> targetFile
       }
 
-    val chosenApps = KEY_TO_APPS[targetAppKey] ?: KEY_TO_APPS["auto"]!!
+    val chosenApps = KEY_TO_APPS[targetAppKey] ?: APPS
     val targetApp =
       chosenApps.firstOrNull { adb.isInstalled(it.packageName) }
         ?: run {
-          val installedApps =
-            KEY_TO_APPS["auto"]!!.filter { it !in chosenApps && adb.isInstalled(it.packageName) }
+          val installedApps = APPS.filter { it !in chosenApps && adb.isInstalled(it.packageName) }
           val msg =
             "Selected app(s) ${chosenApps.joinToString { it.name }} are not detected as installed" +
               " on device. Installed apps: ${installedApps.joinToString { it.name }}"

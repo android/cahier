@@ -37,18 +37,20 @@ import androidx.compose.ui.draganddrop.toAndroidDragEvent
 import com.example.cahier.core.data.AppArgs
 import com.example.cahier.core.data.Note
 
-@OptIn(ExperimentalFoundationApi::class)
-fun createDropTarget(
-  activity: ComponentActivity?,
-  onUriReceived: (Uri, DragAndDropPermissions?) -> Unit,
-): DragAndDropTarget {
-  return object : DragAndDropTarget {
-    override fun onDrop(event: DragAndDropEvent): Boolean {
-      val dragEvent = event.toAndroidDragEvent()
-      val permission = activity?.requestDragAndDropPermissions(dragEvent)
-      val uri = dragEvent.clipData.getItemAt(0)?.uri
-      uri?.let { onUriReceived(it, permission) }
-      return true
+object DragAndDropUtils {
+  @OptIn(ExperimentalFoundationApi::class)
+  fun createDropTarget(
+    activity: ComponentActivity?,
+    onUriReceived: (Uri, DragAndDropPermissions?) -> Unit,
+  ): DragAndDropTarget {
+    return object : DragAndDropTarget {
+      override fun onDrop(event: DragAndDropEvent): Boolean {
+        val dragEvent = event.toAndroidDragEvent()
+        val permission = activity?.requestDragAndDropPermissions(dragEvent)
+        val uri = dragEvent.clipData.getItemAt(0)?.uri
+        uri?.let { onUriReceived(it, permission) }
+        return true
+      }
     }
   }
 }
@@ -70,7 +72,7 @@ fun Modifier.createDragAndDropSource(activity: Activity?, note: Note): Modifier 
   }
 
 @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
-fun getClipData(activity: Activity, note: Note): ClipData {
+private fun getClipData(activity: Activity, note: Note): ClipData {
   val componentName = activity.componentName
   val intent =
     Intent.makeMainActivity(componentName).apply {

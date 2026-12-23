@@ -73,7 +73,7 @@ class OfflineNotesRepository(
     }
   }
 
-  override suspend fun updateNoteImageUriList(noteId: Long, imageUriList: List<String>?) {
+  override suspend fun updateNoteImageUriList(noteId: Long, imageUriList: List<String>) {
     val note = notesDao.getNoteById(noteId)
     if (note != null) {
       val updatedNote = note.copy(imageUriList = imageUriList)
