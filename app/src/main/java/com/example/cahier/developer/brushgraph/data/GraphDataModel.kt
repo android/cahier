@@ -631,6 +631,23 @@ data class BrushGraph(
       .map { it.data.calculateMinimumRequiredVersion() }
       .maxOrNull() ?: Version.V0
   }
+
+  /**
+   * The name of the brush. It is the name on the Family node. Empty if the brush has no name or the
+   * graph has no Family node.
+   */
+  val brushName: String
+    get() = nodes.firstNotNullOfOrNull { (it.data as? NodeData.Family)?.name } ?: ""
+
+  /** Returns this graph with [name] as the name of the brush. */
+  fun withBrushName(name: String): BrushGraph =
+    copy(
+      nodes =
+        nodes.map { node ->
+          val data = node.data
+          if (data is NodeData.Family) node.copy(data = data.copy(name = name)) else node
+        }
+    )
 }
 
 sealed class Port(

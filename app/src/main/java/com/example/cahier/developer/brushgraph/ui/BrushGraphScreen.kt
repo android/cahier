@@ -20,8 +20,8 @@ package com.example.cahier.developer.brushgraph.ui
 
 import android.graphics.BitmapFactory
 import android.net.Uri
-import android.text.format.DateFormat
 import android.util.Log
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.Animatable
@@ -48,6 +48,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -220,23 +221,38 @@ fun BrushGraphScreen(onNavigateUp: () -> Unit, modifier: Modifier = Modifier) {
       }
     }
 
-  // Save to palette logic
-  var showSavePaletteDialog by remember { mutableStateOf(false) }
-  var paletteBrushNameInput by remember { mutableStateOf("") }
+  // Save and Save As logic
+  // Says why a brush whose graph has an error cannot be saved.
+  val showCannotSaveToast = {
+    Toast.makeText(context, R.string.bg_err_resolve_errors_before_saving, Toast.LENGTH_SHORT).show()
+  }
 
-  SaveToPaletteDialog(
-    show = showSavePaletteDialog,
-    onDismiss = { showSavePaletteDialog = false },
-    paletteBrushNameInput = paletteBrushNameInput,
-    onPaletteBrushNameInputChange = { paletteBrushNameInput = it },
-    onConfirm = {
-      if (paletteBrushNameInput.isNotBlank()) {
-        viewModel.saveToPalette(paletteBrushNameInput)
-        showSavePaletteDialog = false
-        paletteBrushNameInput = ""
-      }
-    },
-  )
+  var showSaveDialog by rememberSaveable { mutableStateOf(false) }
+  var showSaveAsDialog by rememberSaveable { mutableStateOf(false) }
+
+  if (showSaveDialog) {
+    BrushNameDialog(
+      title = stringResource(R.string.bg_save_to_cahier),
+      initialName = "",
+      onConfirm = { name ->
+        viewModel.saveBrush(name)
+        showSaveDialog = false
+      },
+      onDismiss = { showSaveDialog = false },
+    )
+  }
+
+  if (showSaveAsDialog) {
+    BrushNameDialog(
+      title = stringResource(R.string.bg_save_as),
+      initialName = uiState.graph.brushName,
+      onConfirm = { name ->
+        viewModel.saveBrushAs(name)
+        showSaveAsDialog = false
+      },
+      onDismiss = { showSaveAsDialog = false },
+    )
+  }
 
   CahierAppTheme {
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
@@ -534,20 +550,18 @@ fun BrushGraphScreen(onNavigateUp: () -> Unit, modifier: Modifier = Modifier) {
           menuSlot = {
             GraphActionMenu(
               onClose = onNavigateUp,
-              onExport = {
-                brushExportLauncher.launch(
-                  "custom_${
-                                        DateFormat.format(
-                                            "yyyyMMdd_HHmmss",
-                                            System.currentTimeMillis(),
-                                        )
-                                    }.brushfamily"
-                )
-              },
+              onExport = { brushExportLauncher.launch(viewModel.exportFileName()) },
               onLoadBrushFile = { brushFilePickerLauncher.launch(arrayOf("*/*")) },
-              onSaveToPalette = {
-                paletteBrushNameInput = ""
-                showSavePaletteDialog = true
+              canSave = uiState.canSave,
+              onSave = {
+                when {
+                  !uiState.canSave -> showCannotSaveToast()
+                  // A brush that has no name yet is saved once the dialog has asked for its name.
+                  !viewModel.saveBrush() -> showSaveDialog = true
+                }
+              },
+              onSaveAs = {
+                if (uiState.canSave) showSaveAsDialog = true else showCannotSaveToast()
               },
               onOrganize = viewModel::reorganize,
               onTutorialExitRequested = { showTutorialFinishDialog = true },

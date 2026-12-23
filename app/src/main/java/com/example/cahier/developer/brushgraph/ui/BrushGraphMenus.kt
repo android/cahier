@@ -39,6 +39,7 @@ import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FloatingActionButton
@@ -88,6 +89,8 @@ fun MoreOptionsMenu(
   isTutorialSandboxMode: Boolean,
   onSelectMode: () -> Unit,
   onTutorialAction: () -> Unit,
+  canSave: Boolean,
+  onSaveAs: () -> Unit,
   onExport: () -> Unit,
   onImport: () -> Unit,
   onOrganize: () -> Unit,
@@ -114,8 +117,25 @@ fun MoreOptionsMenu(
       },
       onClick = onTutorialAction,
     )
+    DropdownMenuItem(
+      text = {
+        Text(
+          stringResource(R.string.bg_menu_save_as),
+          color = if (canSave) Color.Unspecified else cannotSaveContentColor(),
+        )
+      },
+      onClick = onSaveAs,
+      // The tutorial builds its brush in place of the brush in the editor, so that brush cannot
+      // be saved while the tutorial runs.
+      enabled = !isTutorialSandboxMode,
+    )
     DropdownMenuItem(text = { Text(stringResource(R.string.bg_export)) }, onClick = onExport)
-    DropdownMenuItem(text = { Text(stringResource(R.string.bg_import)) }, onClick = onImport)
+    DropdownMenuItem(
+      text = { Text(stringResource(R.string.bg_import)) },
+      onClick = onImport,
+      // An import would replace the brush that the tutorial restores when it ends.
+      enabled = !isTutorialSandboxMode,
+    )
     DropdownMenuItem(text = { Text(stringResource(R.string.bg_organize)) }, onClick = onOrganize)
     var itemSize by remember { mutableStateOf(IntSize.Zero) }
     val density = LocalDensity.current
@@ -309,12 +329,28 @@ internal fun SpeedDial(
   }
 }
 
+/**
+ * The color of Save and "Save As…" while the graph has an error. They look like disabled items, but
+ * they can be tapped, so that a tap can say why the brush cannot be saved.
+ */
+@Composable
+private fun cannotSaveContentColor(): Color =
+  MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+
+/**
+ * The bar of actions at the top of the Brush Graph editor.
+ *
+ * @param canSave False while the graph has an error. Save and "Save As…" then look disabled, and
+ *   [onSave] and [onSaveAs] are still called when they are tapped.
+ */
 @Composable
 fun GraphActionMenu(
   onClose: () -> Unit,
   onExport: () -> Unit,
   onLoadBrushFile: () -> Unit,
-  onSaveToPalette: () -> Unit,
+  canSave: Boolean,
+  onSave: () -> Unit,
+  onSaveAs: () -> Unit,
   onOrganize: () -> Unit,
   onTutorialExitRequested: () -> Unit,
   presetBrushes: List<CustomBrush>,
@@ -416,6 +452,11 @@ fun GraphActionMenu(
               showTutorialWarningDialog = true
             }
           },
+          canSave = canSave,
+          onSaveAs = {
+            showMoreMenu = false
+            onSaveAs()
+          },
           onExport = {
             showMoreMenu = false
             onExport()
@@ -459,7 +500,17 @@ fun GraphActionMenu(
       Spacer(Modifier.width(8.dp))
 
       Button(
-        onClick = onSaveToPalette,
+        onClick = onSave,
+        enabled = !isTutorialSandboxMode,
+        colors =
+          if (canSave) {
+            ButtonDefaults.buttonColors()
+          } else {
+            ButtonDefaults.buttonColors(
+              containerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
+              contentColor = cannotSaveContentColor(),
+            )
+          },
         shape = RoundedCornerShape(16.dp),
         modifier = Modifier.height(40.dp),
       ) {

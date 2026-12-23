@@ -31,6 +31,7 @@ import com.example.cahier.R
 import com.example.cahier.core.data.BrushRegistry
 import com.example.cahier.core.data.CahierTextureBitmapStore
 import com.example.cahier.core.data.CustomBrushEntity
+import com.example.cahier.core.data.FakeDraftBrushDao
 import com.example.cahier.core.data.TextureIds
 import com.example.cahier.developer.brushdesigner.data.FakeCustomBrushDao
 import com.example.cahier.developer.brushgraph.data.BrushGraph
@@ -39,8 +40,11 @@ import com.example.cahier.developer.brushgraph.data.DisplayText
 import com.example.cahier.developer.brushgraph.data.GraphEdge
 import com.example.cahier.developer.brushgraph.data.GraphNode
 import com.example.cahier.developer.brushgraph.data.GraphPoint
+import com.example.cahier.developer.brushgraph.data.GraphValidationException
 import com.example.cahier.developer.brushgraph.data.NodeData
+import com.example.cahier.developer.brushgraph.data.ValidationSeverity
 import com.example.cahier.developer.brushgraph.data.clientTextureId
+import com.google.common.truth.Expect
 import com.google.common.truth.Truth.assertThat
 import java.io.File
 import kotlin.test.assertIs
@@ -57,11 +61,17 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class BrushGraphViewModelTest {
+
+  @get:Rule val expect: Expect = Expect.create()
+
+  @get:Rule val temporaryFolder = TemporaryFolder()
 
   private val testDispatcher = StandardTestDispatcher()
   private val testScope = TestScope(testDispatcher)
@@ -79,10 +89,17 @@ class BrushGraphViewModelTest {
     mockTextureStore = CahierTextureBitmapStore(context)
 
     val repoScope = CoroutineScope(SupervisorJob() + testDispatcher)
-    repository = DefaultBrushGraphRepository(fakeDao, mockTextureStore, repoScope, context)
+    repository =
+      DefaultBrushGraphRepository(
+        FakeDraftBrushDao(),
+        fakeDao,
+        mockTextureStore,
+        repoScope,
+        context,
+        ioDispatcher = testDispatcher,
+      )
     viewModel =
       BrushGraphViewModel(
-        fakeDao,
         BrushRegistry(context, fakeDao, mockTextureStore, ioDispatcher = testDispatcher),
         mockTextureStore,
         repository,
@@ -349,11 +366,14 @@ class BrushGraphViewModelTest {
   }
 
   @Test
-  fun startTutorialSandbox_updatesState() = testScope.runTest {
-    assertThat(viewModel.isTutorialSandboxMode).isFalse()
+  fun startTutorialSandbox_updatesStateAndKeepsBrushName() = testScope.runTest {
+    repository.openBrush(StockBrushes.dashedLine(), id = "brush-id", name = "Dashes")
+    expect.that(viewModel.isTutorialSandboxMode).isFalse()
 
     viewModel.startTutorialSandbox()
-    assertThat(viewModel.isTutorialSandboxMode).isTrue()
+
+    expect.that(viewModel.isTutorialSandboxMode).isTrue()
+    expect.that(repository.graph.value.brushName).isEqualTo("Dashes")
   }
 
   @Test
@@ -386,31 +406,172 @@ class BrushGraphViewModelTest {
   }
 
   @Test
-  fun saveToPalette_callsDao() = testScope.runTest {
-    val brushName = "testBrush"
+  fun saveBrush_brushHasNoName_savesNothingUntilNameIsGiven() = testScope.runTest {
+    val isSavedWithoutName = viewModel.saveBrush()
+    testScope.advanceUntilIdle()
+    val userBrushesWithoutName = fakeDao.getAllCustomBrushesSync()
 
-    viewModel.saveToPalette(brushName)
-
+    val isSavedWithName = viewModel.saveBrush("Pencil")
     testScope.advanceUntilIdle()
 
-    val savedBrushes = fakeDao.getAllCustomBrushes().first()
-    assertThat(savedBrushes.map { it.name }).contains(brushName)
+    expect.that(isSavedWithoutName).isFalse()
+    expect.that(userBrushesWithoutName).isEmpty()
+    expect.that(isSavedWithName).isTrue()
+    expect.that(fakeDao.getAllCustomBrushesSync().map { it.name }).containsExactly("Pencil")
+    expect.that(viewModel.uiState.value.graph.brushName).isEqualTo("Pencil")
   }
 
   @Test
-  fun saveToPalette_existingName_replacesBrushAndKeepsItsId() = testScope.runTest {
-    fakeDao.saveCustomBrush(
-      CustomBrushEntity(name = "testBrush", brushBytes = byteArrayOf(), id = "existing-id")
-    )
+  fun saveBrush_brushHasName_savesUserBrushWithIdAndNameOfBrush() = testScope.runTest {
+    repository.openBrush(StockBrushes.dashedLine(), id = "brush-id", name = "Dashes")
 
-    viewModel.saveToPalette("testBrush")
-
+    val isSaved = viewModel.saveBrush()
     testScope.advanceUntilIdle()
 
-    val savedBrush = fakeDao.getAllCustomBrushes().first().single()
-    assertThat(savedBrush.id).isEqualTo("existing-id")
-    assertThat(savedBrush.brushBytes).isNotEmpty()
+    expect.that(isSaved).isTrue()
+    val userBrush = fakeDao.getAllCustomBrushesSync().single()
+    expect.that(userBrush.id).isEqualTo("brush-id")
+    expect.that(userBrush.name).isEqualTo("Dashes")
   }
+
+  @Test
+  fun saveBrushAs_addsUserBrushWithThatNameAndIgnoresBlankName() = testScope.runTest {
+    repository.openBrush(StockBrushes.dashedLine(), id = "brush-id", name = "Dashes")
+
+    viewModel.saveBrushAs(" ")
+    testScope.advanceUntilIdle()
+    expect.that(fakeDao.getAllCustomBrushesSync()).isEmpty()
+
+    viewModel.saveBrushAs("Copy of Dashes")
+    testScope.advanceUntilIdle()
+
+    val userBrush = fakeDao.getAllCustomBrushesSync().single()
+    expect.that(userBrush.id).isNotEqualTo("brush-id")
+    expect.that(userBrush.name).isEqualTo("Copy of Dashes")
+    expect.that(viewModel.uiState.value.graph.brushName).isEqualTo("Copy of Dashes")
+  }
+
+  @Test
+  fun tutorialSandbox_ignoresSaveAndImport() = testScope.runTest {
+    val file = temporaryFolder.newFile("Imported.brushfamily")
+    file.outputStream().use { StockBrushes.marker().encode(it, mockTextureStore) }
+    viewModel.startTutorialSandbox()
+
+    // The brush has no name. A result of false would make the screen ask for one.
+    val isNameAccepted = viewModel.saveBrush()
+    viewModel.saveBrush("Pencil")
+    viewModel.saveBrushAs("Pencil")
+    viewModel.importBrushFromUri(Uri.fromFile(file))
+    testScope.advanceUntilIdle()
+
+    expect.that(isNameAccepted).isTrue()
+    expect.that(fakeDao.getAllCustomBrushesSync()).isEmpty()
+    expect.that(repository.graph.value.brushName).isEmpty()
+  }
+
+  @Test
+  fun importBrushFromUri_thenSaveBrush_addsUserBrushAndKeepsUserBrushThatWasOpen() =
+    testScope.runTest {
+      val openUserBrush =
+        CustomBrushEntity("Open", byteArrayOf(1), id = "open-id", lastModifiedMillis = 1L)
+      fakeDao.saveCustomBrush(openUserBrush)
+      repository.openBrush(StockBrushes.dashedLine(), id = "open-id", name = "Open")
+      val file = temporaryFolder.newFile("Imported.brushfamily")
+      file.outputStream().use { StockBrushes.marker().encode(it, mockTextureStore) }
+
+      viewModel.importBrushFromUri(Uri.fromFile(file))
+      testScope.advanceUntilIdle()
+      viewModel.saveBrush()
+      testScope.advanceUntilIdle()
+
+      expect.that(fakeDao.getCustomBrushById("open-id")).isEqualTo(openUserBrush)
+      val importedUserBrush = fakeDao.getAllCustomBrushesSync().single { it.id != "open-id" }
+      expect.that(importedUserBrush.name).isEqualTo("Imported")
+    }
+
+  @Test
+  fun importBrushFromUri_brushHasEmbeddedTexture_addsTextureToAllTextureIds() = testScope.runTest {
+    // The texture is in another store, so only loading the brush can add it to the view model.
+    val context = InstrumentationRegistry.getInstrumentation().targetContext
+    val storeWithTexture = CahierTextureBitmapStore(context)
+    val textureId =
+      storeWithTexture.loadTexture(
+        "test-texture",
+        Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888),
+      )
+    val file = temporaryFolder.newFile()
+    file.outputStream().use {
+      StockBrushes.emojiHighlighter(textureId).encode(it, storeWithTexture)
+    }
+
+    viewModel.importBrushFromUri(Uri.fromFile(file))
+    testScope.advanceUntilIdle()
+
+    assertThat(viewModel.uiState.value.allTextureIds.map(TextureIds::withoutHash))
+      .contains("test-texture")
+  }
+
+  @Test
+  fun canSave_isFalseOnlyWhenGraphHasError() = testScope.runTest {
+    testScope.advanceUntilIdle()
+    expect.that(viewModel.uiState.value.canSave).isTrue()
+    expect
+      .that(
+        BrushGraphUiState(
+            graphIssues =
+              listOf(
+                GraphValidationException(
+                  DisplayText.Literal("Warning"),
+                  severity = ValidationSeverity.WARNING,
+                ),
+                GraphValidationException(
+                  DisplayText.Literal("Debug message"),
+                  severity = ValidationSeverity.DEBUG,
+                ),
+              )
+          )
+          .canSave
+      )
+      .isTrue()
+
+    // A graph without a Family node has an error.
+    repository.setGraph(BrushGraph())
+    viewModel.validate()
+    testScope.advanceUntilIdle()
+    expect.that(viewModel.uiState.value.canSave).isFalse()
+  }
+
+  @Test
+  fun exportFileName_sanitizesNameOrFallsBackToTimestamp() = testScope.runTest {
+    expect.that(viewModel.exportFileName()).matches("custom_\\d{8}_\\d{6}\\.brushfamily")
+
+    repository.openBrush(StockBrushes.dashedLine(), name = "   ")
+    expect.that(viewModel.exportFileName()).matches("custom_\\d{8}_\\d{6}\\.brushfamily")
+
+    repository.openBrush(StockBrushes.dashedLine(), name = "My brush 2: a/b\\c*d?e\"f<g>h|i\n\t")
+    expect.that(viewModel.exportFileName()).isEqualTo("My brush 2_ a_b_c_d_e_f_g_h_i__.brushfamily")
+  }
+
+  @Test
+  fun endTutorialSandbox_keepChanges_opensNewUnsavedBrushAndDoesNotOverwritePreviousUserBrush() =
+    testScope.runTest {
+      val savedUserBrush =
+        CustomBrushEntity("Dashes", byteArrayOf(1), id = "brush-id", lastModifiedMillis = 1L)
+      fakeDao.saveCustomBrush(savedUserBrush)
+      repository.openBrush(StockBrushes.dashedLine(), id = "brush-id", name = "Dashes")
+      viewModel.startTutorialSandbox()
+
+      viewModel.endTutorialSandbox(keepChanges = true)
+      testScope.advanceUntilIdle()
+
+      expect.that(viewModel.saveBrush()).isFalse()
+      expect.that(viewModel.saveBrush("Tutorial Brush")).isTrue()
+      testScope.advanceUntilIdle()
+      expect.that(fakeDao.getCustomBrushById("brush-id")).isEqualTo(savedUserBrush)
+      expect
+        .that(fakeDao.getAllCustomBrushesSync().map { it.name })
+        .containsExactly("Dashes", "Tutorial Brush")
+    }
 
   @Test
   fun uploadTexture_newTexture_addsTextureToAllTextureIds() = testScope.runTest {

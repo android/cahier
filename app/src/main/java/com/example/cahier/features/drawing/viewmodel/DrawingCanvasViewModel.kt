@@ -22,7 +22,6 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Matrix
 import android.net.Uri
-import android.util.Log
 import android.view.DragAndDropPermissions
 import androidx.annotation.UiThread
 import androidx.appcompat.app.AppCompatDelegate
@@ -41,7 +40,6 @@ import androidx.ink.brush.compose.createWithComposeColor
 import androidx.ink.geometry.AffineTransform
 import androidx.ink.geometry.Intersection.intersects
 import androidx.ink.rendering.android.canvas.CanvasStrokeRenderer
-import androidx.ink.storage.encode
 import androidx.ink.strokes.ExperimentalInkEraserApi
 import androidx.ink.strokes.Stroke
 import androidx.lifecycle.SavedStateHandle
@@ -51,13 +49,10 @@ import coil3.ImageLoader
 import coil3.request.ImageRequest
 import coil3.request.allowHardware
 import coil3.toBitmap
-import com.example.cahier.core.data.AUTOSAVE_KEY
 import com.example.cahier.core.data.BrushRegistry
 import com.example.cahier.core.data.CahierStroke
 import com.example.cahier.core.data.CahierTextureBitmapStore
 import com.example.cahier.core.data.CustomBrush
-import com.example.cahier.core.data.CustomBrushDao
-import com.example.cahier.core.data.CustomBrushEntity
 import com.example.cahier.core.data.Note
 import com.example.cahier.core.data.NotesRepository
 import com.example.cahier.core.di.ApplicationScope
@@ -66,9 +61,9 @@ import com.example.cahier.core.di.IoDispatcher
 import com.example.cahier.core.navigation.DrawingCanvasDestination
 import com.example.cahier.core.ui.CahierUiState
 import com.example.cahier.core.utils.FileHelper
+import com.example.cahier.developer.brushgraph.data.BrushGraphRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
-import java.io.ByteArrayOutputStream
 import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineDispatcher
@@ -103,7 +98,7 @@ constructor(
   private val noteRepository: NotesRepository,
   val fileHelper: FileHelper,
   private val imageLoader: ImageLoader,
-  private val customBrushDao: CustomBrushDao,
+  private val brushGraphRepository: BrushGraphRepository,
   private val brushRegistry: BrushRegistry,
   val textureStore: CahierTextureBitmapStore,
   @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
@@ -596,19 +591,23 @@ constructor(
     )
   }
 
-  suspend fun saveCurrentBrushToAutosave() {
-    withContext(ioDispatcher) {
-      try {
-        val stream = ByteArrayOutputStream()
-        _selectedBrush.value.family.encode(stream, textureStore)
-        val encodedBrushFamily = stream.toByteArray()
-        customBrushDao.saveCustomBrush(
-          CustomBrushEntity(AUTOSAVE_KEY, encodedBrushFamily, id = AUTOSAVE_KEY)
-        )
-        Log.d(TAG, "Auto saved brush to database successfully")
-      } catch (e: Exception) {
-        Log.e(TAG, "Error auto saving brush to database", e)
-      }
+  /**
+   * Opens the selected brush in the Brush Graph editor.
+   *
+   * A user brush is opened with its ID and its name, so saving it in the editor replaces that user
+   * brush. The editor shows it as it was last saved, or, if it was open in the editor before, with
+   * the changes that were not saved there. A stock brush or a preset is opened as a brush that was
+   * never saved.
+   */
+  suspend fun putCurrentBrushIntoEditor() {
+    // An ID can belong to a preset and to a user brush. It then stands for the preset, which comes
+    // first in the list.
+    val customBrush = _customBrushes.value.find { it.id == selectedCustomBrushId }
+    // Only a user brush can be removed.
+    if (customBrush != null && customBrush.isRemovable) {
+      brushGraphRepository.openBrush(customBrush.brushFamily, customBrush.id, customBrush.name)
+    } else {
+      brushGraphRepository.openBrush(_selectedBrush.value.family)
     }
   }
 
@@ -621,7 +620,6 @@ constructor(
   private fun Stroke.isEraserStroke(): Boolean = brush.family === eraserBrushFamily
 
   companion object {
-    private const val TAG = "DrawingCanvasViewModel"
     private const val HIGHLIGHTER_ALPHA = 0.3f
     private const val DEFAULT_ERASER_SIZE = 20f
   }
