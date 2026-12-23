@@ -510,34 +510,41 @@ private fun AdaptivePreviewControlsLayout(
   content: @Composable () -> Unit,
 ) {
   Layout(content = content, modifier = modifier) { measurables, constraints ->
-    if (measurables.size == 1) {
-      val placeable = measurables[0].measure(constraints)
-      layout(placeable.width, placeable.height) { placeable.placeRelative(0, 0) }
-    } else if (measurables.size >= 2) {
-      val controlsMeasurable = measurables[0]
-      val badgeMeasurable = measurables[1]
-
-      val minBadgePx = badgeMinWidth.roundToPx()
-      val controlsMaxWidth = maxOf(0, constraints.maxWidth - minBadgePx)
-
-      // Measure controls first up to available width minus minimum badge width
-      val controlsPlaceable =
-        controlsMeasurable.measure(constraints.copy(minWidth = 0, maxWidth = controlsMaxWidth))
-
-      // Badge takes all the remaining space
-      val badgeWidth = maxOf(minBadgePx, constraints.maxWidth - controlsPlaceable.width)
-      val badgePlaceable =
-        badgeMeasurable.measure(constraints.copy(minWidth = badgeWidth, maxWidth = badgeWidth))
-
-      val totalWidth = minOf(constraints.maxWidth, controlsPlaceable.width + badgePlaceable.width)
-      val height = maxOf(controlsPlaceable.height, badgePlaceable.height)
-
-      layout(totalWidth, height) {
-        controlsPlaceable.placeRelative(0, (height - controlsPlaceable.height) / 2)
-        badgePlaceable.placeRelative(controlsPlaceable.width, (height - badgePlaceable.height) / 2)
+    when {
+      measurables.size == 1 -> {
+        val placeable = measurables[0].measure(constraints)
+        layout(placeable.width, placeable.height) { placeable.placeRelative(0, 0) }
       }
-    } else {
-      layout(0, 0) {}
+      measurables.size >= 2 -> {
+        val controlsMeasurable = measurables[0]
+        val badgeMeasurable = measurables[1]
+
+        val minBadgePx = badgeMinWidth.roundToPx()
+        val controlsMaxWidth = maxOf(0, constraints.maxWidth - minBadgePx)
+
+        // Measure controls first up to available width minus minimum badge width
+        val controlsPlaceable =
+          controlsMeasurable.measure(constraints.copy(minWidth = 0, maxWidth = controlsMaxWidth))
+
+        // Badge takes all the remaining space
+        val badgeWidth = maxOf(minBadgePx, constraints.maxWidth - controlsPlaceable.width)
+        val badgePlaceable =
+          badgeMeasurable.measure(constraints.copy(minWidth = badgeWidth, maxWidth = badgeWidth))
+
+        val totalWidth = minOf(constraints.maxWidth, controlsPlaceable.width + badgePlaceable.width)
+        val height = maxOf(controlsPlaceable.height, badgePlaceable.height)
+
+        layout(totalWidth, height) {
+          controlsPlaceable.placeRelative(0, (height - controlsPlaceable.height) / 2)
+          badgePlaceable.placeRelative(
+            controlsPlaceable.width,
+            (height - badgePlaceable.height) / 2,
+          )
+        }
+      }
+      else -> {
+        layout(0, 0) {}
+      }
     }
   }
 }

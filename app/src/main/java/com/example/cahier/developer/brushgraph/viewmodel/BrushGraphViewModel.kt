@@ -245,10 +245,16 @@ constructor(
     _uiState.update { it.copy(selectedNodeId = newNodeId) }
     validate()
 
-    if (data is NodeData.Behavior) {
-      advanceTutorial(TutorialAction.ADD_INPUT_FAB) || advanceTutorial(TutorialAction.ADD_BEHAVIOR)
-    } else if (data is NodeData.ColorFunction) {
-      advanceTutorial(TutorialAction.ADD_COLOR)
+    when (data) {
+      is NodeData.Behavior -> {
+        advanceTutorial(TutorialAction.ADD_INPUT_FAB) ||
+          advanceTutorial(TutorialAction.ADD_BEHAVIOR)
+      }
+      is NodeData.ColorFunction -> {
+        advanceTutorial(TutorialAction.ADD_COLOR)
+      }
+      // Other node types do not trigger a tutorial action.
+      else -> Unit
     }
     return newNodeId
   }
@@ -302,7 +308,7 @@ constructor(
     if (node?.data is NodeData.Family) return
     _uiState.update { state ->
       val newSelected =
-        if (state.selectedNodeIds.contains(nodeId)) {
+        if (nodeId in state.selectedNodeIds) {
           state.selectedNodeIds - nodeId
         } else {
           state.selectedNodeIds + nodeId
@@ -463,10 +469,15 @@ constructor(
 
     addEdge(newNodeId, targetNodeId, targetPortId)
 
-    if (nodeData is NodeData.Behavior) {
-      advanceTutorial(TutorialAction.ADD_BEHAVIOR)
-    } else if (nodeData is NodeData.ColorFunction) {
-      advanceTutorial(TutorialAction.ADD_COLOR)
+    when (nodeData) {
+      is NodeData.Behavior -> {
+        advanceTutorial(TutorialAction.ADD_BEHAVIOR)
+      }
+      is NodeData.ColorFunction -> {
+        advanceTutorial(TutorialAction.ADD_COLOR)
+      }
+      // Other node types do not trigger a tutorial action.
+      else -> Unit
     }
     return newNodeId
   }

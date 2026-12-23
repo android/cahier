@@ -122,11 +122,7 @@ fun NodeWidget(
     val addButtonTextColor: Color,
   )
 
-  val (
-    backgroundColorByNodeData,
-    textColorByNodeData,
-    addButtonColorByNodeData,
-    addButtonTextColorByNodeData) =
+  val colorsByNodeData =
     when (node.data) {
       is NodeData.Coat,
       is NodeData.Tip,
@@ -172,8 +168,7 @@ fun NodeWidget(
     val addButtonColor: Color,
     val addButtonTextColor: Color,
   )
-  val (
-    backgroundColor, outlineWeight, outlineColor, textColor, addButtonColor, addButtonTextColor) =
+  val colors =
     when {
       node.isDisabled ->
         NodeColors(
@@ -181,8 +176,8 @@ fun NodeWidget(
           1.dp,
           MaterialTheme.colorScheme.outline.copy(alpha = 0.38f),
           MaterialTheme.colorScheme.onSurface,
-          addButtonColorByNodeData,
-          addButtonTextColorByNodeData,
+          colorsByNodeData.addButtonColor,
+          colorsByNodeData.addButtonTextColor,
         )
 
       isActiveSource || isPressed || isSelected || isInSelectedSet ->
@@ -217,12 +212,12 @@ fun NodeWidget(
 
       else ->
         NodeColors(
-          backgroundColorByNodeData,
+          colorsByNodeData.backgroundColor,
           1.dp,
           MaterialTheme.colorScheme.outline,
-          textColorByNodeData,
-          addButtonColorByNodeData,
-          addButtonTextColorByNodeData,
+          colorsByNodeData.textColor,
+          colorsByNodeData.addButtonColor,
+          colorsByNodeData.addButtonTextColor,
         )
     }
   Box(
@@ -260,8 +255,8 @@ fun NodeWidget(
           with(density) {
             Modifier.width(w.toDp())
               .height(h.toDp())
-              .background(backgroundColor, RoundedCornerShape(8.dp))
-              .border(outlineWeight, outlineColor, RoundedCornerShape(8.dp))
+              .background(colors.backgroundColor, RoundedCornerShape(8.dp))
+              .border(colors.outlineWeight, colors.outlineColor, RoundedCornerShape(8.dp))
           }
         )
   ) {
@@ -278,7 +273,7 @@ fun NodeWidget(
               node = node,
               graph = graph,
               strokeRenderer = strokeRenderer,
-              textColor = textColor,
+              textColor = colors.textColor,
               allTextureIds = allTextureIds,
             )
 
@@ -288,9 +283,9 @@ fun NodeWidget(
               visiblePorts = visiblePorts,
               isSelectionMode = isSelectionMode,
               onPortClick = onPortClick,
-              textColor = textColor,
-              addButtonColor = addButtonColor,
-              addButtonTextColor = addButtonTextColor,
+              textColor = colors.textColor,
+              addButtonColor = colors.addButtonColor,
+              addButtonTextColor = colors.addButtonTextColor,
             )
           }
 
@@ -312,7 +307,7 @@ fun NodeWidget(
 
         if (node.data is NodeData.Family) {
           // Division Line
-          Box(modifier = Modifier.fillMaxHeight().width(2.dp).background(outlineColor))
+          Box(modifier = Modifier.fillMaxHeight().width(2.dp).background(colors.outlineColor))
 
           SineWavePreview(
             brush = brush,

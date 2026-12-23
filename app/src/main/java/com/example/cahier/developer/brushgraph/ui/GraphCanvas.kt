@@ -224,7 +224,7 @@ fun GraphCanvas(
                 isSelected = node.id == selectedNodeId,
                 zoom = zoom,
                 onMove = { delta ->
-                  if (isSelectionMode && selectedNodeIds.contains(node.id)) {
+                  if (isSelectionMode && node.id in selectedNodeIds) {
                     for (selId in selectedNodeIds) {
                       val currentPos = nodeRegistry.getNodePosition(selId) ?: Offset.Zero
                       nodeRegistry.updateNodePosition(selId, currentPos + delta)
@@ -241,7 +241,7 @@ fun GraphCanvas(
                 onReorderPorts = onReorderPorts,
                 onDragStart = { draggingNodeId = node.id },
                 isSelectionMode = isSelectionMode,
-                isInSelectedSet = selectedNodeIds.contains(node.id),
+                isInSelectedSet = node.id in selectedNodeIds,
                 onLongPress = { onNodeLongPress(node.id) },
                 allTextureIds = allTextureIds,
                 onDrag = { change ->
@@ -265,17 +265,20 @@ fun GraphCanvas(
                 onPortDrag = { side, portId, isStart ->
                   if (!isSelectionMode) {
                     if (isStart) {
-                      if (side == PortSide.OUTPUT) {
-                        activeSourcePort = Port.Output(node.id, portId)
-                      } else if (side == PortSide.INPUT) {
-                        val edge =
-                          graph.edges.find {
-                            it.toNodeId == node.id && it.toPortId == portId && !it.isDisabled
-                          }
+                      when (side) {
+                        PortSide.OUTPUT -> {
+                          activeSourcePort = Port.Output(node.id, portId)
+                        }
+                        PortSide.INPUT -> {
+                          val edge =
+                            graph.edges.find {
+                              it.toNodeId == node.id && it.toPortId == portId && !it.isDisabled
+                            }
 
-                        if (edge != null) {
-                          activeSourcePort = Port.Output(edge.fromNodeId)
-                          onEdgeDetach(edge)
+                          if (edge != null) {
+                            activeSourcePort = Port.Output(edge.fromNodeId)
+                            onEdgeDetach(edge)
+                          }
                         }
                       }
                     }

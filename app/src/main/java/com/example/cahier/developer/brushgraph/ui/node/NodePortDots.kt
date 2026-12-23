@@ -109,12 +109,15 @@ fun BoxScope.NodePortDots(
           var minValidIndex = if (data is NodeData.Coat) 1 else 0
 
           if (data is NodeData.Paint) {
-            if (index in 0 until T) {
-              minValidIndex = 0
-              maxValidIndex = T - 1
-            } else if (index in (T + 1) until (T + 1 + C)) {
-              minValidIndex = T + 1
-              maxValidIndex = T + 1 + C - 1
+            when (index) {
+              in 0 until T -> {
+                minValidIndex = 0
+                maxValidIndex = T - 1
+              }
+              in (T + 1) until (T + 1 + C) -> {
+                minValidIndex = T + 1
+                maxValidIndex = T + 1 + C - 1
+              }
             }
           }
 

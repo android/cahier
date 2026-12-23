@@ -396,56 +396,59 @@ fun BrushGraphScreen(onNavigateUp: () -> Unit, modifier: Modifier = Modifier) {
                       }
                   },
             ) {
-              if (selectedNode != null) {
-                NodeInspector(
-                  node = selectedNode,
-                  onUpdate = { viewModel.updateNodeData(selectedNode.id, it) },
-                  onDisableChange = { viewModel.setNodeDisabled(selectedNode.id, it) },
-                  onChooseColor = { initialColor, onColorSelected ->
-                    colorPickerInitialColor = initialColor
-                    colorPickerOnColorSelected = onColorSelected
-                    showColorPicker = true
-                  },
-                  allTextureIds = uiState.allTextureIds,
-                  onLoadTexture = { texturePickerLauncher.launch(arrayOf("image/*")) },
-                  onCopyTextureAs = viewModel::copyTextureAs,
-                  strokeRenderer = renderer,
-                  textFieldsLocked = uiState.textFieldsLocked,
-                  targetVersion = uiState.graph.targetVersion,
-                  onDelete = { viewModel.deleteNode(selectedNode.id) },
-                  onFieldEditComplete = { viewModel.advanceTutorial(TutorialAction.EDIT_FIELD) },
-                  onDropdownEditComplete = {
-                    viewModel.advanceTutorial(TutorialAction.EDIT_DROPDOWN)
-                  },
-                )
-              } else if (selectedEdge != null) {
-                val fromNode = uiState.graph.nodes.find { it.id == selectedEdge.fromNodeId }
-                val toNode = uiState.graph.nodes.find { it.id == selectedEdge.toNodeId }
-                if (fromNode != null && toNode != null) {
-                  val visiblePorts = toNode.getVisiblePorts(uiState.graph)
-                  val port = visiblePorts.find { it.id == selectedEdge.toPortId }
-                  val inputLabel = port?.label
-                  EdgeInspector(
-                    edge = selectedEdge,
-                    fromNode = fromNode,
-                    toNode = toNode,
-                    inputLabel = inputLabel,
+              when {
+                selectedNode != null -> {
+                  NodeInspector(
+                    node = selectedNode,
+                    onUpdate = { viewModel.updateNodeData(selectedNode.id, it) },
+                    onDisableChange = { viewModel.setNodeDisabled(selectedNode.id, it) },
+                    onChooseColor = { initialColor, onColorSelected ->
+                      colorPickerInitialColor = initialColor
+                      colorPickerOnColorSelected = onColorSelected
+                      showColorPicker = true
+                    },
                     allTextureIds = uiState.allTextureIds,
-                    onNodeFocus = { nodeId: String -> viewModel.centerNode(nodeId) },
-                    onDisableChange = { viewModel.setEdgeDisabled(selectedEdge, it) },
-                    onDelete = { viewModel.deleteEdge(selectedEdge) },
-                    onAddNodeBetween = {
-                      val fromNodePos =
-                        nodeRegistry.getNodePosition(selectedEdge.fromNodeId) ?: Offset.Zero
-                      val toNodePos =
-                        nodeRegistry.getNodePosition(selectedEdge.toNodeId) ?: Offset.Zero
-                      val midpoint = (fromNodePos + toNodePos) / 2f
-                      val newNodeId = viewModel.addNodeBetween(selectedEdge)
-                      if (newNodeId != null) {
-                        nodeRegistry.updateNodePosition(newNodeId, midpoint)
-                      }
+                    onLoadTexture = { texturePickerLauncher.launch(arrayOf("image/*")) },
+                    onCopyTextureAs = viewModel::copyTextureAs,
+                    strokeRenderer = renderer,
+                    textFieldsLocked = uiState.textFieldsLocked,
+                    targetVersion = uiState.graph.targetVersion,
+                    onDelete = { viewModel.deleteNode(selectedNode.id) },
+                    onFieldEditComplete = { viewModel.advanceTutorial(TutorialAction.EDIT_FIELD) },
+                    onDropdownEditComplete = {
+                      viewModel.advanceTutorial(TutorialAction.EDIT_DROPDOWN)
                     },
                   )
+                }
+                selectedEdge != null -> {
+                  val fromNode = uiState.graph.nodes.find { it.id == selectedEdge.fromNodeId }
+                  val toNode = uiState.graph.nodes.find { it.id == selectedEdge.toNodeId }
+                  if (fromNode != null && toNode != null) {
+                    val visiblePorts = toNode.getVisiblePorts(uiState.graph)
+                    val port = visiblePorts.find { it.id == selectedEdge.toPortId }
+                    val inputLabel = port?.label
+                    EdgeInspector(
+                      edge = selectedEdge,
+                      fromNode = fromNode,
+                      toNode = toNode,
+                      inputLabel = inputLabel,
+                      allTextureIds = uiState.allTextureIds,
+                      onNodeFocus = { nodeId: String -> viewModel.centerNode(nodeId) },
+                      onDisableChange = { viewModel.setEdgeDisabled(selectedEdge, it) },
+                      onDelete = { viewModel.deleteEdge(selectedEdge) },
+                      onAddNodeBetween = {
+                        val fromNodePos =
+                          nodeRegistry.getNodePosition(selectedEdge.fromNodeId) ?: Offset.Zero
+                        val toNodePos =
+                          nodeRegistry.getNodePosition(selectedEdge.toNodeId) ?: Offset.Zero
+                        val midpoint = (fromNodePos + toNodePos) / 2f
+                        val newNodeId = viewModel.addNodeBetween(selectedEdge)
+                        if (newNodeId != null) {
+                          nodeRegistry.updateNodePosition(newNodeId, midpoint)
+                        }
+                      },
+                    )
+                  }
                 }
               }
             }

@@ -143,7 +143,7 @@ object GraphLayout {
 
           val textureEdges =
             graph.edges.filter {
-              it.toNodeId == paintNode.id && paintData.texturePortIds.contains(it.toPortId)
+              it.toNodeId == paintNode.id && it.toPortId in paintData.texturePortIds
             }
           for (te in textureEdges) {
             val texNode = graph.nodes.find { it.id == te.fromNodeId }
@@ -156,7 +156,7 @@ object GraphLayout {
 
           val colorEdges =
             graph.edges.filter {
-              it.toNodeId == paintNode.id && paintData.colorPortIds.contains(it.toPortId)
+              it.toNodeId == paintNode.id && it.toPortId in paintData.colorPortIds
             }
           for (ce in colorEdges) {
             val colNode = graph.nodes.find { it.id == ce.fromNodeId }
@@ -196,7 +196,7 @@ object GraphLayout {
     if (depth > 100) return desiredY // Prevent stack overflow on extremely deep graphs
     val data = node.data as? NodeData.Behavior ?: return desiredY
 
-    if (assignedNodeIds.contains(nodeId)) {
+    if (nodeId in assignedNodeIds) {
       return nodeSubtreeMaxY[nodeId] ?: desiredY
     }
 

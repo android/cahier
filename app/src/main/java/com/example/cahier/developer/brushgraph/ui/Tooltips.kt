@@ -285,14 +285,14 @@ fun StepPosition.getTooltip(): Int =
     else -> R.string.bg_tooltip_step_position_unknown
   }
 
-fun getInputModelTooltip(resId: Int): Int =
+internal fun getInputModelTooltip(resId: Int): Int =
   when (resId) {
     R.string.bg_model_sliding_window -> R.string.bg_tooltip_model_sliding_window
     R.string.bg_model_passthrough -> R.string.bg_tooltip_model_passthrough
     else -> R.string.bg_tooltip_model_unknown
   }
 
-fun getColorFunctionTooltip(resId: Int): Int =
+internal fun getColorFunctionTooltip(resId: Int): Int =
   when (resId) {
     R.string.bg_target_opacity_multiplier -> R.string.bg_tooltip_color_func_opacity
     R.string.bg_replace_color -> R.string.bg_tooltip_color_func_replace
