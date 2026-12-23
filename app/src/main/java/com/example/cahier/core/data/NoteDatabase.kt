@@ -20,12 +20,14 @@ import androidx.room.Database
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 
-@Database(entities = [Note::class, CustomBrushEntity::class], version = 10)
+@Database(entities = [Note::class, CustomBrushEntity::class, DraftBrushEntity::class], version = 11)
 @TypeConverters(Converters::class)
 abstract class NoteDatabase : RoomDatabase() {
   abstract fun noteDao(): NoteDao
 
   abstract fun customBrushDao(): CustomBrushDao
+
+  abstract fun draftBrushDao(): DraftBrushDao
 
   companion object {
     const val DATABASE_NAME = "note_database"

@@ -208,7 +208,7 @@ constructor(
       }
     }
 
-    viewModelScope.launch(ioDispatcher) { repository.loadAutoSaveBrush() }
+    viewModelScope.launch { repository.loadDraft() }
   }
 
   fun postDebug(displayText: DisplayText) {

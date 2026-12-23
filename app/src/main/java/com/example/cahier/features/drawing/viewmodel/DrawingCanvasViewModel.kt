@@ -22,7 +22,6 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Matrix
 import android.net.Uri
-import android.util.Log
 import android.view.DragAndDropPermissions
 import androidx.annotation.UiThread
 import androidx.appcompat.app.AppCompatDelegate
@@ -41,7 +40,6 @@ import androidx.ink.brush.compose.createWithComposeColor
 import androidx.ink.geometry.AffineTransform
 import androidx.ink.geometry.Intersection.intersects
 import androidx.ink.rendering.android.canvas.CanvasStrokeRenderer
-import androidx.ink.storage.encode
 import androidx.ink.strokes.ExperimentalInkEraserApi
 import androidx.ink.strokes.Stroke
 import androidx.lifecycle.SavedStateHandle
@@ -51,13 +49,10 @@ import coil3.ImageLoader
 import coil3.request.ImageRequest
 import coil3.request.allowHardware
 import coil3.toBitmap
-import com.example.cahier.core.data.AUTOSAVE_KEY
 import com.example.cahier.core.data.BrushRegistry
 import com.example.cahier.core.data.CahierStroke
 import com.example.cahier.core.data.CahierTextureBitmapStore
 import com.example.cahier.core.data.CustomBrush
-import com.example.cahier.core.data.CustomBrushDao
-import com.example.cahier.core.data.CustomBrushEntity
 import com.example.cahier.core.data.Note
 import com.example.cahier.core.data.NotesRepository
 import com.example.cahier.core.di.ApplicationScope
@@ -66,9 +61,10 @@ import com.example.cahier.core.di.IoDispatcher
 import com.example.cahier.core.navigation.DrawingCanvasDestination
 import com.example.cahier.core.ui.CahierUiState
 import com.example.cahier.core.utils.FileHelper
+import com.example.cahier.developer.brushgraph.data.BrushGraphRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
-import java.io.ByteArrayOutputStream
+import java.util.IdentityHashMap
 import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineDispatcher
@@ -103,7 +99,7 @@ constructor(
   private val noteRepository: NotesRepository,
   val fileHelper: FileHelper,
   private val imageLoader: ImageLoader,
-  private val customBrushDao: CustomBrushDao,
+  private val brushGraphRepository: BrushGraphRepository,
   private val brushRegistry: BrushRegistry,
   val textureStore: CahierTextureBitmapStore,
   @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
@@ -298,8 +294,10 @@ constructor(
           }
           DocumentEdit.Clear -> emptyList()
         }
-      // Undo may have removed the edit while it was being applied. Then drop its result.
-      if (pendingEdits.firstOrNull() !== edit) continue
+      // Undo may have removed the edit while it was being applied. Then drop its result. Drop it
+      // also if the strokes of the document were replaced in the meantime, because a brush changed.
+      // The edit is then applied again, to the new strokes.
+      if (pendingEdits.firstOrNull() !== edit || documentStack.last() !== document) continue
       pendingEdits.removeFirst()
       // An edit that changed nothing doesn't get a document, so it can't be undone.
       if (isChanged) documentStack.addLast(result)
@@ -596,32 +594,144 @@ constructor(
     )
   }
 
-  suspend fun saveCurrentBrushToAutosave() {
-    withContext(ioDispatcher) {
-      try {
-        val stream = ByteArrayOutputStream()
-        _selectedBrush.value.family.encode(stream, textureStore)
-        val encodedBrushFamily = stream.toByteArray()
-        customBrushDao.saveCustomBrush(
-          CustomBrushEntity(AUTOSAVE_KEY, encodedBrushFamily, id = AUTOSAVE_KEY)
-        )
-        Log.d(TAG, "Auto saved brush to database successfully")
-      } catch (e: Exception) {
-        Log.e(TAG, "Error auto saving brush to database", e)
+  /** Puts the selected brush into the Brush Graph editor, in place of the brush that is there. */
+  suspend fun putCurrentBrushIntoEditor() {
+    brushGraphRepository.openBrush(_selectedBrush.value.family)
+  }
+
+  /**
+   * Keeps [customBrushes] up to date. When a brush gets other content, for example because it was
+   * saved in the Brush Graph editor, the selected brush and the strokes of the note get it too.
+   */
+  private fun loadCustomBrushes() {
+    viewModelScope.launch {
+      brushRegistry.customBrushes.collect { brushes ->
+        val changedBrushFamilies = changedBrushFamilies(_customBrushes.value, brushes)
+        _customBrushes.value = brushes
+        if (changedBrushFamilies.isNotEmpty()) updateBrushFamilies(changedBrushFamilies)
       }
     }
   }
 
-  private fun loadCustomBrushes() {
-    viewModelScope.launch(ioDispatcher) {
-      brushRegistry.customBrushes.collect { _customBrushes.value = it }
+  /**
+   * Returns the brush family that each brush has in [newBrushes], by the ID of the brush, for the
+   * brushes that are in [oldBrushes] with another brush family.
+   *
+   * An ID can belong to a preset and to a user brush. It then stands for the preset, which comes
+   * first in the list.
+   */
+  private fun changedBrushFamilies(
+    oldBrushes: List<CustomBrush>,
+    newBrushes: List<CustomBrush>,
+  ): Map<String, BrushFamily> {
+    val oldBrushFamilies = oldBrushes.distinctBy { it.id }.associate { it.id to it.brushFamily }
+    return newBrushes
+      .distinctBy { it.id }
+      .filter {
+        val oldBrushFamily = oldBrushFamilies[it.id]
+        oldBrushFamily != null && oldBrushFamily != it.brushFamily
+      }
+      .associate { it.id to it.brushFamily }
+  }
+
+  /**
+   * Gives the selected brush and the strokes of the note the content of the brushes that changed.
+   * [brushFamilies] holds the new brush family of each of these brushes, by the ID of the brush.
+   *
+   * The strokes are replaced in the whole edit history, so that undo and redo do not bring back the
+   * old look. The note is not saved: it stores the ID of the brush of a stroke, and not the content
+   * of that brush.
+   */
+  @UiThread
+  private suspend fun updateBrushFamilies(brushFamilies: Map<String, BrushFamily>) {
+    val selectedBrushFamily = brushFamilies[selectedCustomBrushId]
+    if (selectedBrushFamily != null) {
+      _selectedBrush.update { it.copy(family = selectedBrushFamily) }
     }
+
+    // An edit can add strokes with an old brush family while the new strokes are built: an erase
+    // that was pending makes pieces of the old strokes. So this looks again until there is none.
+    // Each round replaces every stroke that it found, so a round without such an edit is the last.
+    while (true) {
+      val outdatedStrokes = findOutdatedStrokes(brushFamilies)
+      if (outdatedStrokes.isEmpty()) return
+      // Too slow for the UI thread.
+      val newStrokes =
+        withContext(defaultDispatcher) {
+          outdatedStrokes.mapValues { (cahierStroke, brushFamily) ->
+            val stroke = cahierStroke.stroke
+            cahierStroke.copy(stroke = stroke.copy(stroke.brush.copy(family = brushFamily)))
+          }
+        }
+      replaceStrokes(newStrokes)
+    }
+  }
+
+  /**
+   * Returns the strokes in edit history whose brush family differs from their updated family in
+   * [brushFamilies], paired with the new family each stroke should receive.
+   */
+  private fun findOutdatedStrokes(
+    brushFamilies: Map<String, BrushFamily>
+  ): Map<CahierStroke, BrushFamily> {
+    // Strokes of a brush share the same BrushFamily object, so most are told apart by identity
+    // alone. Content equality is cached per brush ID for each distinct BrushFamily instance.
+    val isOutdatedByBrushId = brushFamilies.mapValues { IdentityHashMap<BrushFamily, Boolean>() }
+    return buildMap {
+      for (cahierStroke in historyStrokes()) {
+        val brushId = cahierStroke.customBrushId ?: continue
+        val brushFamily = brushFamilies[brushId] ?: continue
+        val strokeBrushFamily = cahierStroke.stroke.brush.family
+        if (
+          strokeBrushFamily !== brushFamily &&
+            isOutdatedByBrushId.getValue(brushId).getOrPut(strokeBrushFamily) {
+              strokeBrushFamily != brushFamily
+            }
+        ) {
+          put(cahierStroke, brushFamily)
+        }
+      }
+    }
+  }
+
+  /** Returns every stroke of the edit history: of its documents, and of its edits that add. */
+  private fun historyStrokes(): Sequence<CahierStroke> =
+    (documentStack.asSequence() + redoDocuments).flatten() +
+      (pendingEdits.asSequence() + redoEdits).filterIsInstance<DocumentEdit.Add>().flatMap {
+        it.strokes
+      }
+
+  /**
+   * Replaces each stroke of the edit history that is a key of [newStrokes] with the value of that
+   * key. Then updates what the UI shows. Does not save the note.
+   */
+  @UiThread
+  private fun replaceStrokes(newStrokes: Map<CahierStroke, CahierStroke>) {
+    // A list without such a stroke stays the same object. An erase that is being applied to a
+    // document is only applied again if that document got new strokes.
+    fun List<CahierStroke>.withNewStrokes(): List<CahierStroke> =
+      if (none { it in newStrokes }) this else map { newStrokes[it] ?: it }
+
+    for (documents in listOf(documentStack, redoDocuments)) {
+      for (i in documents.indices) {
+        documents[i] = documents[i].withNewStrokes()
+      }
+    }
+    for (edits in listOf(pendingEdits, redoEdits)) {
+      for (i in edits.indices) {
+        val edit = edits[i]
+        if (edit is DocumentEdit.Add) {
+          edits[i] = DocumentEdit.Add(edit.strokes.withNewStrokes())
+        }
+      }
+    }
+    updateDocumentState(shouldSave = false)
+    _uiState.update { it.copy(strokes = documentStack.last().map(CahierStroke::stroke)) }
   }
 
   private fun Stroke.isEraserStroke(): Boolean = brush.family === eraserBrushFamily
 
   companion object {
-    private const val TAG = "DrawingCanvasViewModel"
     private const val HIGHLIGHTER_ALPHA = 0.3f
     private const val DEFAULT_ERASER_SIZE = 20f
   }
