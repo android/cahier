@@ -696,7 +696,7 @@ fun GraphNode.getVisiblePorts(graph: BrushGraph): List<Port> {
 }
 
 /** Preserves input edges when changing node types by mapping them to new port IDs. */
-fun preserveEdgesOnTypeChange(
+internal fun preserveEdgesOnTypeChange(
   nodeId: String,
   oldData: NodeData?,
   newData: NodeData,

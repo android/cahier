@@ -77,7 +77,7 @@ object GraphValidator {
     // Check for dangling edges.
     for (edge in graph.edges) {
       if (edge.isDisabled) continue
-      if (!nodesById.containsKey(edge.fromNodeId)) {
+      if (edge.fromNodeId !in nodesById) {
         issues.add(
           GraphValidationException(
             displayMessage = DisplayText.Resource(R.string.bg_err_edge_missing_source),
@@ -85,7 +85,7 @@ object GraphValidator {
           )
         )
       }
-      if (!nodesById.containsKey(edge.toNodeId)) {
+      if (edge.toNodeId !in nodesById) {
         issues.add(
           GraphValidationException(
             displayMessage = DisplayText.Resource(R.string.bg_err_edge_missing_target),
@@ -120,7 +120,7 @@ object GraphValidator {
 
     for (node in graph.nodes) {
       if (node.isDisabled) continue
-      val isActive = activeNodeIds.contains(node.id)
+      val isActive = node.id in activeNodeIds
       val requiredVersion = node.data.calculateMinimumRequiredVersion()
       if (requiredVersion > graph.targetVersion) {
         issues.add(
@@ -141,7 +141,7 @@ object GraphValidator {
       val isOptionalInput = node.data is NodeData.Tip || node.data is NodeData.Paint
       val incomingEdges =
         graph.edges.filter {
-          !it.isDisabled && it.toNodeId == node.id && activeNodeIds.contains(it.fromNodeId)
+          !it.isDisabled && it.toNodeId == node.id && it.fromNodeId in activeNodeIds
         }
 
       val connectedPortIds = incomingEdges.map { it.toPortId }.toSet()
@@ -170,8 +170,8 @@ object GraphValidator {
 
       when (val data = node.data) {
         is NodeData.Coat -> {
-          val hasTip = connectedPortIds.contains(data.tipPortId)
-          val hasPaint = data.paintPortIds.any { connectedPortIds.contains(it) }
+          val hasTip = data.tipPortId in connectedPortIds
+          val hasPaint = data.paintPortIds.any { it in connectedPortIds }
           if (!hasTip) {
             issues.add(
               GraphValidationException(
@@ -361,7 +361,7 @@ object GraphValidator {
       if (node.data is NodeData.Family) {
         if (
           graph.edges.none {
-            !it.isDisabled && it.toNodeId == node.id && activeNodeIds.contains(it.fromNodeId)
+            !it.isDisabled && it.toNodeId == node.id && it.fromNodeId in activeNodeIds
           }
         ) {
           issues.add(
@@ -377,7 +377,7 @@ object GraphValidator {
       if (node.data !is NodeData.Family && node.data.hasOutput()) {
         if (
           graph.edges.none {
-            !it.isDisabled && it.fromNodeId == node.id && activeNodeIds.contains(it.toNodeId)
+            !it.isDisabled && it.fromNodeId == node.id && it.toNodeId in activeNodeIds
           }
         ) {
           issues.add(
@@ -397,7 +397,7 @@ object GraphValidator {
       if (node.data is NodeData.Coat) {
         val coatIncomingEdges =
           graph.edges.filter {
-            !it.isDisabled && it.toNodeId == node.id && activeNodeIds.contains(it.fromNodeId)
+            !it.isDisabled && it.toNodeId == node.id && it.fromNodeId in activeNodeIds
           }
         val tipEdge = coatIncomingEdges.find { it.toPortId == node.data.tipPortId }
 
@@ -472,13 +472,12 @@ object GraphValidator {
 
     val visited = mutableSetOf<String>()
     for (node in graph.nodes) {
-      if (!visited.contains(node.id)) {
+      if (node.id !in visited) {
         try {
           checkCycle(node.id, graph, visited, mutableSetOf())
         } catch (e: GraphValidationException) {
           issues.add(
-            if (activeNodeIds.contains(e.nodeId)) e
-            else e.copy(severity = ValidationSeverity.WARNING)
+            if (e.nodeId in activeNodeIds) e else e.copy(severity = ValidationSeverity.WARNING)
           )
         }
       }
@@ -516,26 +515,26 @@ object GraphValidator {
     return when (toData) {
       is NodeData.Coat -> {
         val coatData = toData
-        if (toPortId == coatData.tipPortId) {
-          if (fromData is NodeData.Tip) {
-            null
-          } else {
-            DisplayText.Resource(R.string.bg_err_coat_only_accepts_tip)
-          }
-        } else if (coatData.paintPortIds.contains(toPortId) || toPort is Port.AddPaint) {
-          if (fromData is NodeData.Paint) {
-            null
-          } else {
-            DisplayText.Resource(R.string.bg_err_coat_only_accepts_paint)
-          }
-        } else {
-          DisplayText.Resource(R.string.bg_err_invalid_port_coat)
+        when {
+          toPortId == coatData.tipPortId ->
+            if (fromData is NodeData.Tip) {
+              null
+            } else {
+              DisplayText.Resource(R.string.bg_err_coat_only_accepts_tip)
+            }
+          toPortId in coatData.paintPortIds || toPort is Port.AddPaint ->
+            if (fromData is NodeData.Paint) {
+              null
+            } else {
+              DisplayText.Resource(R.string.bg_err_coat_only_accepts_paint)
+            }
+          else -> DisplayText.Resource(R.string.bg_err_invalid_port_coat)
         }
       }
 
       is NodeData.Family -> {
         val familyData = toData
-        if (familyData.coatPortIds.contains(toPortId) || toPort is Port.AddCoat) {
+        if (toPortId in familyData.coatPortIds || toPort is Port.AddCoat) {
           if (fromData is NodeData.Coat) {
             null
           } else {
@@ -555,20 +554,20 @@ object GraphValidator {
       }
 
       is NodeData.Paint -> {
-        if (toData.texturePortIds.contains(toPortId) || toPort is Port.AddTexture) {
-          if (fromData is NodeData.TextureLayer) {
-            null
-          } else {
-            DisplayText.Resource(R.string.bg_err_paint_only_accepts_texture)
-          }
-        } else if (toData.colorPortIds.contains(toPortId) || toPort is Port.AddColor) {
-          if (fromData is NodeData.ColorFunction) {
-            null
-          } else {
-            DisplayText.Resource(R.string.bg_err_paint_only_accepts_color)
-          }
-        } else {
-          DisplayText.Resource(R.string.bg_err_invalid_port_paint)
+        when {
+          toPortId in toData.texturePortIds || toPort is Port.AddTexture ->
+            if (fromData is NodeData.TextureLayer) {
+              null
+            } else {
+              DisplayText.Resource(R.string.bg_err_paint_only_accepts_texture)
+            }
+          toPortId in toData.colorPortIds || toPort is Port.AddColor ->
+            if (fromData is NodeData.ColorFunction) {
+              null
+            } else {
+              DisplayText.Resource(R.string.bg_err_paint_only_accepts_color)
+            }
+          else -> DisplayText.Resource(R.string.bg_err_invalid_port_paint)
         }
       }
 

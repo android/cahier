@@ -194,8 +194,8 @@ constructor(
         nodes =
           currentGraph.nodes.map {
             it.copy(
-              hasError = errorNodeIds.contains(it.id),
-              hasWarning = warningNodeIds.contains(it.id) && !errorNodeIds.contains(it.id),
+              hasError = it.id in errorNodeIds,
+              hasWarning = it.id in warningNodeIds && it.id !in errorNodeIds,
             )
           }
       )
@@ -317,7 +317,7 @@ constructor(
 
     _graph.update { currentGraph ->
       val nodesById = currentGraph.nodes.associateBy { it.id }
-      if (nodesById[fromNodeId] == null) return@update currentGraph
+      val fromNode = nodesById[fromNodeId] ?: return@update currentGraph
       val toNode = nodesById[toNodeId] ?: return@update currentGraph
       val existingEdge =
         currentGraph.edges.find { it.toNodeId == toNodeId && it.toPortId == toPortId }
@@ -411,7 +411,6 @@ constructor(
 
         else -> {}
       }
-      val fromNode = nodesById[fromNodeId]!!
       if (!fromNode.data.hasOutput()) return@update currentGraph
       val newEdge = GraphEdge(fromNodeId = fromNodeId, toNodeId = toNodeId, toPortId = toPortId)
       newGraph.copy(edges = newGraph.edges + newEdge)
@@ -471,7 +470,7 @@ constructor(
 
       when (toData) {
         is NodeData.Coat -> {
-          if (toData.paintPortIds.contains(edge.toPortId)) {
+          if (edge.toPortId in toData.paintPortIds) {
             val newData = toData.copy(paintPortIds = toData.paintPortIds - edge.toPortId)
             newGraph =
               newGraph.copy(
@@ -523,7 +522,7 @@ constructor(
         }
 
         is NodeData.Tip -> {
-          if (toData.behaviorPortIds.contains(edge.toPortId)) {
+          if (edge.toPortId in toData.behaviorPortIds) {
             val newData = toData.copy(behaviorPortIds = toData.behaviorPortIds - edge.toPortId)
             newGraph =
               newGraph.copy(
@@ -535,7 +534,7 @@ constructor(
         }
 
         is NodeData.Family -> {
-          if (toData.coatPortIds.contains(edge.toPortId)) {
+          if (edge.toPortId in toData.coatPortIds) {
             val newData = toData.copy(coatPortIds = toData.coatPortIds - edge.toPortId)
             newGraph =
               newGraph.copy(
@@ -547,22 +546,29 @@ constructor(
         }
 
         is NodeData.Paint -> {
-          if (toData.texturePortIds.contains(edge.toPortId)) {
-            val newData = toData.copy(texturePortIds = toData.texturePortIds - edge.toPortId)
-            newGraph =
-              newGraph.copy(
-                nodes =
-                  newGraph.nodes.map { if (it.id == edge.toNodeId) it.copy(data = newData) else it }
-              )
-            modifiedNodeIds.add(edge.toNodeId)
-          } else if (toData.colorPortIds.contains(edge.toPortId)) {
-            val newData = toData.copy(colorPortIds = toData.colorPortIds - edge.toPortId)
-            newGraph =
-              newGraph.copy(
-                nodes =
-                  newGraph.nodes.map { if (it.id == edge.toNodeId) it.copy(data = newData) else it }
-              )
-            modifiedNodeIds.add(edge.toNodeId)
+          when (edge.toPortId) {
+            in toData.texturePortIds -> {
+              val newData = toData.copy(texturePortIds = toData.texturePortIds - edge.toPortId)
+              newGraph =
+                newGraph.copy(
+                  nodes =
+                    newGraph.nodes.map {
+                      if (it.id == edge.toNodeId) it.copy(data = newData) else it
+                    }
+                )
+              modifiedNodeIds.add(edge.toNodeId)
+            }
+            in toData.colorPortIds -> {
+              val newData = toData.copy(colorPortIds = toData.colorPortIds - edge.toPortId)
+              newGraph =
+                newGraph.copy(
+                  nodes =
+                    newGraph.nodes.map {
+                      if (it.id == edge.toNodeId) it.copy(data = newData) else it
+                    }
+                )
+              modifiedNodeIds.add(edge.toNodeId)
+            }
           }
         }
 
@@ -579,7 +585,7 @@ constructor(
       var g = currentGraph
       val edgesLeavingSelectedSet =
         g.edges.filter { edge ->
-          selectedNodeIds.contains(edge.fromNodeId) && !selectedNodeIds.contains(edge.toNodeId)
+          edge.fromNodeId in selectedNodeIds && edge.toNodeId !in selectedNodeIds
         }
 
       for (edge in edgesLeavingSelectedSet) {
@@ -589,8 +595,8 @@ constructor(
       }
 
       g.copy(
-        edges = g.edges.filterNot { edge -> selectedNodeIds.contains(edge.toNodeId) },
-        nodes = g.nodes.filterNot { node -> selectedNodeIds.contains(node.id) },
+        edges = g.edges.filterNot { edge -> edge.toNodeId in selectedNodeIds },
+        nodes = g.nodes.filterNot { node -> node.id in selectedNodeIds },
       )
     }
     validate()
@@ -716,18 +722,21 @@ constructor(
         val isFromColor = fromIndex in (T + 1) until (T + 1 + data.colorPortIds.size)
         val isToColor = toIndex in (T + 1) until (T + 1 + data.colorPortIds.size)
 
-        if (isFromTexture && isToTexture) {
-          val newList = data.texturePortIds.toMutableList()
-          val item = newList.removeAt(fromIndex)
-          newList.add(toIndex, item)
-          updateNodeData(nodeId, data.copy(texturePortIds = newList))
-        } else if (isFromColor && isToColor) {
-          val fromColorIndex = fromIndex - (T + 1)
-          val toColorIndex = toIndex - (T + 1)
-          val newList = data.colorPortIds.toMutableList()
-          val item = newList.removeAt(fromColorIndex)
-          newList.add(toColorIndex, item)
-          updateNodeData(nodeId, data.copy(colorPortIds = newList))
+        when {
+          isFromTexture && isToTexture -> {
+            val newList = data.texturePortIds.toMutableList()
+            val item = newList.removeAt(fromIndex)
+            newList.add(toIndex, item)
+            updateNodeData(nodeId, data.copy(texturePortIds = newList))
+          }
+          isFromColor && isToColor -> {
+            val fromColorIndex = fromIndex - (T + 1)
+            val toColorIndex = toIndex - (T + 1)
+            val newList = data.colorPortIds.toMutableList()
+            val item = newList.removeAt(fromColorIndex)
+            newList.add(toColorIndex, item)
+            updateNodeData(nodeId, data.copy(colorPortIds = newList))
+          }
         }
       }
 
@@ -832,18 +841,21 @@ constructor(
   override fun duplicateSelectedNodes(selectedNodeIds: Set<String>): Map<String, String> {
     var idMap = emptyMap<String, String>()
     _graph.update { currentGraph ->
-      val nodesToDuplicate = currentGraph.nodes.filter { selectedNodeIds.contains(it.id) }
+      val nodesToDuplicate = currentGraph.nodes.filter { it.id in selectedNodeIds }
       idMap = nodesToDuplicate.associate { it.id to UUID.randomUUID().toString() }
 
-      val newNodes = nodesToDuplicate.map { node -> node.copy(id = idMap[node.id]!!) }
+      val newNodes = nodesToDuplicate.map { node -> node.copy(id = idMap.getValue(node.id)) }
 
       val edgesToDuplicate =
         currentGraph.edges.filter { edge ->
-          selectedNodeIds.contains(edge.fromNodeId) && selectedNodeIds.contains(edge.toNodeId)
+          edge.fromNodeId in selectedNodeIds && edge.toNodeId in selectedNodeIds
         }
 
       val newEdges = edgesToDuplicate.map { edge ->
-        edge.copy(fromNodeId = idMap[edge.fromNodeId]!!, toNodeId = idMap[edge.toNodeId]!!)
+        edge.copy(
+          fromNodeId = idMap.getValue(edge.fromNodeId),
+          toNodeId = idMap.getValue(edge.toNodeId),
+        )
       }
 
       currentGraph.copy(
