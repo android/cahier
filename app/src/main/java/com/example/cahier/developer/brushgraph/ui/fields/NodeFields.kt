@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
@@ -109,15 +110,23 @@ fun NodeFields(
       }
 
       is NodeData.TextureLayer -> {
-        TextureLayerNodeFields(
-          layer = data.layer,
-          allTextureIds = allTextureIds,
-          onLoadTexture = onLoadTexture,
-          onCopyTextureAs = onCopyTextureAs,
-          onUpdate = { onUpdate(it) },
-          strokeRenderer = strokeRenderer,
-          targetVersion = targetVersion,
-        )
+        // Unlike the other node fields, which read everything from `node.data`, the texture layer
+        // inspector shows an animation speed (fps) that isn't stored on `StampingTexture`; Ink only
+        // stores a whole-millisecond loop duration. The inspector remembers the user's fps so it
+        // can keep the speed when frames change and avoid drift from millisecond rounding. Keying
+        // by node id discards that remembered fps when switching directly to another texture layer
+        // node, so it's recomputed from the new layer instead of briefly showing the previous one.
+        key(node.id) {
+          TextureLayerNodeFields(
+            layer = data.layer,
+            allTextureIds = allTextureIds,
+            onLoadTexture = onLoadTexture,
+            onCopyTextureAs = onCopyTextureAs,
+            onUpdate = { onUpdate(it) },
+            strokeRenderer = strokeRenderer,
+            targetVersion = targetVersion,
+          )
+        }
       }
     }
   }

@@ -50,7 +50,7 @@ class CahierTextureBitmapStoreTest {
   @Test
   fun builtInTextures_areAllLoadedAndRetrievable() {
     val allIds = store.getAllIds()
-    assertThat(allIds).hasSize(6)
+    assertThat(allIds).hasSize(8)
     for (baseName in
       listOf(
         "music-clef-g",
@@ -59,6 +59,8 @@ class CahierTextureBitmapStoreTest {
         "emoji-heart",
         "emoji-star",
         "emoji-poop",
+        "fire",
+        "flame",
       )) {
       val id = store.builtInTextureId(baseName)
       assertThat(allIds).contains(id)
@@ -348,7 +350,7 @@ class CahierTextureBitmapStoreTest {
       }
     }
 
-    for (brushResource in listOf(R.raw.music, R.raw.shading_pencil)) {
+    for (brushResource in listOf(R.raw.music, R.raw.shading_pencil, R.raw.fire)) {
       context.resources.openRawResource(brushResource).use {
         BrushFamily.decode(it, Version.DEVELOPMENT, recordingCallback)
       }

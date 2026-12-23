@@ -19,6 +19,7 @@ package com.example.cahier.developer.brushgraph.data
 
 import androidx.ink.brush.BrushFamily.InputModel
 import androidx.ink.brush.BrushFamily.InputModel.SlidingWindowModel
+import androidx.ink.brush.BrushPaint.AnimationRepeatMode
 import androidx.ink.brush.BrushPaint.ColorFunction
 import androidx.ink.brush.BrushPaint.ColorFunction.ChromaMultiplier
 import androidx.ink.brush.BrushPaint.ColorFunction.HueOffset
@@ -437,6 +438,13 @@ fun BlendMode.displayStringRId(): Int =
     BlendMode.DST_OUT -> R.string.bg_blend_mode_dst_out
     BlendMode.MODULATE -> R.string.bg_blend_mode_modulate
     BlendMode.XOR -> R.string.bg_blend_mode_xor
+    else -> R.string.bg_node_unknown
+  }
+
+fun AnimationRepeatMode.displayStringRId(): Int =
+  when (this) {
+    AnimationRepeatMode.RESTART -> R.string.bg_animation_repeat_restart
+    AnimationRepeatMode.REVERSE -> R.string.bg_animation_repeat_reverse
     else -> R.string.bg_node_unknown
   }
 
