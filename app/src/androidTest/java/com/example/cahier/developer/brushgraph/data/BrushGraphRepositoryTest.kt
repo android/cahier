@@ -18,39 +18,55 @@ package com.example.cahier.developer.brushgraph.data
 
 import android.content.Context
 import android.net.Uri
+import androidx.ink.brush.BrushFamily
 import androidx.ink.brush.StockBrushes
+import androidx.ink.brush.Version
+import androidx.ink.storage.decode
 import androidx.ink.storage.encode
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.example.cahier.core.data.AUTOSAVE_KEY
 import com.example.cahier.core.data.CahierTextureBitmapStore
+import com.example.cahier.core.data.CustomBrushEntity
+import com.example.cahier.core.data.DraftBrushDao
+import com.example.cahier.core.data.DraftBrushEntity
+import com.example.cahier.core.data.FakeDraftBrushDao
 import com.example.cahier.developer.brushdesigner.data.FakeCustomBrushDao
+import com.google.common.truth.Expect
 import com.google.common.truth.Truth.assertThat
-import java.io.File
-import java.io.FileOutputStream
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
 import kotlin.test.assertNotNull
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class BrushGraphRepositoryTest {
 
+  @get:Rule val expect: Expect = Expect.create()
+  @get:Rule val temporaryFolder: TemporaryFolder = TemporaryFolder()
+
   private val testDispatcher = StandardTestDispatcher()
   private val testScope = TestScope(testDispatcher)
 
-  private lateinit var fakeDao: FakeCustomBrushDao
+  private lateinit var draftBrushDao: FakeDraftBrushDao
+  private lateinit var customBrushDao: FakeCustomBrushDao
   private lateinit var mockTextureStore: CahierTextureBitmapStore
   private lateinit var repository: DefaultBrushGraphRepository
   private lateinit var repoScope: CoroutineScope
@@ -58,11 +74,12 @@ class BrushGraphRepositoryTest {
   @Before
   fun setUp() {
     Dispatchers.setMain(testDispatcher)
-    fakeDao = FakeCustomBrushDao()
+    draftBrushDao = FakeDraftBrushDao()
+    customBrushDao = FakeCustomBrushDao()
     val context = ApplicationProvider.getApplicationContext<Context>()
     mockTextureStore = CahierTextureBitmapStore(context)
     repoScope = CoroutineScope(testDispatcher + Job())
-    repository = DefaultBrushGraphRepository(fakeDao, mockTextureStore, repoScope, context)
+    repository = createRepository(repoScope)
   }
 
   @After
@@ -72,70 +89,379 @@ class BrushGraphRepositoryTest {
   }
 
   @Test
-  fun importBrushFromUri_withValidBrush_savesToDao() = testScope.runTest {
-    val context = ApplicationProvider.getApplicationContext<Context>()
-    // The repository also autosaves the graph a moment after it changes, on its scope. This scope
-    // is cancelled, so that only the import itself can have saved the brush.
-    val cancelledScope = CoroutineScope(Job().apply { cancel() })
-    val repositoryWithoutAutosave =
-      DefaultBrushGraphRepository(fakeDao, mockTextureStore, cancelledScope, context)
-    val tempFile = File.createTempFile("test_brush", ".brushfamily", context.cacheDir)
+  fun importBrushFromUri_withValidBrush_replacesDraftAndNamesBrushAfterFile() = testScope.runTest {
+    // The repository also saves the graph a moment after it changes, on its scope. This scope is
+    // cancelled, so that only the import itself can have saved the brush.
+    val repositoryWithoutAutosave = createRepository(CoroutineScope(Job().apply { cancel() }))
+    draftBrushDao.saveDraft(draft(id = "old-draft", brushBytes = encode(StockBrushes.dashedLine())))
+    val tempFile = temporaryFolder.newFile("test_brush.brushfamily")
+    tempFile.writeBytes(encode(StockBrushes.marker()))
 
-    val family = StockBrushes.marker()
-    val outputStream = FileOutputStream(tempFile)
-    family.encode(outputStream, mockTextureStore)
-    outputStream.close()
+    val result = repositoryWithoutAutosave.importBrushFromUri(Uri.fromFile(tempFile).toString())
 
-    val uriString = Uri.fromFile(tempFile).toString()
-    val result = repositoryWithoutAutosave.importBrushFromUri(uriString)
-
-    assertThat(result).isTrue()
-    val savedEntity = assertNotNull(fakeDao.getAutoSaveBrush().first())
-    assertThat(savedEntity.name).isEqualTo(AUTOSAVE_KEY)
-    assertThat(savedEntity.brushBytes).isNotEmpty()
-
-    tempFile.delete()
+    expect.that(result).isTrue()
+    val draft = draftBrushDao.getDrafts().single()
+    expect.that(draft.id).isNotEqualTo("old-draft")
+    expect.that(draft.name).isEqualTo("test_brush")
+    expect.that(decode(draft.brushBytes)).isEqualTo(StockBrushes.marker())
+    expect.that(repositoryWithoutAutosave.graph.value.brushName).isEqualTo("test_brush")
   }
 
   @Test
-  fun importBrushFromUri_withInvalidBrush_returnsFailure() = testScope.runTest {
-    val context = ApplicationProvider.getApplicationContext<Context>()
-    val tempFile = File.createTempFile("invalid_brush", ".brushfamily", context.cacheDir)
+  fun importBrushFromUri_withInvalidBrush_keepsDraft() = testScope.runTest {
+    draftBrushDao.saveDraft(draft(id = "old-draft", brushBytes = encode(StockBrushes.dashedLine())))
+    val tempFile = temporaryFolder.newFile("invalid_brush.brushfamily")
+    tempFile.writeBytes(byteArrayOf(1, 2, 3, 4, 5))
 
-    val outputStream = FileOutputStream(tempFile)
-    outputStream.write(byteArrayOf(1, 2, 3, 4, 5))
-    outputStream.close()
-
-    val uriString = Uri.fromFile(tempFile).toString()
-    val result = repository.importBrushFromUri(uriString)
+    val result = repository.importBrushFromUri(Uri.fromFile(tempFile).toString())
 
     assertThat(result).isFalse()
-    assertThat(fakeDao.getAllCustomBrushes().first()).isEmpty()
-
-    tempFile.delete()
+    assertThat(draftBrushDao.getDrafts().single().id).isEqualTo("old-draft")
   }
 
   @Test
-  fun openBrush_loadsBrushIntoGraph() = testScope.runTest {
-    val result = repository.openBrush(StockBrushes.dashedLine())
+  fun openBrush_withIdAndName_savesDraftAndLoadsIntoGraph() = testScope.runTest {
+    // The repository also saves the graph a moment after it changes, on its scope. This scope is
+    // cancelled, so that only openBrush itself can have saved the brush.
+    val repositoryWithoutAutosave = createRepository(CoroutineScope(Job().apply { cancel() }))
 
-    assertThat(result).isTrue()
+    val result =
+      repositoryWithoutAutosave.openBrush(
+        StockBrushes.dashedLine(),
+        id = "brush-id",
+        name = "Dashes",
+      )
+
+    expect.that(result).isTrue()
+    expect.that(repositoryWithoutAutosave.getBrushFamily()).isEqualTo(StockBrushes.dashedLine())
+    expect.that(repositoryWithoutAutosave.graph.value.brushName).isEqualTo("Dashes")
+    val draft = draftBrushDao.getDrafts().single()
+    expect.that(draft.id).isEqualTo("brush-id")
+    expect.that(draft.name).isEqualTo("Dashes")
+    // Another repository stands for the editor, which loads the draft when it is opened.
+    expect.that(repository.loadDraft()).isTrue()
+    expect.that(repository.getBrushFamily()).isEqualTo(StockBrushes.dashedLine())
+    expect.that(repository.graph.value.brushName).isEqualTo("Dashes")
+  }
+
+  @Test
+  fun openBrush_brushIsAlreadyInEditor_dropsEditsThatWereNotSaved() = testScope.runTest {
+    repository.openBrush(StockBrushes.dashedLine(), id = "brush-id", name = "Dashes")
+    repository.loadBrushFamily(StockBrushes.highlighter())
+
+    repository.openBrush(StockBrushes.dashedLine(), id = "brush-id", name = "Dashes")
+
     assertThat(repository.getBrushFamily()).isEqualTo(StockBrushes.dashedLine())
   }
 
   @Test
-  fun openBrush_savesBrushToAutoSaveRow() = testScope.runTest {
-    val context = ApplicationProvider.getApplicationContext<Context>()
-    // The repository also autosaves the graph a moment after it changes, on its scope. This scope
-    // is cancelled, so that only openBrush itself can have saved the brush.
-    val cancelledScope = CoroutineScope(Job().apply { cancel() })
-    val repositoryWithoutAutosave =
-      DefaultBrushGraphRepository(fakeDao, mockTextureStore, cancelledScope, context)
+  fun openBrush_calledTwice_keepsOnlyDraftOfSecondBrush() = testScope.runTest {
+    repository.openBrush(StockBrushes.dashedLine(), id = "brush-id", name = "Dashes")
 
+    repository.openBrush(StockBrushes.highlighter())
+
+    val draft = draftBrushDao.getDrafts().single()
+    expect.that(draft.id).isNotEqualTo("brush-id")
+    expect.that(draft.name).isEmpty()
+    expect.that(repository.graph.value.brushName).isEmpty()
+    expect.that(decode(draft.brushBytes)).isEqualTo(StockBrushes.highlighter())
+  }
+
+  @Test
+  fun openBrush_graphChangesAfterwards_savesGraphToNewDraft() = testScope.runTest {
+    // The repository saves the graph a moment after it changes. Let it start watching the graph.
+    runCurrent()
+    repository.openBrush(StockBrushes.dashedLine())
+    val draftId = draftBrushDao.getDrafts().single().id
+
+    repository.loadBrushFamily(StockBrushes.highlighter())
+    advanceUntilIdle()
+
+    val draft = draftBrushDao.getDrafts().single()
+    assertThat(draft.id).isEqualTo(draftId)
+    assertThat(decode(draft.brushBytes)).isEqualTo(StockBrushes.highlighter())
+  }
+
+  @Test
+  fun openBrush_whileOldGraphIsBeingSaved_doesNotSaveOldGraph() = testScope.runTest {
+    val pausingDao = PausingDraftBrushDao(draftBrushDao)
+    val pausingRepository = createRepository(repoScope, pausingDao)
+    // The repository saves the graph a moment after it changes. Let it start watching the graph.
+    runCurrent()
+    pausingRepository.loadBrushFamily(StockBrushes.marker())
+
+    val replacement = launch { pausingRepository.openBrush(StockBrushes.highlighter()) }
+    // The replacement has now deleted the old draft, and has not saved the new one yet.
+    pausingDao.awaitPaused()
+    // Let the pending debounced save of the marker graph run until it blocks on draftMutex.
+    advanceUntilIdle()
+    pausingDao.resume()
+    replacement.join()
+    runCurrent()
+
+    val draft = draftBrushDao.getDrafts().single()
+    assertThat(decode(draft.brushBytes)).isEqualTo(StockBrushes.highlighter())
+  }
+
+  @Test
+  fun openBrush_afterFutureDraftLoaded_assignsStrictlyGreaterLastSelectedMillis() =
+    testScope.runTest {
+      val futureMillis = System.currentTimeMillis() + 60_000L
+      draftBrushDao.saveDraft(
+        draft(
+          id = "future-id",
+          brushBytes = encode(StockBrushes.dashedLine()),
+          lastSelectedMillis = futureMillis,
+        )
+      )
+      repository.loadDraft()
+
+      repository.openBrush(StockBrushes.highlighter())
+
+      val draft = draftBrushDao.getDrafts().single { it.id != "future-id" }
+      assertThat(draft.lastSelectedMillis).isGreaterThan(futureMillis)
+    }
+
+  @Test
+  fun loadBrushFamily_followedByInvalidGraph_keepsLastValidBrushFamily() = testScope.runTest {
+    repository.loadBrushFamily(StockBrushes.dashedLine())
+    // A graph without a Family node has an error, so getBrushFamily falls back to the last valid.
+    repository.setGraph(BrushGraph())
+
+    assertThat(repository.getBrushFamily()).isEqualTo(StockBrushes.dashedLine())
+  }
+
+  @Test
+  fun reorganize_keepsNameOfBrush() = testScope.runTest {
+    repository.openBrush(StockBrushes.dashedLine(), id = "brush-id", name = "Dashes")
+
+    repository.reorganize()
+
+    expect.that(repository.graph.value.brushName).isEqualTo("Dashes")
+    expect.that(repository.getBrushFamily()).isEqualTo(StockBrushes.dashedLine())
+  }
+
+  @Test
+  fun loadDraft_nameWasChangedOnFamilyNode_putsThatNameOnFamilyNode() = testScope.runTest {
+    // The repository saves the graph a moment after it changes. Let it start watching the graph.
+    runCurrent()
+    repository.openBrush(StockBrushes.dashedLine())
+    val familyNode = repository.graph.value.nodes.first { it.data is NodeData.Family }
+    repository.updateNodeData(
+      familyNode.id,
+      (familyNode.data as NodeData.Family).copy(name = "Typed name"),
+    )
+    advanceUntilIdle()
+
+    // Another repository stands for the editor after the app was restarted.
+    val restartedRepository = createRepository(repoScope)
+    val result = restartedRepository.loadDraft()
+
+    expect.that(result).isTrue()
+    expect.that(restartedRepository.graph.value.brushName).isEqualTo("Typed name")
+    expect.that(restartedRepository.getBrushFamily()).isEqualTo(StockBrushes.dashedLine())
+  }
+
+  @Test
+  fun saveBrush_brushWasNeverSaved_addsUserBrushAndUpdatesDraftAndName() = testScope.runTest {
+    // This scope is cancelled, so that only saveBrush itself can have saved the draft.
+    val repositoryWithoutAutosave = createRepository(CoroutineScope(Job().apply { cancel() }))
     repositoryWithoutAutosave.openBrush(StockBrushes.dashedLine())
+    val draftId = draftBrushDao.getDrafts().single().id
+    repositoryWithoutAutosave.loadBrushFamily(StockBrushes.highlighter())
 
-    // Another repository stands for the editor, which loads the autosave row when it is opened.
-    assertThat(repository.loadAutoSaveBrush()).isTrue()
-    assertThat(repository.getBrushFamily()).isEqualTo(StockBrushes.dashedLine())
+    val result = repositoryWithoutAutosave.saveBrush("Highlighter")
+
+    expect.that(result).isTrue()
+    val userBrush = customBrushDao.getAllCustomBrushesSync().single()
+    expect.that(userBrush.id).isEqualTo(draftId)
+    expect.that(userBrush.name).isEqualTo("Highlighter")
+    expect.that(decode(userBrush.brushBytes)).isEqualTo(StockBrushes.highlighter())
+    expect.that(repositoryWithoutAutosave.graph.value.brushName).isEqualTo("Highlighter")
+    // Another repository stands for the editor after the app was restarted.
+    repository.loadDraft()
+    expect.that(repository.graph.value.brushName).isEqualTo("Highlighter")
+    expect.that(repository.getBrushFamily()).isEqualTo(StockBrushes.highlighter())
+    expect.that(draftBrushDao.getDrafts().single().id).isEqualTo(userBrush.id)
+  }
+
+  @Test
+  fun saveBrush_brushIsUserBrush_replacesThatUserBrush() = testScope.runTest {
+    customBrushDao.saveCustomBrush(
+      CustomBrushEntity("Dashes", encode(StockBrushes.dashedLine()), id = "brush-id")
+    )
+    customBrushDao.saveCustomBrush(
+      CustomBrushEntity("Other", encode(StockBrushes.marker()), id = "other-id")
+    )
+    repository.openBrush(StockBrushes.dashedLine(), id = "brush-id", name = "Dashes")
+    repository.loadBrushFamily(StockBrushes.highlighter())
+    expect.that(repository.graph.value.brushName).isEqualTo("Dashes")
+
+    repository.saveBrush("Dashes")
+
+    val userBrushes = customBrushDao.getAllCustomBrushesSync().associateBy { it.id }
+    expect.that(userBrushes.keys).containsExactly("brush-id", "other-id")
+    expect
+      .that(decode(assertNotNull(userBrushes["brush-id"]).brushBytes))
+      .isEqualTo(StockBrushes.highlighter())
+    expect
+      .that(decode(assertNotNull(userBrushes["other-id"]).brushBytes))
+      .isEqualTo(StockBrushes.marker())
+  }
+
+  @Test
+  fun saveBrushAndSaveBrushAs_graphHasError_returnFalseAndSaveNothing() = testScope.runTest {
+    repository.openBrush(StockBrushes.dashedLine(), id = "first-id", name = "First")
+    // A graph without a Family node has an error.
+    repository.setGraph(BrushGraph())
+
+    expect.that(repository.saveBrush("First")).isFalse()
+    expect
+      .that(repository.graphIssues.value.any { it.severity == ValidationSeverity.DEBUG })
+      .isTrue()
+    expect.that(repository.saveBrushAs("Second")).isFalse()
+    expect.that(customBrushDao.getAllCustomBrushesSync()).isEmpty()
+    expect.that(draftBrushDao.getDrafts().single().id).isEqualTo("first-id")
+  }
+
+  @Test
+  fun saveBrushAs_addsUserBrushSwitchesDraftAndKeepsOriginalUserBrush() = testScope.runTest {
+    // This scope is cancelled, so that only saveBrushAs itself can have saved the draft.
+    val repositoryWithoutAutosave = createRepository(CoroutineScope(Job().apply { cancel() }))
+    repositoryWithoutAutosave.openBrush(StockBrushes.dashedLine(), id = "first-id", name = "First")
+    repositoryWithoutAutosave.saveBrush("First")
+    val firstUserBrush = customBrushDao.getCustomBrushById("first-id")
+    repositoryWithoutAutosave.loadBrushFamily(StockBrushes.highlighter())
+
+    val result = repositoryWithoutAutosave.saveBrushAs("Second")
+
+    expect.that(result).isTrue()
+    expect.that(customBrushDao.getCustomBrushById("first-id")).isEqualTo(firstUserBrush)
+    val secondUserBrush = customBrushDao.getAllCustomBrushesSync().single { it.id != "first-id" }
+    expect.that(secondUserBrush.name).isEqualTo("Second")
+    expect.that(decode(secondUserBrush.brushBytes)).isEqualTo(StockBrushes.highlighter())
+    val draft = draftBrushDao.getDrafts().single()
+    expect.that(draft.id).isEqualTo(secondUserBrush.id)
+    expect.that(draft.name).isEqualTo("Second")
+    expect.that(repositoryWithoutAutosave.graph.value.brushName).isEqualTo("Second")
+
+    // A later saveBrush updates the new user brush rather than the original one.
+    repositoryWithoutAutosave.loadBrushFamily(StockBrushes.marker())
+    repositoryWithoutAutosave.saveBrush("Second")
+    expect.that(customBrushDao.getCustomBrushById("first-id")).isEqualTo(firstUserBrush)
+    expect
+      .that(decode(assertNotNull(customBrushDao.getCustomBrushById(secondUserBrush.id)).brushBytes))
+      .isEqualTo(StockBrushes.marker())
+  }
+
+  @Test
+  fun loadDraft_noDraft_returnsFalse() = testScope.runTest {
+    assertThat(repository.loadDraft()).isFalse()
+  }
+
+  @Test
+  fun loadDraft_graphChangesAfterwards_savesGraphToDraftThatWasLoaded() = testScope.runTest {
+    draftBrushDao.saveDraft(draft(id = "draft-id", brushBytes = encode(StockBrushes.dashedLine())))
+    // The repository saves the graph a moment after it changes. Let it start watching the graph.
+    runCurrent()
+    repository.loadDraft()
+
+    repository.loadBrushFamily(StockBrushes.highlighter())
+    advanceUntilIdle()
+
+    val draft = draftBrushDao.getDrafts().single()
+    assertThat(draft.id).isEqualTo("draft-id")
+    assertThat(decode(draft.brushBytes)).isEqualTo(StockBrushes.highlighter())
+  }
+
+  @Test
+  fun loadDraft_draftCannotBeDecoded_returnsFalseAndDoesNotAdoptItsId() = testScope.runTest {
+    val userBrush =
+      CustomBrushEntity(
+        "Dashes",
+        encode(StockBrushes.dashedLine()),
+        id = "brush-id",
+        lastModifiedMillis = 1L,
+      )
+    customBrushDao.saveCustomBrush(userBrush)
+    draftBrushDao.saveDraft(draft(id = "brush-id", brushBytes = byteArrayOf(1, 2, 3)))
+    // The repository saves the graph a moment after it changes. Let it start watching the graph.
+    runCurrent()
+
+    val result = repository.loadDraft()
+    repository.loadBrushFamily(StockBrushes.highlighter())
+    advanceUntilIdle()
+    repository.saveBrush("x")
+
+    expect.that(result).isFalse()
+    val drafts = draftBrushDao.getDrafts()
+    expect.that(drafts).hasSize(2)
+    expect.that(drafts.single { it.id == "brush-id" }.brushBytes).isEqualTo(byteArrayOf(1, 2, 3))
+    expect
+      .that(decode(drafts.single { it.id != "brush-id" }.brushBytes))
+      .isEqualTo(StockBrushes.highlighter())
+    expect.that(customBrushDao.getCustomBrushById("brush-id")).isEqualTo(userBrush)
+    expect
+      .that(customBrushDao.getAllCustomBrushesSync().map { it.name })
+      .containsExactly("Dashes", "x")
+  }
+
+  /** Returns a repository that saves the graph on [scope] and keeps its drafts in [draftDao]. */
+  private fun createRepository(
+    scope: CoroutineScope,
+    draftDao: DraftBrushDao = draftBrushDao,
+  ): DefaultBrushGraphRepository {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    return DefaultBrushGraphRepository(
+      draftDao,
+      customBrushDao,
+      mockTextureStore,
+      scope,
+      context,
+      ioDispatcher = testDispatcher,
+    )
+  }
+
+  private fun encode(family: BrushFamily): ByteArray {
+    val bytes = ByteArrayOutputStream()
+    family.encode(bytes, mockTextureStore)
+    return bytes.toByteArray()
+  }
+
+  private fun decode(brushBytes: ByteArray): BrushFamily =
+    BrushFamily.decode(
+      ByteArrayInputStream(brushBytes),
+      maxVersion = Version.DEVELOPMENT,
+      getClientTextureId = mockTextureStore.decodeCallback,
+    )
+
+  private fun draft(id: String, brushBytes: ByteArray, lastSelectedMillis: Long = 1L) =
+    DraftBrushEntity(
+      id = id,
+      name = "",
+      brushBytes = brushBytes,
+      position = 0,
+      lastSelectedMillis = lastSelectedMillis,
+    )
+
+  /** A [DraftBrushDao] that stops inside [saveDraft] until [resume] is called. */
+  private class PausingDraftBrushDao(private val delegate: DraftBrushDao) :
+    DraftBrushDao by delegate {
+    private val paused = CompletableDeferred<Unit>()
+    private val resumed = CompletableDeferred<Unit>()
+
+    suspend fun awaitPaused() {
+      paused.await()
+    }
+
+    fun resume() {
+      resumed.complete(Unit)
+    }
+
+    override suspend fun saveDraft(draft: DraftBrushEntity) {
+      paused.complete(Unit)
+      resumed.await()
+      delegate.saveDraft(draft)
+    }
   }
 }

@@ -653,4 +653,40 @@ class GraphDataModelTest {
     assertThat(graphWithColorFunctionDisabled.calculateMinimumRequiredVersion())
       .isEqualTo(Version.V0)
   }
+
+  @Test
+  fun brushName_graphWithFamilyNode_returnsFamilyName() {
+    val graph =
+      BrushGraph(nodes = listOf(GraphNode(id = "family", data = NodeData.Family(name = "Marker"))))
+
+    assertThat(graph.brushName).isEqualTo("Marker")
+  }
+
+  @Test
+  fun withBrushName_graphWithFamilyNode_updatesFamilyNameAndKeepsOtherNodes() {
+    val coatNode = GraphNode(id = "coat", data = NodeData.Coat())
+    val graph =
+      BrushGraph(
+        nodes = listOf(GraphNode(id = "family", data = NodeData.Family(name = "Old")), coatNode)
+      )
+
+    val renamed = graph.withBrushName("New")
+
+    assertThat(renamed.brushName).isEqualTo("New")
+    assertThat(renamed.nodes.single { it.id == "coat" }).isEqualTo(coatNode)
+  }
+
+  @Test
+  fun brushName_graphWithoutFamilyNode_isEmpty() {
+    val graph = BrushGraph(nodes = listOf(GraphNode(id = "coat", data = NodeData.Coat())))
+
+    assertThat(graph.brushName).isEmpty()
+  }
+
+  @Test
+  fun withBrushName_graphWithoutFamilyNode_returnsEqualGraph() {
+    val graph = BrushGraph(nodes = listOf(GraphNode(id = "coat", data = NodeData.Coat())))
+
+    assertThat(graph.withBrushName("Name")).isEqualTo(graph)
+  }
 }

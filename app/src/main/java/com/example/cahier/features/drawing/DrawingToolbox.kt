@@ -462,7 +462,7 @@ private fun ToolboxNoteActionsContent(
         onClick = {
           optionsMenuExpanded = false
           coroutineScope.launch {
-            drawingCanvasViewModel.saveCurrentBrushToAutosave()
+            drawingCanvasViewModel.putCurrentBrushIntoEditor()
             onEditActiveBrush()
           }
         },

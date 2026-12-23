@@ -76,11 +76,14 @@ constructor(
   /**
    * Opens the user brush with this ID in the editor, then calls [onOpened] on the main thread. If
    * that fails, [loadFailed] emits instead.
+   *
+   * The brush in the editor has the ID and the name of the user brush, so saving it replaces the
+   * user brush.
    */
   fun openUserBrush(id: String, onOpened: () -> Unit) {
     openEditorBrush(onOpened) {
       val userBrush = brushRegistry.getUserBrush(id)
-      userBrush != null && repository.openBrush(userBrush.brushFamily)
+      userBrush != null && repository.openBrush(userBrush.brushFamily, userBrush.id, userBrush.name)
     }
   }
 
