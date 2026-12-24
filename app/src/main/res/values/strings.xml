@@ -120,12 +120,11 @@
     <string name="brush_designer_color_green">Green</string>
     <string name="brush_designer_color_yellow">Yellow</string>
 
-    <!-- Settings: Developer Tools -->
-    <string name="settings_developer_tools">Developer Tools</string>
-    <string name="settings_developer_tools_description">Experimental features and debugging tools.</string>
-    <string name="settings_brush_designer_title">Ink Brush Designer</string>
-    <string name="settings_brush_designer_description">Create, test, and export custom brush families in a visual, node-based, graph UI.</string>
-    <string name="settings_launch">Launch</string>
+    <!-- Brush Designer: User Brushes -->
+    <string name="user_brushes_cd_add_brush">Add brush</string>
+    <string name="user_brushes_new">New</string>
+    <string name="user_brushes_delete">Delete %1$s</string>
+    <string name="user_brushes_delete_confirmation">Are you sure you want to delete the brush \"%1$s\"? This action cannot be undone.</string>
 
     <!-- Brush Graph -->
     <string name="bg_name_texture">Name Texture</string>
@@ -139,8 +138,6 @@
     <string name="bg_save">Save</string>
     <string name="bg_save_to_cahier">Save to Cahier</string>
     <string name="bg_brush_name">Brush Name</string>
-    <string name="bg_clear_graph">Clear Graph</string>
-    <string name="bg_clear_graph_confirmation">Are you sure you want to clear the entire brush graph? This action cannot be undone.</string>
     <string name="bg_start_tutorial">Start Tutorial</string>
     <string name="bg_start_tutorial_message">Starting the tutorial will clear your current brush graph to start from scratch. Your current brush will be saved and restored when you exit the tutorial.</string>
     <string name="bg_exit_tutorial">Exit Tutorial</string>
@@ -166,7 +163,6 @@
     <string name="bg_behavior">Behavior</string>
     <string name="bg_color_function">Color Function</string>
     <string name="bg_texture_layer">Texture Layer</string>
-    <string name="bg_my_brushes">My Brushes</string>
     <string name="bg_delete_edge">Delete Edge</string>
     <string name="bg_delete_edge_confirmation">Are you sure you want to delete this edge?</string>
     <string name="bg_add_node_between">Add Node Between</string>
@@ -324,13 +320,11 @@
     <string name="bg_err_copy_texture_failed">Failed to copy texture.</string>
     <string name="bg_msg_brush_exported_success">Brush exported successfully</string>
     <string name="bg_err_export_brush_failed_with_msg">Failed to export brush: %1$s</string>
-    <string name="bg_msg_graph_cleared">Graph cleared</string>
     <string name="bg_msg_graph_reorganized_success">Graph reorganized successfully</string>
     <string name="bg_err_reorganization_failed">Reorganization failed</string>
     <string name="bg_err_load_brush_failed">Failed to load brush</string>
     <string name="bg_err_cannot_delete_family_node">Cannot delete Family node</string>
     <string name="bg_err_save">Failed to save brush to Cahier: %1$s</string>
-    <string name="bg_err_load">Failed to load brush from Cahier: %1$s</string>
     <string name="bg_err_behavior_cannot_accept">Behavior node %1$s cannot accept input from %2$s</string>
     <string name="bg_err_behavior_cannot_accept_structural">Behavior node %1$s cannot accept input from structural node %2$s</string>
     <string name="bg_err_coat_only_accepts_tip">Coat can only accept input from Tip at the tip port</string>

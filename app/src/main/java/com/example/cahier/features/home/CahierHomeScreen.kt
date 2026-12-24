@@ -71,6 +71,7 @@ import com.example.cahier.core.data.Note
 import com.example.cahier.core.data.NoteType
 import com.example.cahier.core.navigation.NavigationDestination
 import com.example.cahier.core.ui.CahierUiState
+import com.example.cahier.developer.brushgraph.ui.UserBrushesScreen
 import com.example.cahier.features.home.viewmodel.HomeScreenViewModel
 import com.example.cahier.features.home.viewmodel.NoteListUiState
 import kotlinx.coroutines.launch
@@ -108,6 +109,11 @@ enum class AppDestinations(
   @param:StringRes val contentDescription: Int,
 ) {
   Home(label = R.string.home, icon = R.drawable.home_24px, contentDescription = R.string.home),
+  BrushDesigner(
+    label = R.string.brush_designer_title,
+    icon = R.drawable.brush_24px,
+    contentDescription = R.string.brush_designer_title,
+  ),
   Settings(
     label = R.string.settings,
     icon = R.drawable.settings_24px,
@@ -342,11 +348,15 @@ private fun CahierNavigationSuite(
           )
         }
 
-        AppDestinations.Settings -> {
-          SettingsScreen(
+        AppDestinations.BrushDesigner -> {
+          UserBrushesScreen(
             navigateToBrushGraph = navigateToBrushGraph,
             modifier = Modifier.fillMaxSize(),
           )
+        }
+
+        AppDestinations.Settings -> {
+          SettingsScreen(modifier = Modifier.fillMaxSize())
         }
       }
     },

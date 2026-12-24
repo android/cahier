@@ -43,7 +43,6 @@ import com.example.cahier.core.data.BrushRegistry
 import com.example.cahier.core.data.CahierTextureBitmapStore
 import com.example.cahier.core.data.CustomBrush
 import com.example.cahier.core.data.CustomBrushDao
-import com.example.cahier.core.data.CustomBrushEntity
 import com.example.cahier.core.di.IoDispatcher
 import com.example.cahier.developer.brushgraph.data.BehaviorNodeDefaults
 import com.example.cahier.developer.brushgraph.data.BrushGraphRepository
@@ -59,7 +58,6 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import java.io.ByteArrayOutputStream
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -83,16 +81,6 @@ constructor(
   private val repository: BrushGraphRepository,
   @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
 ) : ViewModel() {
-
-  /** Saved brushes in the palette. */
-  val savedPaletteBrushes: StateFlow<List<CustomBrushEntity>> =
-    customBrushDao
-      .getAllCustomBrushes()
-      .stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5000),
-        initialValue = emptyList(),
-      )
 
   /** The brushes that ship with the app. Empty until they have been decoded. */
   val presetBrushes: StateFlow<List<CustomBrush>> =
@@ -557,13 +545,6 @@ constructor(
     return newNodeId
   }
 
-  fun clearGraph() {
-    dismissPanes()
-    repository.clearGraph()
-    clearStrokes()
-    validate()
-  }
-
   fun deleteNode(nodeId: String) {
     val node = uiState.value.graph.nodes.find { it.id == nodeId } ?: return
     if (node.data is NodeData.Family) {
@@ -627,10 +608,6 @@ constructor(
     }
   }
 
-  fun deleteFromPalette(id: String) {
-    viewModelScope.launch(ioDispatcher) { customBrushDao.deleteCustomBrush(id) }
-  }
-
   /**
    * Stores [bitmap] as a texture named [name]. If [layerNodeId] is the ID of a Texture Layer node,
    * makes that node use the new texture.
@@ -672,18 +649,6 @@ constructor(
   fun copyTextureAs(textureId: String, newName: String) {
     if (repository.copyTextureAs(textureId, newName) == null) {
       postDebug(DisplayText.Resource(R.string.bg_err_copy_texture_failed))
-    }
-  }
-
-  /** Loads the user brush that [entity] holds into the graph. */
-  fun loadFromPalette(entity: CustomBrushEntity) {
-    viewModelScope.launch(ioDispatcher) {
-      val userBrush = brushRegistry.getUserBrush(entity.id)
-      if (userBrush == null) {
-        postDebug(DisplayText.Resource(R.string.bg_err_load, listOf(entity.name)))
-        return@launch
-      }
-      withContext(Dispatchers.Main) { loadBrushFamily(userBrush.brushFamily) }
     }
   }
 
