@@ -85,8 +85,9 @@ object AppModule {
     database: NoteDatabase,
     brushRegistry: BrushRegistry,
     textureStore: CahierTextureBitmapStore,
+    fileHelper: FileHelper,
   ): NotesRepository {
-    return OfflineNotesRepository(database.noteDao(), brushRegistry, textureStore)
+    return OfflineNotesRepository(database.noteDao(), brushRegistry, textureStore, fileHelper)
   }
 
   @Provides

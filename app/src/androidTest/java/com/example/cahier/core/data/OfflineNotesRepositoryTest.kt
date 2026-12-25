@@ -9,6 +9,7 @@ import androidx.ink.storage.encode
 import androidx.ink.strokes.ImmutableStrokeInputBatch
 import androidx.ink.strokes.Stroke
 import androidx.test.core.app.ApplicationProvider
+import com.example.cahier.core.utils.FileHelper
 import com.example.cahier.developer.brushdesigner.data.FakeCustomBrushDao
 import com.google.common.truth.Truth.assertThat
 import java.io.ByteArrayOutputStream
@@ -50,7 +51,8 @@ class OfflineNotesRepositoryTest {
     textureStore = CahierTextureBitmapStore(context)
     brushRegistry =
       BrushRegistry(context, customBrushDao, textureStore, ioDispatcher = testDispatcher)
-    repository = OfflineNotesRepository(noteDao, brushRegistry, textureStore)
+    val fileHelper = FileHelper(context)
+    repository = OfflineNotesRepository(noteDao, brushRegistry, textureStore, fileHelper)
   }
 
   @After
