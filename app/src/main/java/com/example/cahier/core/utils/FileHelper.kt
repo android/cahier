@@ -120,7 +120,7 @@ class FileHelper(private val context: Context) {
               Log.w("FileHelper","Refusing to delete URI with foreign authority: $imageUri")
               return@withContext
             }
-            context.contentResolver.delete(imageUri, null, null) > 0
+            context.contentResolver.delete(imageUri, null, null)
           }
 
           ContentResolver.SCHEME_FILE -> {
