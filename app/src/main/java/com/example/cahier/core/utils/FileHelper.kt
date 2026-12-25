@@ -22,12 +22,12 @@ import android.graphics.Bitmap
 import android.net.Uri
 import android.util.Log
 import androidx.core.content.FileProvider
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
 import java.util.UUID
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 class FileHelper(private val context: Context) {
 
@@ -35,10 +35,7 @@ class FileHelper(private val context: Context) {
    * Authority of this app's `FileProvider`, `<packageName>.provider`. Matches the
    * `${applicationId}.provider` authority declared in the manifest.
    */
-  private val fileProviderAuthority: String by lazy {
-    "${context.packageName}.provider"
-  }
-
+  private val fileProviderAuthority: String by lazy { "${context.packageName}.provider" }
 
   /**
    * Copies the content from a given URI to a new file in the app's internal storage. This is
@@ -117,16 +114,14 @@ class FileHelper(private val context: Context) {
         when (imageUri.scheme) {
           ContentResolver.SCHEME_CONTENT -> {
             if (imageUri.authority != fileProviderAuthority) {
-              Log.w("FileHelper","Refusing to delete URI with foreign authority: $imageUri")
+              Log.w("FileHelper", "Refusing to delete URI with foreign authority: $imageUri")
               return@withContext
             }
             context.contentResolver.delete(imageUri, null, null)
           }
 
           ContentResolver.SCHEME_FILE -> {
-            imageUri.path?.let { path ->
-              File(path).delete()
-            }
+            imageUri.path?.let { path -> File(path).delete() }
           }
 
           else -> Unit
@@ -139,5 +134,4 @@ class FileHelper(private val context: Context) {
       }
     }
   }
-
 }

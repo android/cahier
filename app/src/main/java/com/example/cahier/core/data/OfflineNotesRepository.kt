@@ -16,6 +16,8 @@
 
 package com.example.cahier.core.data
 
+import androidx.core.net.toUri
+import com.example.cahier.core.utils.FileHelper
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.json.Json
@@ -25,7 +27,7 @@ class OfflineNotesRepository(
   private val brushRegistry: BrushRegistry,
   textureStore: CahierTextureBitmapStore,
   private val fileHelper: FileHelper,
-  ) : NotesRepository {
+) : NotesRepository {
 
   private val converters = Converters(textureStore)
 
@@ -39,9 +41,7 @@ class OfflineNotesRepository(
 
   override suspend fun deleteNote(note: Note) {
     notesDao.deleteNote(note)
-    note.imageUriList?.onEach { img ->
-      fileHelper.deleteImageFileUri(img.toUri())
-    }
+    note.imageUriList?.forEach { img -> fileHelper.deleteImageFileUri(img.toUri()) }
   }
 
   override suspend fun updateNote(note: Note) = notesDao.updateNote(note)
