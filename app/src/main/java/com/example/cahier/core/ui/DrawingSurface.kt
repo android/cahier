@@ -24,10 +24,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -36,11 +38,14 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.ink.authoring.compose.InProgressStrokes
+import androidx.ink.authoring.compose.strokePaintAnimatorClockStateMillisAsState
 import androidx.ink.brush.Brush
+import androidx.ink.brush.ExperimentalInkAnimationApi
 import androidx.ink.brush.StockBrushes
 import androidx.ink.brush.compose.createWithComposeColor
 import androidx.ink.rendering.android.canvas.CanvasStrokeRenderer
 import androidx.ink.strokes.Stroke
+import androidx.ink.strokes.StrokePaintAnimationClock
 import coil3.compose.AsyncImage
 import com.example.cahier.core.utils.pointerInputWithSiblingFallthrough
 
@@ -52,6 +57,7 @@ val BRUSH_SIZES: List<Int> = (2..4 step 1) + (6..10 step 2) + (20..40 step 10) +
  *   frame that [InProgressStrokes] stops drawing them.
  */
 @SuppressLint("RestrictedApi", "VisibleForTests")
+@OptIn(ExperimentalInkAnimationApi::class)
 @Composable
 fun DrawingSurface(
   strokes: () -> List<Stroke>,
@@ -66,6 +72,23 @@ fun DrawingSurface(
   maskPath: Path? = null,
 ) {
   val textureStore = LocalTextureStore.current
+  // Derived so that finishing a stroke only recomposes when this flips, keeping stroke handoff
+  // free of recomposition.
+  val currentStrokes by rememberUpdatedState(strokes)
+  val anyDryStrokeAnimated by remember {
+    derivedStateOf {
+      // NOMUTANTS -- Only decides whether the animation clock runs; rendered output is unchanged.
+      currentStrokes().any { it.brush.family.paintAnimationLoopDurationMillis != 0L }
+    }
+  }
+  val hasAnimatedStrokes =
+    currentBrush.family.paintAnimationLoopDurationMillis != 0L || anyDryStrokeAnimated
+  val animatorClockStateMillis =
+    strokePaintAnimatorClockStateMillisAsState(isPaused = !hasAnimatedStrokes)
+  val strokePaintAnimationClock =
+    remember(animatorClockStateMillis) {
+      StrokePaintAnimationClock { animatorClockStateMillis.value }
+    }
   Box(modifier = modifier) {
     backgroundImageUri?.let {
       AsyncImage(
@@ -79,11 +102,15 @@ fun DrawingSurface(
     val strokeToScreenTransform = remember { Matrix() }
     Canvas(modifier = Modifier.fillMaxSize()) {
       val canvas = drawContext.canvas.nativeCanvas
+      // Only read the clock when a dry stroke is animated, so static canvases aren't redrawn
+      // every frame while the clock runs for an animated wet stroke.
+      val clockStateMillis = if (anyDryStrokeAnimated) animatorClockStateMillis.value else 0L
       for (stroke in strokes()) {
         canvasStrokeRenderer.draw(
-          stroke = stroke,
           canvas = canvas,
+          stroke = stroke,
           strokeToScreenTransform = strokeToScreenTransform,
+          animatorClockStateMillis = clockStateMillis,
         )
       }
     }
@@ -108,6 +135,7 @@ fun DrawingSurface(
         onStrokesFinished = onStrokesFinished,
         textureBitmapStore = textureStore,
         maskPath = maskPath,
+        strokePaintAnimationClock = strokePaintAnimationClock,
       )
     }
   }

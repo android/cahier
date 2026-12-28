@@ -52,6 +52,7 @@
     <string name="highlighter">Highlighter</string>
     <string name="dashed_line">Dashed line</string>
     <string name="calligraphy">Calligraphy</string>
+    <string name="fire">Fire</string>
     <string name="flag_banner">Flag Banner</string>
     <string name="graffiti">Graffiti</string>
     <string name="groovy">Groovy</string>
@@ -215,6 +216,8 @@
     <string name="bg_blend_mode_dst_out">destination out</string>
     <string name="bg_blend_mode_modulate">modulate</string>
     <string name="bg_blend_mode_xor">xor</string>
+    <string name="bg_animation_repeat_restart">restart</string>
+    <string name="bg_animation_repeat_reverse">reverse</string>
     <string name="bg_unknown_behavior_node_type">Unknown Behavior Node Type</string>
     <string name="bg_coat_node_description">Connect Tip and Paint Preference(s) to this node. Only one Paint Preference is rendered. The system renderer will use the first compatible Paint Preference.</string>
     <string name="bg_self_overlap">Self Overlap</string>
@@ -251,6 +254,14 @@
     <string name="bg_section_wrapping_sub">What happens when the stroke draws further than the bounds of my texture?</string>
     <string name="bg_section_blending">Blending</string>
     <string name="bg_section_blending_sub">How does my texture combine with the regular ink of the stroke?</string>
+    <string name="bg_repeat_mode">Repeat Mode</string>
+    <string name="bg_section_animation">Animation</string>
+    <string name="bg_section_animation_sub">How is my stamping texture spliced into animated frames?</string>
+    <string name="bg_label_animation_rows">Animation Rows</string>
+    <string name="bg_label_animation_columns">Animation Columns</string>
+    <string name="bg_label_animation_frames">Animation Frames</string>
+    <string name="bg_label_animation_speed">Animation Speed</string>
+    <string name="bg_label_repeat_mode_with_value">Repeat Mode: %1$s</string>
     <string name="bg_back">Back</string>
     <string name="bg_next">Next</string>
     <string name="bg_got_it">Got it</string>
@@ -658,6 +669,10 @@
     <string name="bg_tooltip_blend_mode_dst_atop">Draws the destination color only where the source exists, masking it to the new shape.</string>
     <string name="bg_tooltip_blend_mode_xor">Combines source and destination but clears areas where they intersect. This creates a visual effect where overlapping parts disappear.</string>
     <string name="bg_tooltip_blend_mode_unknown">Unknown blend mode.</string>
+    <!-- AnimationRepeatMode Tooltips -->
+    <string name="bg_tooltip_animation_repeat_restart">Returns to the first frame of the animation when starting the next loop.</string>
+    <string name="bg_tooltip_animation_repeat_reverse">Reverses the playback direction at the end of each pass, alternating forward and backward.</string>
+    <string name="bg_tooltip_animation_repeat_unknown">Unknown animation repeat mode.</string>
     <!-- SelfOverlap Tooltips -->
     <string name="bg_tooltip_self_overlap_any">The default behavior, which may vary by implementation. It allows the renderer to choose the most efficient method.</string>
     <string name="bg_tooltip_self_overlap_accumulate">Overlapping parts of a single stroke build up opacity and color density, mimicking physical ink buildup like a highlighter or watercolor where the path crosses itself.</string>

@@ -146,6 +146,7 @@ class BrushRegistryTest {
     assertThat(brushRegistry.getPresets().map { it.id })
       .containsExactly(
         "Calligraphy",
+        "Fire",
         "Flag Banner",
         "Graffiti",
         "Groovy",

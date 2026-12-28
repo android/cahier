@@ -34,11 +34,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
+import androidx.ink.authoring.compose.strokePaintAnimatorClockStateMillisAsState
 import androidx.ink.brush.Brush
 import androidx.ink.brush.BrushCoat
 import androidx.ink.brush.BrushFamily
@@ -50,6 +53,7 @@ import androidx.ink.brush.BrushPaint.TextureLayer.SizeUnit
 import androidx.ink.brush.BrushPaint.TextureLayer.Wrap
 import androidx.ink.brush.BrushPaint.TilingTexture
 import androidx.ink.brush.BrushTip
+import androidx.ink.brush.ExperimentalInkAnimationApi
 import androidx.ink.brush.InputToolType
 import androidx.ink.brush.StockBrushes
 import androidx.ink.brush.compose.createWithComposeColor
@@ -60,12 +64,17 @@ import kotlin.math.sin
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
+@OptIn(ExperimentalInkAnimationApi::class)
 @Composable
 fun SineWavePreview(
   brush: Brush,
   strokeRenderer: CanvasStrokeRenderer,
   modifier: Modifier = Modifier,
 ) {
+  val animatorClockStateMillis =
+    strokePaintAnimatorClockStateMillisAsState(
+      isPaused = brush.family.paintAnimationLoopDurationMillis == 0L
+    )
   BoxWithConstraints(modifier = modifier) {
     val canvasWidth = with(LocalDensity.current) { maxWidth.toPx() }
     val canvasHeight = with(LocalDensity.current) { maxHeight.toPx() }
@@ -101,26 +110,34 @@ fun SineWavePreview(
     val surfaceVariant = MaterialTheme.colorScheme.surfaceVariant
 
     Canvas(modifier = Modifier.fillMaxSize()) {
-      // Checkerboard background
-      val tileSize = 7.dp.toPx()
-      val numTilesX = (size.width / tileSize).toInt() + 2
-      val numTilesY = (size.height / tileSize).toInt() + 2
-      val startX = (size.width - numTilesX * tileSize) / 2f
-      val startY = (size.height - numTilesY * tileSize) / 2f
-      for (ix in 0 until numTilesX) {
-        for (iy in 0 until numTilesY) {
-          val color = if ((ix + iy) % 2 == 0) surface else surfaceVariant
-          drawRect(
-            color = color,
-            topLeft = Offset(startX + ix * tileSize, startY + iy * tileSize),
-            size = Size(tileSize, tileSize),
-          )
-        }
-      }
+      drawCheckerboard(surface, surfaceVariant)
 
       if (stroke != null) {
-        drawIntoCanvas { canvas -> strokeRenderer.draw(canvas.nativeCanvas, stroke, Matrix()) }
+        drawIntoCanvas { canvas ->
+          strokeRenderer.draw(canvas.nativeCanvas, stroke, Matrix(), animatorClockStateMillis.value)
+        }
       }
+    }
+  }
+}
+
+/**
+ * Fills the draw area with a centered checkerboard of [lightColor] and [darkColor] tiles, so that
+ * transparent parts of strokes and textures drawn on top remain legible.
+ */
+internal fun DrawScope.drawCheckerboard(lightColor: Color, darkColor: Color) {
+  val tileSize = 7.dp.toPx()
+  val numTilesX = (size.width / tileSize).toInt() + 2
+  val numTilesY = (size.height / tileSize).toInt() + 2
+  val startX = (size.width - numTilesX * tileSize) / 2f
+  val startY = (size.height - numTilesY * tileSize) / 2f
+  for (ix in 0 until numTilesX) {
+    for (iy in 0 until numTilesY) {
+      drawRect(
+        color = if ((ix + iy) % 2 == 0) lightColor else darkColor,
+        topLeft = Offset(startX + ix * tileSize, startY + iy * tileSize),
+        size = Size(tileSize, tileSize),
+      )
     }
   }
 }
@@ -333,6 +350,7 @@ fun BlendModePreviewWidget(
   )
 }
 
+@OptIn(ExperimentalInkAnimationApi::class)
 @Composable
 fun StrokePreviewWidget(
   family: BrushFamily,
@@ -342,6 +360,10 @@ fun StrokePreviewWidget(
   showSingleInput: Boolean = true,
   zoom: Float = 1f,
 ) {
+  val animatorClockStateMillis =
+    strokePaintAnimatorClockStateMillisAsState(
+      isPaused = family.paintAnimationLoopDurationMillis == 0L
+    )
   val canvasBackground = MaterialTheme.colorScheme.surface
   val brush =
     Brush.createWithComposeColor(
@@ -398,7 +420,12 @@ fun StrokePreviewWidget(
         // Translate stroke to center of the canvas.
         canvas.scale(zoom, zoom)
         canvas.translate(size.width / (2f * zoom), size.height / (2f * zoom))
-        renderer.draw(canvas.nativeCanvas, if (showSingleInput) singleDot else zigzag, Matrix())
+        renderer.draw(
+          canvas.nativeCanvas,
+          if (showSingleInput) singleDot else zigzag,
+          Matrix(),
+          animatorClockStateMillis.value,
+        )
       }
     },
   )

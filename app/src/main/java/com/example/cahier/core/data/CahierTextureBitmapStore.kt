@@ -45,6 +45,8 @@ class CahierTextureBitmapStore @Inject constructor(@ApplicationContext context: 
       "emoji-heart" to R.drawable.emoji_heart,
       "emoji-star" to R.drawable.emoji_star,
       "emoji-poop" to R.drawable.emoji_poop,
+      "fire" to R.drawable.fire,
+      "flame" to R.drawable.flame,
     )
 
   // Synchronized, because brushes are decoded on background threads and textures are read on the

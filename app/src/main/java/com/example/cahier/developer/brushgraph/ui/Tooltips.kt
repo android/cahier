@@ -17,6 +17,7 @@
 
 package com.example.cahier.developer.brushgraph.ui
 
+import androidx.ink.brush.BrushPaint.AnimationRepeatMode
 import androidx.ink.brush.BrushPaint.StampingTexture
 import androidx.ink.brush.BrushPaint.TextureLayer
 import androidx.ink.brush.BrushPaint.TextureLayer.BlendMode
@@ -209,6 +210,13 @@ fun BlendMode.getTooltip(): Int =
     BlendMode.DST_ATOP -> R.string.bg_tooltip_blend_mode_dst_atop
     BlendMode.XOR -> R.string.bg_tooltip_blend_mode_xor
     else -> R.string.bg_tooltip_blend_mode_unknown
+  }
+
+internal fun AnimationRepeatMode.getTooltip(): Int =
+  when (this) {
+    AnimationRepeatMode.RESTART -> R.string.bg_tooltip_animation_repeat_restart
+    AnimationRepeatMode.REVERSE -> R.string.bg_tooltip_animation_repeat_reverse
+    else -> R.string.bg_tooltip_animation_repeat_unknown
   }
 
 fun SelfOverlap.getTooltip(): Int =

@@ -23,7 +23,9 @@ import androidx.ink.brush.BrushPaint
 import androidx.ink.brush.BrushPaint.ColorFunction.OpacityMultiplier
 import androidx.ink.brush.BrushPaint.TilingTexture
 import androidx.ink.brush.BrushTip
+import androidx.ink.brush.ExperimentalInkAnimationApi
 import androidx.ink.brush.ExperimentalInkCustomBrushApi
+import androidx.ink.brush.Version
 import androidx.ink.brush.behavior.PolarTargetNode
 import androidx.ink.brush.behavior.PolarTargetNode.PolarTarget
 import androidx.ink.brush.behavior.SourceNode
@@ -200,6 +202,23 @@ class BrushGraphConverterTest {
           .isEqualTo(originalCoat.paintPreferences)
       }
     }
+  }
+
+  @OptIn(ExperimentalInkAnimationApi::class)
+  @Test
+  fun fromBrushFamily_fireBrushRoundTrip_preservesAnimatedStampingTexture() {
+    val originalFamily =
+      RuntimeEnvironment.getApplication().resources.openRawResource(R.raw.fire).use { stream ->
+        BrushFamily.decode(stream, maxVersion = Version.DEVELOPMENT)
+      }
+
+    val roundTrippedFamily =
+      BrushFamilyConverter.convert(BrushGraphConverter.fromBrushFamily(originalFamily))
+
+    assertThat(roundTrippedFamily.coats.map { it.paintPreferences })
+      .containsExactlyElementsIn(originalFamily.coats.map { it.paintPreferences })
+      .inOrder()
+    assertThat(roundTrippedFamily.paintAnimationLoopDurationMillis).isNotEqualTo(0L)
   }
 
   @Test

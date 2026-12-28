@@ -65,12 +65,25 @@ internal fun NumericField(
   title: String,
   value: Float,
   limits: NumericLimits,
+  enabled: Boolean = true,
   onValueChangeFinished: (() -> Unit)? = null,
   onValueChanged: (Float) -> Unit,
 ) {
   val displayValue = limits.fromRealValue(value)
   var showTextInput by remember { mutableStateOf(false) }
   var textInputValue by remember { mutableStateOf("") }
+  val titleColor =
+    if (enabled) {
+      MaterialTheme.colorScheme.onSurface
+    } else {
+      MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+    }
+  val accentColor =
+    if (enabled) {
+      MaterialTheme.colorScheme.primary
+    } else {
+      MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+    }
 
   Column(modifier = modifier.padding(vertical = 4.dp)) {
     Row(
@@ -81,8 +94,10 @@ internal fun NumericField(
       Text(
         text = title,
         style = MaterialTheme.typography.bodyMedium,
+        color = titleColor,
         modifier =
           Modifier.combinedClickable(
+            enabled = enabled,
             onClick = {
               textInputValue = displayValue.toString()
               showTextInput = true
@@ -96,9 +111,10 @@ internal fun NumericField(
       Text(
         text = limits.format(displayValue),
         style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.primary,
+        color = accentColor,
         modifier =
           Modifier.combinedClickable(
+            enabled = enabled,
             onClick = {
               textInputValue = displayValue.toString()
               showTextInput = true
@@ -113,15 +129,16 @@ internal fun NumericField(
 
     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
       IconButton(
+        enabled = enabled,
         onClick = {
           val newVal = (displayValue - limits.step).coerceAtLeast(limits.min)
           onValueChanged(limits.toRealValue(newVal))
-        }
+        },
       ) {
         Icon(
           painterResource(R.drawable.remove_24px),
           contentDescription = stringResource(R.string.brush_designer_decrease, title),
-          tint = MaterialTheme.colorScheme.primary,
+          tint = accentColor,
         )
       }
       // TODO(b/573585033)
@@ -130,20 +147,22 @@ internal fun NumericField(
         value = displayValue.coerceIn(limits.min, limits.max),
         onValueChange = { onValueChanged(limits.toRealValue(it)) },
         valueRange = limits.min..limits.max,
+        enabled = enabled,
         modifier = Modifier.weight(1f),
         onValueChangeFinished = onValueChangeFinished,
       )
 
       IconButton(
+        enabled = enabled,
         onClick = {
           val newVal = (displayValue + limits.step).coerceAtMost(limits.max)
           onValueChanged(limits.toRealValue(newVal))
-        }
+        },
       ) {
         Icon(
           painterResource(R.drawable.add_24px),
           contentDescription = stringResource(R.string.brush_designer_increase, title),
-          tint = MaterialTheme.colorScheme.primary,
+          tint = accentColor,
         )
       }
     }

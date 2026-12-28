@@ -19,6 +19,7 @@ package com.example.cahier.developer.brushgraph.ui
 import android.graphics.Color
 import androidx.ink.brush.BrushFamily.InputModel.SlidingWindowModel
 import androidx.ink.brush.BrushPaint
+import androidx.ink.brush.BrushPaint.AnimationRepeatMode
 import androidx.ink.brush.BrushPaint.ColorFunction.ChromaMultiplier
 import androidx.ink.brush.BrushPaint.ColorFunction.HueOffset
 import androidx.ink.brush.BrushPaint.ColorFunction.LightnessOffset
@@ -28,6 +29,7 @@ import androidx.ink.brush.BrushPaint.StampingTexture
 import androidx.ink.brush.BrushPaint.TextureLayer.BlendMode
 import androidx.ink.brush.BrushPaint.TilingTexture
 import androidx.ink.brush.BrushTip
+import androidx.ink.brush.ExperimentalInkAnimationApi
 import androidx.ink.brush.ExperimentalInkCustomBrushApi
 import androidx.ink.brush.InputToolType
 import androidx.ink.brush.SelfOverlap
@@ -57,6 +59,7 @@ import androidx.ink.brush.behavior.ToolTypeFilterNode
 import androidx.ink.geometry.ImmutableVec
 import com.example.cahier.developer.brushgraph.data.BehaviorNodeDefaults
 import com.example.cahier.developer.brushgraph.ui.fields.safeCopy
+import com.example.cahier.developer.brushgraph.ui.fields.safeCopyAnimation
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -118,6 +121,64 @@ class SafeCopyTest {
     val updated = layer.safeCopy(clientTextureId = "b", blendMode = BlendMode.SRC_IN)
     assertThat(updated.clientTextureId).isEqualTo("b")
     assertThat(updated.blendMode).isEqualTo(BlendMode.SRC_IN)
+  }
+
+  @OptIn(ExperimentalInkAnimationApi::class)
+  @Test
+  fun stampingTextureSafeCopyAnimation_validChange_returnsUpdatedCopy() {
+    val layer = StampingTexture(clientTextureId = "fire")
+
+    val updated =
+      layer.safeCopyAnimation(
+        animationFrames = 5,
+        animationRows = 2,
+        animationColumns = 3,
+        animationDurationMillis = 500L,
+        animationRepeatMode = AnimationRepeatMode.REVERSE,
+      )
+
+    assertThat(updated.animationFrames).isEqualTo(5)
+    assertThat(updated.animationRows).isEqualTo(2)
+    assertThat(updated.animationColumns).isEqualTo(3)
+    assertThat(updated.animationDurationMillis).isEqualTo(500L)
+    assertThat(updated.animationRepeatMode).isEqualTo(AnimationRepeatMode.REVERSE)
+    assertThat(updated.clientTextureId).isEqualTo("fire")
+  }
+
+  @OptIn(ExperimentalInkAnimationApi::class)
+  @Test
+  fun stampingTextureSafeCopyAnimation_framesExceedGridCells_returnsOriginal() {
+    val layer = StampingTexture(clientTextureId = "fire")
+
+    assertThat(
+        layer.safeCopyAnimation(animationFrames = 5, animationRows = 2, animationColumns = 2)
+      )
+      .isSameInstanceAs(layer)
+  }
+
+  @OptIn(ExperimentalInkAnimationApi::class)
+  @Test
+  fun stampingTextureSafeCopyAnimation_nonPositiveRows_returnsOriginal() {
+    val layer = StampingTexture(clientTextureId = "fire")
+
+    assertThat(layer.safeCopyAnimation(animationRows = 0)).isSameInstanceAs(layer)
+  }
+
+  @OptIn(ExperimentalInkAnimationApi::class)
+  @Test
+  fun stampingTextureSafeCopyAnimation_negativeDuration_returnsOriginal() {
+    val layer = StampingTexture(clientTextureId = "fire")
+
+    assertThat(layer.safeCopyAnimation(animationDurationMillis = -1L)).isSameInstanceAs(layer)
+  }
+
+  @OptIn(ExperimentalInkAnimationApi::class)
+  @Test
+  fun stampingTextureSafeCopyAnimation_durationAboveMaximum_returnsOriginal() {
+    val layer = StampingTexture(clientTextureId = "fire")
+
+    assertThat(layer.safeCopyAnimation(animationDurationMillis = (1L shl 24) + 1L))
+      .isSameInstanceAs(layer)
   }
 
   @Test

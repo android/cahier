@@ -70,6 +70,7 @@ constructor(
   private val decodedPresets: List<CustomBrush> by lazy {
     listOfNotNull(
       decodePreset("Calligraphy", R.string.calligraphy, R.raw.calligraphy, R.drawable.draw_24px),
+      decodePreset("Fire", R.string.fire, R.raw.fire, R.drawable.local_fire_department_24px),
       decodePreset("Flag Banner", R.string.flag_banner, R.raw.flag_banner, R.drawable.flag_24px),
       decodePreset("Graffiti", R.string.graffiti, R.raw.graffiti, R.drawable.format_paint_24px),
       decodePreset("Groovy", R.string.groovy, R.raw.groovy, R.drawable.bubble_chart_24px),
