@@ -290,8 +290,6 @@ fun CreateNodeSpeedDial(
   modifier: Modifier = Modifier,
   menuContent: @Composable (onClose: () -> Unit) -> Unit,
 ) {
-  var expanded by rememberSaveable { mutableStateOf(false) }
-
   val fabPaddingBottom by
     animateDpAsState(
       targetValue =
@@ -315,33 +313,49 @@ fun CreateNodeSpeedDial(
     )
 
   Box(modifier = modifier.padding(bottom = fabPaddingBottom, end = fabPaddingEnd).zIndex(2f)) {
-    Column(horizontalAlignment = Alignment.End) {
-      AnimatedVisibility(
-        visible = expanded,
-        enter = expandVertically(),
-        exit = shrinkVertically(),
+    SpeedDial(
+      contentDescription = stringResource(R.string.bg_cd_create_node),
+      menuContent = menuContent,
+    )
+  }
+}
+
+/**
+ * A round "+" button that opens a menu above it.
+ *
+ * @param contentDescription Describes the button to accessibility services.
+ * @param menuContent The items of the menu. An item calls `onClose` to close the menu.
+ */
+@Composable
+internal fun SpeedDial(
+  contentDescription: String,
+  modifier: Modifier = Modifier,
+  menuContent: @Composable (onClose: () -> Unit) -> Unit,
+) {
+  var expanded by rememberSaveable { mutableStateOf(false) }
+
+  Column(modifier = modifier, horizontalAlignment = Alignment.End) {
+    AnimatedVisibility(visible = expanded, enter = expandVertically(), exit = shrinkVertically()) {
+      Surface(
+        modifier = Modifier.padding(bottom = 8.dp).width(180.dp),
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surface,
+        tonalElevation = 4.dp,
+        shadowElevation = 8.dp,
       ) {
-        Surface(
-          modifier = Modifier.padding(bottom = 8.dp).width(180.dp),
-          shape = RoundedCornerShape(16.dp),
-          color = MaterialTheme.colorScheme.surface,
-          tonalElevation = 4.dp,
-          shadowElevation = 8.dp,
-        ) {
-          Column(modifier = Modifier.padding(vertical = 8.dp)) { menuContent { expanded = false } }
-        }
+        Column(modifier = Modifier.padding(vertical = 8.dp)) { menuContent { expanded = false } }
       }
-      FloatingActionButton(
-        onClick = { expanded = !expanded },
-        shape = CircleShape,
-        containerColor = MaterialTheme.colorScheme.primary,
-        contentColor = MaterialTheme.colorScheme.onPrimary,
-      ) {
-        Icon(
-          if (expanded) Icons.Default.Close else Icons.Default.Add,
-          contentDescription = stringResource(R.string.bg_cd_create_node),
-        )
-      }
+    }
+    FloatingActionButton(
+      onClick = { expanded = !expanded },
+      shape = CircleShape,
+      containerColor = MaterialTheme.colorScheme.primary,
+      contentColor = MaterialTheme.colorScheme.onPrimary,
+    ) {
+      Icon(
+        if (expanded) Icons.Default.Close else Icons.Default.Add,
+        contentDescription = contentDescription,
+      )
     }
   }
 }

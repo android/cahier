@@ -56,11 +56,7 @@ import kotlinx.coroutines.launch
 @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
 @OptIn(ExperimentalMaterial3AdaptiveApi::class, ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(
-  navigateToBrushGraph: () -> Unit,
-  modifier: Modifier = Modifier,
-  viewModel: SettingsViewModel = hiltViewModel(),
-) {
+fun SettingsScreen(modifier: Modifier = Modifier, viewModel: SettingsViewModel = hiltViewModel()) {
   val isRoleAvailable by viewModel.isRoleAvailable.collectAsStateWithLifecycle()
   val isRoleHeld by viewModel.isRoleHeld.collectAsStateWithLifecycle()
   LocalContext.current
@@ -137,54 +133,6 @@ fun SettingsScreen(
                 enabled = isRoleAvailable && !isRoleHeld,
               ) {
                 Text(stringResource(R.string.set_as_default_notes_app))
-              }
-            }
-          }
-        }
-
-        // ── Developer Tools ──
-        ElevatedCard(modifier = Modifier.fillMaxWidth()) {
-          Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-          ) {
-            Row(
-              verticalAlignment = Alignment.CenterVertically,
-              horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-              Icon(
-                painterResource(R.drawable.brush_24px),
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-              )
-              Column {
-                Text(
-                  text = stringResource(R.string.settings_developer_tools),
-                  style = MaterialTheme.typography.titleMedium,
-                )
-                Text(
-                  text = stringResource(R.string.settings_developer_tools_description),
-                  style = MaterialTheme.typography.bodySmall,
-                  color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-              }
-            }
-
-            Row(verticalAlignment = Alignment.CenterVertically) {
-              Column(modifier = Modifier.weight(1f)) {
-                Text(
-                  text = stringResource(R.string.settings_brush_designer_title),
-                  style = MaterialTheme.typography.bodyLarge,
-                )
-                Text(
-                  text = stringResource(R.string.settings_brush_designer_description),
-                  style = MaterialTheme.typography.bodySmall,
-                  color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-              }
-
-              FilledTonalButton(onClick = { navigateToBrushGraph() }) {
-                Text(stringResource(R.string.settings_launch))
               }
             }
           }

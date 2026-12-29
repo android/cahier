@@ -114,4 +114,28 @@ class BrushGraphRepositoryTest {
 
     tempFile.delete()
   }
+
+  @Test
+  fun openBrush_loadsBrushIntoGraph() = testScope.runTest {
+    val result = repository.openBrush(StockBrushes.dashedLine())
+
+    assertThat(result).isTrue()
+    assertThat(repository.getBrushFamily()).isEqualTo(StockBrushes.dashedLine())
+  }
+
+  @Test
+  fun openBrush_savesBrushToAutoSaveRow() = testScope.runTest {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    // The repository also autosaves the graph a moment after it changes, on its scope. This scope
+    // is cancelled, so that only openBrush itself can have saved the brush.
+    val cancelledScope = CoroutineScope(Job().apply { cancel() })
+    val repositoryWithoutAutosave =
+      DefaultBrushGraphRepository(fakeDao, mockTextureStore, cancelledScope, context)
+
+    repositoryWithoutAutosave.openBrush(StockBrushes.dashedLine())
+
+    // Another repository stands for the editor, which loads the autosave row when it is opened.
+    assertThat(repository.loadAutoSaveBrush()).isTrue()
+    assertThat(repository.getBrushFamily()).isEqualTo(StockBrushes.dashedLine())
+  }
 }

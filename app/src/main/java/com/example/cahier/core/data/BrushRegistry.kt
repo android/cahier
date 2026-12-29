@@ -31,6 +31,7 @@ import java.io.ByteArrayInputStream
 import java.io.InputStream
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.time.Instant
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOn
@@ -120,6 +121,14 @@ constructor(
   suspend fun getPresets(): List<CustomBrush> = withContext(ioDispatcher) { decodedPresets }
 
   /**
+   * The user brushes. Emits again when a user brush is added, changed or deleted.
+   *
+   * The brushes are decoded on the IO dispatcher, so this flow can be collected on the main thread.
+   */
+  val userBrushes: Flow<List<CustomBrush>>
+    get() = customBrushDao.getAllCustomBrushes().map { decodeUserBrushes(it) }.flowOn(ioDispatcher)
+
+  /**
    * The presets, followed by the user brushes. Emits again when a user brush is added, changed or
    * deleted.
    *
@@ -186,6 +195,7 @@ constructor(
         icon = R.drawable.edit_24px,
         brushFamily = brushFamily,
         isRemovable = true,
+        lastModified = Instant.fromEpochMilliseconds(entity.lastModifiedMillis),
       )
     } catch (e: Exception) {
       // Catches any exception on purpose. User brushes are stored, so a brush that throws here
