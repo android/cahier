@@ -42,7 +42,6 @@ import com.example.cahier.developer.brushgraph.data.GraphPoint
 import com.example.cahier.developer.brushgraph.data.NodeData
 import com.example.cahier.developer.brushgraph.data.clientTextureId
 import com.google.common.truth.Truth.assertThat
-import java.io.ByteArrayOutputStream
 import java.io.File
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
@@ -414,56 +413,6 @@ class BrushGraphViewModelTest {
   }
 
   @Test
-  fun deleteFromPalette_deletesBrushWithThatId() = testScope.runTest {
-    fakeDao.saveCustomBrush(CustomBrushEntity("testBrush", byteArrayOf(), id = "deleted-id"))
-    fakeDao.saveCustomBrush(CustomBrushEntity("testBrush", byteArrayOf(), id = "kept-id"))
-
-    viewModel.deleteFromPalette("deleted-id")
-
-    testScope.advanceUntilIdle()
-
-    val savedBrushes = fakeDao.getAllCustomBrushes().first()
-    assertThat(savedBrushes.map { it.id }).containsExactly("kept-id")
-  }
-
-  @Test
-  fun loadFromPalette_loadsUserBrushIntoGraph() = testScope.runTest {
-    val baos = ByteArrayOutputStream()
-    StockBrushes.dashedLine().encode(baos, mockTextureStore)
-    val entity = CustomBrushEntity(name = "testBrush", brushBytes = baos.toByteArray(), id = "id")
-    fakeDao.saveCustomBrush(entity)
-
-    viewModel.loadFromPalette(entity)
-
-    testScope.advanceUntilIdle()
-
-    assertThat(repository.getBrushFamily()).isEqualTo(StockBrushes.dashedLine())
-  }
-
-  @Test
-  fun loadFromPalette_userBrushHasEmbeddedTexture_addsTextureToAllTextureIds() = testScope.runTest {
-    // The texture is in another store, so only loading the brush can add it to the view model.
-    val context = InstrumentationRegistry.getInstrumentation().targetContext
-    val storeWithTexture = CahierTextureBitmapStore(context)
-    val textureId =
-      storeWithTexture.loadTexture(
-        "test-texture",
-        Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888),
-      )
-    val baos = ByteArrayOutputStream()
-    StockBrushes.emojiHighlighter(textureId).encode(baos, storeWithTexture)
-    val entity = CustomBrushEntity(name = "testBrush", brushBytes = baos.toByteArray(), id = "id")
-    fakeDao.saveCustomBrush(entity)
-
-    viewModel.loadFromPalette(entity)
-
-    testScope.advanceUntilIdle()
-
-    assertThat(viewModel.uiState.value.allTextureIds.map(TextureIds::withoutHash))
-      .contains("test-texture")
-  }
-
-  @Test
   fun uploadTexture_newTexture_addsTextureToAllTextureIds() = testScope.runTest {
     viewModel.uploadTexture(
       "uploaded-texture",
@@ -600,21 +549,6 @@ class BrushGraphViewModelTest {
     viewModel.uiState.first { state -> state.graphIssues.any { it.displayMessage == errorMessage } }
     assertThat(viewModel.uiState.value.graph).isEqualTo(graphBefore)
     brushFile.delete()
-  }
-
-  @Test
-  fun loadFromPalette_brushCannotBeDecoded_keepsGraphAndReportsError() = testScope.runTest {
-    val entity = CustomBrushEntity(name = "testBrush", brushBytes = byteArrayOf(1, 2, 3), id = "id")
-    fakeDao.saveCustomBrush(entity)
-    val graphBefore = viewModel.uiState.value.graph
-
-    viewModel.loadFromPalette(entity)
-
-    testScope.advanceUntilIdle()
-
-    assertThat(viewModel.uiState.value.graph).isEqualTo(graphBefore)
-    val errorMessage = DisplayText.Resource(R.string.bg_err_load, listOf("testBrush"))
-    assertThat(repository.graphIssues.value.map { it.displayMessage }).contains(errorMessage)
   }
 
   @Test

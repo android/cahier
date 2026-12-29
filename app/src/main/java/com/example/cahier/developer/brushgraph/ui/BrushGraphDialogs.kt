@@ -118,27 +118,6 @@ fun SaveToPaletteDialog(
 }
 
 @Composable
-fun ClearGraphConfirmationDialog(
-  show: Boolean,
-  onDismiss: () -> Unit,
-  onConfirm: () -> Unit,
-  modifier: Modifier = Modifier,
-) {
-  if (show) {
-    AlertDialog(
-      modifier = modifier,
-      onDismissRequest = onDismiss,
-      title = { Text(stringResource(R.string.bg_clear_graph)) },
-      text = { Text(stringResource(R.string.bg_clear_graph_confirmation)) },
-      confirmButton = { Button(onClick = onConfirm) { Text(stringResource(R.string.clear)) } },
-      dismissButton = {
-        TextButton(onClick = onDismiss) { Text(stringResource(R.string.bg_cancel)) }
-      },
-    )
-  }
-}
-
-@Composable
 fun TutorialWarningDialog(
   show: Boolean,
   onConfirm: () -> Unit,

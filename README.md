@@ -129,11 +129,8 @@ custom brush families which can be used in apps using AndroidX Ink.
 
 ### Getting Started
 
-*   Open Cahier, and on the left-hand side of the screen, navigate to
-    "Settings".
-*   Under the section marked "Developer Tools", look for the "Ink Brush
-    Designer".
-*   Press "Launch" to open Brush Designer.
+Open Cahier and select "Brush Designer" in the navigation rail, then open one of
+your brushes or use the "+" button to start a new one.
 
 The best way to learn how to use Brush Designer is through experience, which is
 why we recommend starting with the in-app
@@ -144,8 +141,7 @@ why we recommend starting with the in-app
 Try out the in-app tutorial to learn the structure of brush families, and how to
 use Brush Designer to create them.
 
-*   Click the three dots in the upper left-hand corner to the left of "My
-    Brushes".
+*   Click the three dots in the upper left-hand corner to the left of "Save".
 *   Click "Tutorial".
 *   Click "Start" to begin.
 *   Follow the instructions of the tutorial. The tutorial should advance
@@ -160,8 +156,7 @@ Another good way to get started is to explore one of the built-in brush
 templates. These are also useful as a starting place for design. To open a
 template:
 
-*   Click the three dots in the upper left-hand corner to the left of "My
-    Brushes".
+*   Click the three dots in the upper left-hand corner to the left of "Save".
 *   Click "Templates".
 *   Select the desired template. **WARNING: this will replace your current
     `BrushFamily`.**
@@ -222,9 +217,10 @@ the test canvas, for improved visibility.
 
 In the top left corner of the screen is a floating action bar. From left to
 right, there is a back arrow to exit Brush Designer and return to Cahier. A
-three-dots button to open the menu. A "My Brushes" button to show brush families
-you've saved to this device. And a "Save" button, to save the current
-`BrushFamily` to "My Brushes".
+three-dots button to open the menu. And a "Save" button, to save the current
+`BrushFamily` to this device as one of your brushes. Save asks for a name and
+saves the brush under it. Your brushes are listed on the Brush Designer screen
+of Cahier, where you can open and delete them.
 
 Inside the menu, there are many helpful features:
 
@@ -241,7 +237,6 @@ Inside the menu, there are many helpful features:
 *   *Templates*: a collection of premade brush families to be used as examples
     or starting points for design. **WARNING: this will replace your current
     `BrushFamily`.**
-*   *Delete Brush*: deletes the current brush. **WARNING: No undo!**
 *   *Options*: configure options for the Brush Designer itself.
 *   *Feedback*: report bugs, request features, or just tell us what you think!
 

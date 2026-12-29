@@ -66,8 +66,6 @@ interface BrushGraphRepository {
 
   fun setTargetVersion(version: Version)
 
-  fun clearGraph()
-
   fun getBrushFamily(): BrushFamily?
 
   fun reorganize(): BrushFamily?
@@ -169,12 +167,6 @@ constructor(
   override fun setTargetVersion(version: Version) {
     _graph.update { it.copy(targetVersion = version) }
     validate()
-  }
-
-  override fun clearGraph() {
-    _graph.update { createDefaultGraph() }
-    validate()
-    postDebug(DisplayText.Resource(R.string.bg_msg_graph_cleared))
   }
 
   override fun postDebug(displayText: DisplayText) {

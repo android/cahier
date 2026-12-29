@@ -20,12 +20,10 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -39,7 +37,6 @@ import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
@@ -52,7 +49,6 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -81,7 +77,6 @@ import androidx.ink.brush.StockBrushes
 import androidx.ink.brush.Version
 import com.example.cahier.R
 import com.example.cahier.core.data.CustomBrush
-import com.example.cahier.core.data.CustomBrushEntity
 import com.example.cahier.core.ui.LocalTextureStore
 import com.example.cahier.developer.brushgraph.data.TutorialStep
 import com.example.cahier.developer.brushgraph.data.displayStringRId
@@ -101,7 +96,6 @@ fun MoreOptionsMenu(
   onTemplateSelect: (BrushFamily) -> Unit,
   customBrushes: List<Pair<String, BrushFamily>>,
   onCustomBrushSelect: (BrushFamily) -> Unit,
-  onDeleteBrush: () -> Unit,
   onOptions: () -> Unit,
 ) {
   val uriHandler = LocalUriHandler.current
@@ -223,12 +217,6 @@ fun MoreOptionsMenu(
       }
     }
     HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
-    DropdownMenuItem(
-      text = {
-        Text(stringResource(R.string.bg_delete_brush), color = MaterialTheme.colorScheme.error)
-      },
-      onClick = onDeleteBrush,
-    )
     DropdownMenuItem(text = { Text(stringResource(R.string.bg_options)) }, onClick = onOptions)
     DropdownMenuItem(
       text = { Text(stringResource(R.string.bg_menu_feedback)) },
@@ -240,45 +228,6 @@ fun MoreOptionsMenu(
         uriHandler.openUri("https://github.com/android/cahier/issues")
       },
     )
-  }
-}
-
-@Composable
-fun PaletteMenu(
-  expanded: Boolean,
-  onDismiss: () -> Unit,
-  savedBrushes: List<CustomBrushEntity>,
-  onBrushSelect: (CustomBrushEntity) -> Unit,
-  onBrushDelete: (CustomBrushEntity) -> Unit,
-) {
-  DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
-    if (savedBrushes.isEmpty()) {
-      DropdownMenuItem(
-        text = { Text(stringResource(R.string.bg_no_saved_brushes)) },
-        onClick = onDismiss,
-      )
-    } else {
-      for (entity in savedBrushes) {
-        DropdownMenuItem(
-          text = {
-            Row(
-              modifier = Modifier.fillMaxWidth(),
-              horizontalArrangement = Arrangement.SpaceBetween,
-              verticalAlignment = Alignment.CenterVertically,
-            ) {
-              Text(entity.name, modifier = Modifier.weight(1f))
-              IconButton(onClick = { onBrushDelete(entity) }) {
-                Icon(
-                  Icons.Default.Delete,
-                  contentDescription = stringResource(R.string.bg_cd_delete),
-                )
-              }
-            }
-          },
-          onClick = { onBrushSelect(entity) },
-        )
-      }
-    }
   }
 }
 
@@ -367,16 +316,12 @@ fun GraphActionMenu(
   onLoadBrushFile: () -> Unit,
   onSaveToPalette: () -> Unit,
   onOrganize: () -> Unit,
-  onDeleteBrush: () -> Unit,
   onTutorialExitRequested: () -> Unit,
-  savedBrushes: List<CustomBrushEntity>,
   presetBrushes: List<CustomBrush>,
   tutorialStep: TutorialStep?,
   isTutorialSandboxMode: Boolean,
   onEnterSelectionMode: () -> Unit,
   onLoadBrushFamily: (BrushFamily) -> Unit,
-  onLoadFromPalette: (CustomBrushEntity) -> Unit,
-  onDeleteFromPalette: (String) -> Unit,
   onStartTutorialSandbox: () -> Unit,
   textFieldsLocked: Boolean,
   onToggleTextFieldsLocked: () -> Unit,
@@ -386,21 +331,10 @@ fun GraphActionMenu(
   onTargetVersionSelected: (Version) -> Unit = {},
 ) {
   var showMoreMenu by rememberSaveable { mutableStateOf(false) }
-  var showPaletteMenu by rememberSaveable { mutableStateOf(false) }
-  var showClearConfirmation by rememberSaveable { mutableStateOf(false) }
   var showReorganizeConfirmation by rememberSaveable { mutableStateOf(false) }
   var showTemplatesMenu by rememberSaveable { mutableStateOf(false) }
   var showOptionsDialog by rememberSaveable { mutableStateOf(false) }
   var showTutorialWarningDialog by rememberSaveable { mutableStateOf(false) }
-
-  ClearGraphConfirmationDialog(
-    show = showClearConfirmation,
-    onDismiss = { showClearConfirmation = false },
-    onConfirm = {
-      onDeleteBrush()
-      showClearConfirmation = false
-    },
-  )
 
   LaunchedEffect(tutorialStep) {
     if (isTutorialSandboxMode && tutorialStep == null) {
@@ -507,31 +441,10 @@ fun GraphActionMenu(
             showTemplatesMenu = false
             showMoreMenu = false
           },
-          onDeleteBrush = {
-            showMoreMenu = false
-            showClearConfirmation = true
-          },
           onOptions = {
             showMoreMenu = false
             showOptionsDialog = true
           },
-        )
-      }
-
-      Box {
-        TextButton(onClick = { showPaletteMenu = true }) {
-          Text(stringResource(R.string.bg_my_brushes))
-        }
-
-        PaletteMenu(
-          expanded = showPaletteMenu,
-          onDismiss = { showPaletteMenu = false },
-          savedBrushes = savedBrushes,
-          onBrushSelect = { entity ->
-            onLoadFromPalette(entity)
-            showPaletteMenu = false
-          },
-          onBrushDelete = { entity -> onDeleteFromPalette(entity.id) },
         )
       }
 
