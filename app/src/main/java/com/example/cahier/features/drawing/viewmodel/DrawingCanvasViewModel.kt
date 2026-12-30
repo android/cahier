@@ -160,8 +160,6 @@ constructor(
   val eraserMode: StateFlow<EraserMode> = _eraserMode.asStateFlow()
 
   private var eraserSize = DEFAULT_ERASER_SIZE
-  // TODO(b/562033248): Take the mask color from the theme's canvas background instead of assuming.
-  private val eraserMaskColor = ComposeColor.White
   private val eraserBrushFamily = BrushFamily()
 
   /** History of document snapshots, with the latest document on top (`last()`). */
@@ -586,7 +584,11 @@ constructor(
     }
   }
 
-  fun getCurrentBrush(): Brush {
+  /**
+   * Returns the brush to use for the next stroke. When an eraser mode is active, returns an eraser
+   * mask brush painted in [eraserMaskColor].
+   */
+  fun getCurrentBrush(eraserMaskColor: ComposeColor): Brush {
     if (_eraserMode.value == EraserMode.OFF) return _selectedBrush.value
     return Brush.createWithComposeColor(
       family = eraserBrushFamily,

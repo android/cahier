@@ -269,6 +269,7 @@ private fun DrawingSurfaceWithTarget(
 ) {
   val uiState by drawingCanvasViewModel.uiState.collectAsStateWithLifecycle()
   val currentBrush by drawingCanvasViewModel.currentBrush.collectAsStateWithLifecycle()
+  val canvasBackgroundColor = MaterialTheme.colorScheme.background
   val textureStore = LocalTextureStore.current
   val cacheGen by textureStore.generation.collectAsState()
   val canvasStrokeRenderer =
@@ -289,6 +290,7 @@ private fun DrawingSurfaceWithTarget(
     modifier =
       modifier
         .fillMaxSize()
+        .background(canvasBackgroundColor)
         .onSizeChanged { canvasSize = it }
         .dragAndDropTarget(
           shouldStartDragAndDrop = { event -> event.mimeTypes().any { it.startsWith("image/") } },
@@ -327,7 +329,9 @@ private fun DrawingSurfaceWithTarget(
         },
       onEndDrag = { dragExportJob?.cancel() },
       currentBrush = currentBrush,
-      onGetNextBrush = drawingCanvasViewModel::getCurrentBrush,
+      onGetNextBrush = {
+        drawingCanvasViewModel.getCurrentBrush(eraserMaskColor = canvasBackgroundColor)
+      },
       backgroundImageUri = uiState.note.imageUriList?.firstOrNull(),
       modifier = Modifier.fillMaxSize(),
     )
