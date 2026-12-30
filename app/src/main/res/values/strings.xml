@@ -73,7 +73,9 @@
     <string name="note_image_preview">Note image preview</string>
     <string name="drawing_note_indicator">Drawing note indicator</string>
     <string name="untitled_note">Untitled note</string>
-    <string name="no_notes_yet">No notes yet.</string>
+    <string name="no_notes_yet">No notes yet</string>
+    <string name="notes_empty_description">Your drawings and text notes will appear here.</string>
+    <string name="notes_empty_action_prompt">Create your first note</string>
     <string name="favorite">Favorite</string>
     <string name="add_to_favorites">Add to favorites</string>
     <string name="unfavorite">Remove from favorite</string>
@@ -126,6 +128,8 @@
     <string name="user_brushes_new">New</string>
     <string name="user_brushes_delete">Delete %1$s</string>
     <string name="user_brushes_delete_confirmation">Are you sure you want to delete the brush \"%1$s\"? This action cannot be undone.</string>
+    <string name="user_brushes_empty_description">Custom brushes you design or import will appear here.</string>
+    <string name="user_brushes_empty_action_prompt">Create or import your first brush</string>
 
     <!-- Brush Graph -->
     <string name="bg_name_texture">Name Texture</string>

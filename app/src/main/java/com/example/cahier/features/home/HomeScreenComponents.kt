@@ -73,9 +73,15 @@ import coil3.compose.AsyncImage
 import com.example.cahier.R
 import com.example.cahier.core.data.Note
 import com.example.cahier.core.data.NoteType
+import com.example.cahier.core.ui.EmptyListState
 import com.example.cahier.core.ui.theme.CahierAppTheme
 import com.example.cahier.core.utils.createDragAndDropSource
 import com.example.cahier.features.drawing.DrawingDetailThumbnail
+
+private object NoteListDefaults {
+  // 16.dp Scaffold FAB spacing plus 16.dp outer padding inside CahierFloatingButton.
+  val FAB_MARGIN = 32.dp
+}
 
 @Composable
 fun NoteList(
@@ -91,35 +97,48 @@ fun NoteList(
   modifier: Modifier = Modifier,
   onDeleteNote: (Note) -> Unit = {},
 ) {
+  val fabExpanded = rememberSaveable { mutableStateOf(false) }
   Surface(modifier = modifier.padding(16.dp), shape = RoundedCornerShape(12.dp)) {
     Scaffold(
       floatingActionButton = {
-        val expanded = rememberSaveable { mutableStateOf(false) }
         CahierFloatingButton(
-          expanded = expanded,
+          expanded = fabExpanded,
           onTextNoteSelected = {
-            expanded.value = true
+            fabExpanded.value = true
             onAddNewTextNote()
           },
           onDrawingNoteSelected = {
-            expanded.value = true
+            fabExpanded.value = true
             onAddNewDrawingNote()
           },
         )
       },
       modifier = Modifier,
     ) { innerPadding ->
-      NoteListContent(
-        favorites = favorites,
-        otherNotes = otherNotes,
-        isCompact = isCompact,
-        selectedNoteId = selectedNoteId,
-        onNoteClick = onNoteClick,
-        onDeleteNote = onDeleteNote,
-        onToggleFavorite = onToggleFavorite,
-        onNewWindow = onNewWindow,
-        modifier = Modifier.padding(innerPadding),
-      )
+      if (favorites.isEmpty() && otherNotes.isEmpty()) {
+        EmptyListState(
+          icon = painterResource(R.drawable.stylus_note_24px),
+          title = stringResource(R.string.no_notes_yet),
+          description = stringResource(R.string.notes_empty_description),
+          actionPrompt = stringResource(R.string.notes_empty_action_prompt),
+          showActionPointer = !fabExpanded.value,
+          fabEndMargin = NoteListDefaults.FAB_MARGIN,
+          fabBottomMargin = NoteListDefaults.FAB_MARGIN,
+          modifier = Modifier.fillMaxSize().padding(innerPadding),
+        )
+      } else {
+        NoteListContent(
+          favorites = favorites,
+          otherNotes = otherNotes,
+          isCompact = isCompact,
+          selectedNoteId = selectedNoteId,
+          onNoteClick = onNoteClick,
+          onDeleteNote = onDeleteNote,
+          onToggleFavorite = onToggleFavorite,
+          onNewWindow = onNewWindow,
+          modifier = Modifier.padding(innerPadding),
+        )
+      }
     }
   }
 }
@@ -498,6 +517,26 @@ fun NoteListPreview(modifier: Modifier = Modifier) {
       favorites = favorites,
       otherNotes = others,
       isCompact = false,
+      selectedNoteId = null,
+      onAddNewTextNote = {},
+      onAddNewDrawingNote = {},
+      onNoteClick = {},
+      onToggleFavorite = {},
+      onNewWindow = {},
+      onDeleteNote = {},
+      modifier = modifier,
+    )
+  }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun NoteListEmptyPreview(modifier: Modifier = Modifier) {
+  CahierAppTheme {
+    NoteList(
+      favorites = emptyList(),
+      otherNotes = emptyList(),
+      isCompact = true,
       selectedNoteId = null,
       onAddNewTextNote = {},
       onAddNewDrawingNote = {},

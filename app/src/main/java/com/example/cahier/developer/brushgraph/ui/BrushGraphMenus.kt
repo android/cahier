@@ -282,7 +282,31 @@ internal fun SpeedDial(
   menuContent: @Composable (onClose: () -> Unit) -> Unit,
 ) {
   var expanded by rememberSaveable { mutableStateOf(false) }
+  SpeedDial(
+    expanded = expanded,
+    onExpandedChange = { expanded = it },
+    contentDescription = contentDescription,
+    modifier = modifier,
+    menuContent = menuContent,
+  )
+}
 
+/**
+ * Stateless overload of [SpeedDial] for callers that observe or control [expanded].
+ *
+ * @param expanded Whether the speed dial menu is currently open.
+ * @param onExpandedChange Called when the user toggles or closes the speed dial menu.
+ * @param contentDescription Describes the button to accessibility services.
+ * @param menuContent The items of the menu. An item calls `onClose` to close the menu.
+ */
+@Composable
+internal fun SpeedDial(
+  expanded: Boolean,
+  onExpandedChange: (Boolean) -> Unit,
+  contentDescription: String,
+  modifier: Modifier = Modifier,
+  menuContent: @Composable (onClose: () -> Unit) -> Unit,
+) {
   Column(modifier = modifier, horizontalAlignment = Alignment.End) {
     AnimatedVisibility(visible = expanded, enter = expandVertically(), exit = shrinkVertically()) {
       Surface(
@@ -292,11 +316,13 @@ internal fun SpeedDial(
         tonalElevation = 4.dp,
         shadowElevation = 8.dp,
       ) {
-        Column(modifier = Modifier.padding(vertical = 8.dp)) { menuContent { expanded = false } }
+        Column(modifier = Modifier.padding(vertical = 8.dp)) {
+          menuContent { onExpandedChange(false) }
+        }
       }
     }
     FloatingActionButton(
-      onClick = { expanded = !expanded },
+      onClick = { onExpandedChange(!expanded) },
       shape = CircleShape,
       containerColor = MaterialTheme.colorScheme.primary,
       contentColor = MaterialTheme.colorScheme.onPrimary,

@@ -21,8 +21,8 @@ import android.text.format.DateUtils
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.VisibleForTesting
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -72,6 +72,7 @@ import androidx.ink.rendering.android.canvas.CanvasStrokeRenderer
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.cahier.R
 import com.example.cahier.core.data.CustomBrush
+import com.example.cahier.core.ui.EmptyListState
 import com.example.cahier.core.ui.LocalTextureStore
 import com.example.cahier.core.ui.theme.CahierAppTheme
 import com.example.cahier.developer.brushgraph.viewmodel.UserBrushesViewModel
@@ -123,9 +124,10 @@ fun UserBrushesScreen(
   )
 }
 
+@VisibleForTesting
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun UserBrushesContent(
+internal fun UserBrushesContent(
   userBrushes: List<CustomBrush>,
   onNewBrush: () -> Unit,
   onImportBrush: () -> Unit,
@@ -136,12 +138,16 @@ private fun UserBrushesContent(
   val textureStore = LocalTextureStore.current
   val textureGeneration by textureStore.generation.collectAsState()
   val strokeRenderer = remember(textureGeneration) { CanvasStrokeRenderer.create(textureStore) }
+  var isSpeedDialExpanded by rememberSaveable { mutableStateOf(false) }
 
   Scaffold(
     topBar = { TopAppBar(title = { Text(stringResource(R.string.brush_designer_title)) }) },
     floatingActionButton = {
-      SpeedDial(contentDescription = stringResource(R.string.user_brushes_cd_add_brush)) { onClose
-        ->
+      SpeedDial(
+        expanded = isSpeedDialExpanded,
+        onExpandedChange = { isSpeedDialExpanded = it },
+        contentDescription = stringResource(R.string.user_brushes_cd_add_brush),
+      ) { onClose ->
         DropdownMenuItem(
           text = { Text(stringResource(R.string.user_brushes_new)) },
           leadingIcon = { Icon(Icons.AutoMirrored.Filled.NoteAdd, contentDescription = null) },
@@ -163,16 +169,14 @@ private fun UserBrushesContent(
     modifier = modifier,
   ) { paddingValues ->
     if (userBrushes.isEmpty()) {
-      Box(
+      EmptyListState(
+        icon = painterResource(R.drawable.brush_24px),
+        title = stringResource(R.string.bg_no_saved_brushes),
+        description = stringResource(R.string.user_brushes_empty_description),
+        actionPrompt = stringResource(R.string.user_brushes_empty_action_prompt),
+        showActionPointer = !isSpeedDialExpanded,
         modifier = Modifier.fillMaxSize().padding(paddingValues),
-        contentAlignment = Alignment.Center,
-      ) {
-        Text(
-          text = stringResource(R.string.bg_no_saved_brushes),
-          style = MaterialTheme.typography.bodyLarge,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-      }
+      )
     } else {
       LazyVerticalGrid(
         columns = GridCells.Adaptive(UserBrushesDefaults.MIN_CARD_WIDTH),
@@ -286,6 +290,20 @@ private fun UserBrushCard(
         )
       }
     }
+  }
+}
+
+@Preview(widthDp = 411, heightDp = 600)
+@Composable
+private fun UserBrushesContentEmptyPreview() {
+  CahierAppTheme {
+    UserBrushesContent(
+      userBrushes = emptyList(),
+      onNewBrush = {},
+      onImportBrush = {},
+      onOpenBrush = {},
+      onDeleteBrush = {},
+    )
   }
 }
 
