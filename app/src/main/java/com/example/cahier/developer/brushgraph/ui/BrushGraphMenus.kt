@@ -18,6 +18,7 @@ package com.example.cahier.developer.brushgraph.ui
 import androidx.annotation.VisibleForTesting
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Box
@@ -27,6 +28,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -37,8 +39,9 @@ import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FloatingActionButton
@@ -47,6 +50,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SplitButtonDefaults
+import androidx.compose.material3.SplitButtonLayout
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
@@ -61,11 +66,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.IntSize
@@ -115,7 +123,12 @@ fun MoreOptionsMenu(
       onClick = onTutorialAction,
     )
     DropdownMenuItem(text = { Text(stringResource(R.string.bg_export)) }, onClick = onExport)
-    DropdownMenuItem(text = { Text(stringResource(R.string.bg_import)) }, onClick = onImport)
+    DropdownMenuItem(
+      text = { Text(stringResource(R.string.bg_import)) },
+      onClick = onImport,
+      // An import would replace the brush that the tutorial restores when it ends.
+      enabled = !isTutorialSandboxMode,
+    )
     DropdownMenuItem(text = { Text(stringResource(R.string.bg_organize)) }, onClick = onOrganize)
     var itemSize by remember { mutableStateOf(IntSize.Zero) }
     val density = LocalDensity.current
@@ -335,12 +348,28 @@ internal fun SpeedDial(
   }
 }
 
+/**
+ * The color of Save and "Save As…" while the graph has an error. They look like disabled items, but
+ * they can be tapped, so that a tap can say why the brush cannot be saved.
+ */
+@Composable
+private fun cannotSaveContentColor(): Color =
+  MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+
+/**
+ * The bar of actions at the top of the Brush Graph editor.
+ *
+ * @param canSave False while the graph has an error. Save and "Save As…" then look disabled, and
+ *   [onSave] and [onSaveAs] are still called when they are tapped.
+ */
 @Composable
 fun GraphActionMenu(
   onClose: () -> Unit,
   onExport: () -> Unit,
   onLoadBrushFile: () -> Unit,
-  onSaveToPalette: () -> Unit,
+  canSave: Boolean,
+  onSave: () -> Unit,
+  onSaveAs: () -> Unit,
   onOrganize: () -> Unit,
   onTutorialExitRequested: () -> Unit,
   presetBrushes: List<CustomBrush>,
@@ -484,13 +513,88 @@ fun GraphActionMenu(
 
       Spacer(Modifier.width(8.dp))
 
-      Button(
-        onClick = onSaveToPalette,
-        shape = RoundedCornerShape(16.dp),
-        modifier = Modifier.height(40.dp),
-      ) {
-        Text(stringResource(R.string.bg_save))
-      }
+      SaveSplitButton(
+        canSave = canSave,
+        // The tutorial builds its brush in place of the brush in the editor, so that brush cannot
+        // be saved while the tutorial runs.
+        enabled = !isTutorialSandboxMode,
+        onSave = onSave,
+        onSaveAs = onSaveAs,
+      )
+    }
+  }
+}
+
+/**
+ * Split button for saving the brush in the editor: the leading button saves directly, and the
+ * trailing dropdown exposes "Save As…".
+ */
+@Composable
+private fun SaveSplitButton(
+  canSave: Boolean,
+  enabled: Boolean,
+  onSave: () -> Unit,
+  onSaveAs: () -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  var expanded by rememberSaveable { mutableStateOf(false) }
+  val colors =
+    if (canSave) {
+      ButtonDefaults.buttonColors()
+    } else {
+      ButtonDefaults.buttonColors(
+        containerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
+        contentColor = cannotSaveContentColor(),
+      )
+    }
+
+  Box(modifier = modifier) {
+    SplitButtonLayout(
+      leadingButton = {
+        SplitButtonDefaults.LeadingButton(onClick = onSave, enabled = enabled, colors = colors) {
+          Text(stringResource(R.string.bg_save), maxLines = 1, softWrap = false)
+        }
+      },
+      trailingButton = {
+        val rotation by
+          animateFloatAsState(
+            targetValue = if (expanded) 180f else 0f,
+            label = "SaveMenuArrowRotation",
+          )
+        val expandedStateDescription =
+          stringResource(if (expanded) R.string.bg_state_expanded else R.string.bg_state_collapsed)
+        SplitButtonDefaults.TrailingButton(
+          checked = expanded,
+          onCheckedChange = { expanded = it },
+          enabled = enabled,
+          colors = colors,
+          modifier = Modifier.semantics { stateDescription = expandedStateDescription },
+        ) {
+          Icon(
+            Icons.Filled.KeyboardArrowDown,
+            contentDescription = stringResource(R.string.bg_cd_more_save_options),
+            modifier =
+              Modifier.size(SplitButtonDefaults.SmallTrailingButtonIconSize).graphicsLayer {
+                rotationZ = rotation
+              },
+          )
+        }
+      },
+    )
+
+    DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+      DropdownMenuItem(
+        text = {
+          Text(
+            stringResource(R.string.bg_menu_save_as),
+            color = if (canSave) Color.Unspecified else cannotSaveContentColor(),
+          )
+        },
+        onClick = {
+          expanded = false
+          onSaveAs()
+        },
+      )
     }
   }
 }

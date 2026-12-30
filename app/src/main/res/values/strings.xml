@@ -142,6 +142,8 @@
     <string name="bg_texture_id">Texture ID</string>
     <string name="bg_save">Save</string>
     <string name="bg_save_to_cahier">Save to Cahier</string>
+    <string name="bg_menu_save_as">Save As…</string>
+    <string name="bg_save_as">Save As</string>
     <string name="bg_brush_name">Brush Name</string>
     <string name="bg_start_tutorial">Start Tutorial</string>
     <string name="bg_start_tutorial_message">Starting the tutorial will clear your current brush graph to start from scratch. Your current brush will be saved and restored when you exit the tutorial.</string>
@@ -269,6 +271,9 @@
     <string name="bg_cd_create_node">Create Node</string>
     <string name="bg_cd_exit">Exit</string>
     <string name="bg_cd_more_options">More options</string>
+    <string name="bg_cd_more_save_options">More save options</string>
+    <string name="bg_state_expanded">Expanded</string>
+    <string name="bg_state_collapsed">Collapsed</string>
     <string name="bg_cd_close_pane">Close Pane</string>
     <string name="bg_notifications_count">Notifications (%1$d)</string>
     <string name="bg_errors">Errors</string>
@@ -334,11 +339,13 @@
     <string name="bg_err_load_texture_failed_with_msg">Failed to load texture: %1$s</string>
     <string name="bg_err_copy_texture_failed">Failed to copy texture.</string>
     <string name="bg_msg_brush_exported_success">Brush exported successfully</string>
+    <string name="bg_msg_brush_saved">Brush saved</string>
     <string name="bg_err_export_brush_failed_with_msg">Failed to export brush: %1$s</string>
     <string name="bg_msg_graph_reorganized_success">Graph reorganized successfully</string>
     <string name="bg_err_reorganization_failed">Reorganization failed</string>
     <string name="bg_err_load_brush_failed">Failed to load brush</string>
     <string name="bg_err_cannot_delete_family_node">Cannot delete Family node</string>
+    <string name="bg_err_resolve_errors_before_saving">You must resolve all errors before saving</string>
     <string name="bg_err_save">Failed to save brush to Cahier: %1$s</string>
     <string name="bg_err_behavior_cannot_accept">Behavior node %1$s cannot accept input from %2$s</string>
     <string name="bg_err_behavior_cannot_accept_structural">Behavior node %1$s cannot accept input from structural node %2$s</string>

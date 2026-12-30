@@ -94,3 +94,36 @@ val MIGRATION_9_10: Migration =
       db.execSQL("ALTER TABLE `custom_brushes_new` RENAME TO `custom_brushes`")
     }
   }
+
+/** The ID of the row of `custom_brushes` that held the brush in the Brush Graph editor. */
+private const val VERSION_10_EDITOR_BRUSH_ID = "__autosave__"
+
+/**
+ * Moves the brush that is open in the Brush Graph editor into its own table, `draft_brushes`.
+ *
+ * Up to version 10, that brush was a row of `custom_brushes` with a reserved ID, and every query
+ * for the user brushes had to leave that row out.
+ */
+val MIGRATION_10_11: Migration =
+  object : Migration(10, 11) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+      db.execSQL(
+        "CREATE TABLE IF NOT EXISTS `draft_brushes` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, `brush_bytes` BLOB NOT NULL, `position` INTEGER NOT NULL, `last_selected` INTEGER NOT NULL, PRIMARY KEY(`id`))"
+      )
+      // The draft gets a new ID and no name, like a brush that the user has not saved yet.
+      db.execSQL(
+        """
+        INSERT INTO `draft_brushes` (`id`, `name`, `brush_bytes`, `position`, `last_selected`)
+        SELECT lower(hex(randomblob(16))), '', `brushBytes`, 0, `last_modified`
+        FROM `custom_brushes`
+        WHERE `id` = ?
+        """
+          .trimIndent(),
+        arrayOf<Any>(VERSION_10_EDITOR_BRUSH_ID),
+      )
+      db.execSQL(
+        "DELETE FROM `custom_brushes` WHERE `id` = ?",
+        arrayOf<Any>(VERSION_10_EDITOR_BRUSH_ID),
+      )
+    }
+  }

@@ -16,15 +16,22 @@
 
 package com.example.cahier.developer.brushgraph.data
 
+import android.content.ContentProvider
+import android.content.ContentValues
 import android.content.Context
+import android.database.Cursor
+import android.database.MatrixCursor
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.net.Uri
+import android.provider.OpenableColumns
 import androidx.ink.brush.BrushFamily
 import androidx.ink.brush.BrushPaint
 import androidx.ink.brush.BrushPaint.ColorFunction.HueOffset
 import androidx.ink.brush.BrushPaint.TilingTexture
 import androidx.ink.brush.BrushTip
 import androidx.ink.brush.ExperimentalInkCustomBrushApi
+import androidx.ink.brush.StockBrushes
 import androidx.ink.brush.Version
 import androidx.ink.brush.behavior.BinaryOpNode
 import androidx.ink.brush.behavior.SourceNode
@@ -34,6 +41,7 @@ import androidx.ink.storage.encode
 import androidx.test.core.app.ApplicationProvider
 import com.example.cahier.R
 import com.example.cahier.core.data.CahierTextureBitmapStore
+import com.example.cahier.core.data.FakeDraftBrushDao
 import com.example.cahier.core.data.TextureIds
 import com.example.cahier.developer.brushdesigner.data.FakeCustomBrushDao
 import com.google.common.truth.Truth.assertThat
@@ -56,6 +64,8 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.shadows.ShadowContentResolver
 
 @RunWith(RobolectricTestRunner::class)
 class BrushGraphRepositoryTest {
@@ -63,7 +73,6 @@ class BrushGraphRepositoryTest {
   private val testDispatcher = StandardTestDispatcher()
   private val testScope = TestScope(testDispatcher)
 
-  private lateinit var fakeDao: FakeCustomBrushDao
   private lateinit var textureStore: CahierTextureBitmapStore
   private lateinit var repository: DefaultBrushGraphRepository
   private lateinit var repoScope: CoroutineScope
@@ -71,11 +80,18 @@ class BrushGraphRepositoryTest {
   @Before
   fun setUp() {
     Dispatchers.setMain(testDispatcher)
-    fakeDao = FakeCustomBrushDao()
     val context = ApplicationProvider.getApplicationContext<Context>()
     textureStore = CahierTextureBitmapStore(context)
     repoScope = CoroutineScope(testDispatcher + Job())
-    repository = DefaultBrushGraphRepository(fakeDao, textureStore, repoScope, context)
+    repository =
+      DefaultBrushGraphRepository(
+        FakeDraftBrushDao(),
+        FakeCustomBrushDao(),
+        textureStore,
+        repoScope,
+        context,
+        ioDispatcher = testDispatcher,
+      )
   }
 
   @After
@@ -610,5 +626,81 @@ class BrushGraphRepositoryTest {
         }
       )
       .isEqualTo(listOf(heartId))
+  }
+
+  @Test
+  fun importBrushFromUri_contentUri_sanitizesAndCapsDisplayNameWithoutExtension() =
+    testScope.runTest {
+      val sanitizedUri = Uri.parse("content://com.example.external.provider/1")
+      registerProvider(sanitizedUri) {
+        MatrixCursor(arrayOf("ignored", OpenableColumns.DISPLAY_NAME)).apply {
+          addRow(listOf("x", "../../  my.cool\u202E\nbrush  .brushfamily"))
+        }
+      }
+      assertThat(repository.importBrushFromUri(sanitizedUri.toString())).isTrue()
+      assertThat(repository.graph.first().brushName).isEqualTo("my.coolbrush")
+
+      val oversizedUri = Uri.parse("content://com.example.external.long/1")
+      registerProvider(oversizedUri) {
+        MatrixCursor(arrayOf(OpenableColumns.DISPLAY_NAME)).apply {
+          addRow(listOf("a".repeat(500) + ".brushfamily"))
+        }
+      }
+      assertThat(repository.importBrushFromUri(oversizedUri.toString())).isTrue()
+      assertThat(repository.graph.first().brushName).hasLength(100)
+    }
+
+  @Test
+  fun importBrushFromUri_contentUriMissingOrThrowingDisplayName_importsWithEmptyName() =
+    testScope.runTest {
+      val missingColumnUri = Uri.parse("content://com.example.external.missing/1")
+      registerProvider(missingColumnUri) {
+        MatrixCursor(arrayOf("other_column")).apply { addRow(listOf("ignored")) }
+      }
+      assertThat(repository.importBrushFromUri(missingColumnUri.toString())).isTrue()
+      assertThat(repository.graph.first().brushName).isEmpty()
+
+      val throwingUri = Uri.parse("content://com.example.external.throwing/1")
+      registerProvider(throwingUri) { throw SecurityException("denied") }
+      assertThat(repository.importBrushFromUri(throwingUri.toString())).isTrue()
+      assertThat(repository.graph.first().brushName).isEmpty()
+    }
+
+  private fun registerProvider(uri: Uri, cursorFactory: () -> Cursor?) {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    val authority = assertNotNull(uri.authority)
+    val bytes = ByteArrayOutputStream().also { StockBrushes.marker().encode(it, textureStore) }
+    shadowOf(context.contentResolver)
+      .registerInputStream(uri, ByteArrayInputStream(bytes.toByteArray()))
+    ShadowContentResolver.registerProviderInternal(
+      authority,
+      TestBrushContentProvider(cursorFactory),
+    )
+  }
+
+  private class TestBrushContentProvider(private val cursorFactory: () -> Cursor? = { null }) :
+    ContentProvider() {
+    override fun onCreate(): Boolean = true
+
+    override fun query(
+      uri: Uri,
+      projection: Array<out String>?,
+      selection: String?,
+      selectionArgs: Array<out String>?,
+      sortOrder: String?,
+    ): Cursor? = cursorFactory()
+
+    override fun getType(uri: Uri): String? = null
+
+    override fun insert(uri: Uri, values: ContentValues?): Uri? = null
+
+    override fun delete(uri: Uri, selection: String?, selectionArgs: Array<out String>?): Int = 0
+
+    override fun update(
+      uri: Uri,
+      values: ContentValues?,
+      selection: String?,
+      selectionArgs: Array<out String>?,
+    ): Int = 0
   }
 }

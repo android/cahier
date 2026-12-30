@@ -35,6 +35,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -84,37 +85,44 @@ fun NameTextureDialog(
   }
 }
 
+/**
+ * Asks for the name of a brush.
+ *
+ * @param title The title of the dialog.
+ * @param initialName The name that the text field shows at first.
+ * @param onConfirm Called with the name that was entered. A blank name cannot be confirmed.
+ */
 @Composable
-fun SaveToPaletteDialog(
-  show: Boolean,
-  paletteBrushNameInput: String,
-  onPaletteBrushNameInputChange: (String) -> Unit,
-  onConfirm: () -> Unit,
+fun BrushNameDialog(
+  title: String,
+  initialName: String,
+  onConfirm: (name: String) -> Unit,
   onDismiss: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
-  if (show) {
-    AlertDialog(
-      modifier = modifier,
-      onDismissRequest = onDismiss,
-      title = { Text(stringResource(R.string.bg_save_to_cahier)) },
-      text = {
-        // TODO(b/573149579)
-        @Suppress("DEPRECATION")
-        OutlinedTextField(
-          value = paletteBrushNameInput,
-          onValueChange = onPaletteBrushNameInputChange,
-          label = { Text(stringResource(R.string.bg_brush_name)) },
-          singleLine = true,
-          modifier = Modifier.fillMaxWidth(),
-        )
-      },
-      confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(R.string.save)) } },
-      dismissButton = {
-        TextButton(onClick = onDismiss) { Text(stringResource(R.string.bg_cancel)) }
-      },
-    )
-  }
+  var name by rememberSaveable { mutableStateOf(initialName) }
+  AlertDialog(
+    modifier = modifier,
+    onDismissRequest = onDismiss,
+    title = { Text(title) },
+    text = {
+      // TODO(b/573149579)
+      @Suppress("DEPRECATION")
+      OutlinedTextField(
+        value = name,
+        onValueChange = { name = it },
+        label = { Text(stringResource(R.string.bg_brush_name)) },
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth(),
+      )
+    },
+    confirmButton = {
+      TextButton(onClick = { onConfirm(name) }, enabled = name.isNotBlank()) {
+        Text(stringResource(R.string.save))
+      }
+    },
+    dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.bg_cancel)) } },
+  )
 }
 
 @Composable
