@@ -148,10 +148,10 @@ class DrawingCanvasViewModelTest {
 
   @Test
   fun changeBrush_updates_selectedBrush_state() = runTest {
-    val initialBrush = viewModel.getCurrentBrush()
+    val initialBrush = viewModel.getCurrentBrush(TEST_ERASER_MASK_COLOR)
     viewModel.changeBrushAndSize(StockBrushes.highlighter(), 20f)
 
-    val newBrush = viewModel.getCurrentBrush()
+    val newBrush = viewModel.getCurrentBrush(TEST_ERASER_MASK_COLOR)
     assertThat(newBrush.family).isNotEqualTo(initialBrush.family)
     assertThat(newBrush.family).isEqualTo(StockBrushes.highlighter())
     assertThat(newBrush.size).isWithin(0.01f).of(20f)
@@ -161,35 +161,40 @@ class DrawingCanvasViewModelTest {
   @Test
   fun changeBrushColor_updates_selectedBrush_state() = runTest {
     viewModel.changeBrushColor(Color.Red)
-    assertThat(viewModel.getCurrentBrush().composeColor.value).isEqualTo(Color.Red.value)
+    assertThat(viewModel.getCurrentBrush(TEST_ERASER_MASK_COLOR).composeColor.value)
+      .isEqualTo(Color.Red.value)
   }
 
   @Test
   fun changeBrushColor_preserveAlpha_retains_custom_alpha() = runTest {
     val translucentBlue = Color(red = 0f, green = 0f, blue = 1f, alpha = 0.5f)
     viewModel.changeBrushColor(translucentBlue, preserveAlpha = true)
-    assertThat(viewModel.getCurrentBrush().composeColor.alpha).isWithin(0.01f).of(0.5f)
+    assertThat(viewModel.getCurrentBrush(TEST_ERASER_MASK_COLOR).composeColor.alpha)
+      .isWithin(0.01f)
+      .of(0.5f)
 
     viewModel.changeBrush(StockBrushes.highlighter())
     val customHighlighterColor = Color(red = 1f, green = 0f, blue = 0f, alpha = 0.6f)
     viewModel.changeBrushColor(customHighlighterColor, preserveAlpha = true)
-    assertThat(viewModel.getCurrentBrush().composeColor.alpha).isWithin(0.01f).of(0.6f)
+    assertThat(viewModel.getCurrentBrush(TEST_ERASER_MASK_COLOR).composeColor.alpha)
+      .isWithin(0.01f)
+      .of(0.6f)
   }
 
   @Test
   fun changeBrushSize_updates_selectedBrush_state() = runTest {
     viewModel.changeBrushSize(15f)
-    assertThat(viewModel.getCurrentBrush().size).isWithin(0.01f).of(15f)
+    assertThat(viewModel.getCurrentBrush(TEST_ERASER_MASK_COLOR).size).isWithin(0.01f).of(15f)
   }
 
   @Test
   fun highlighter_brush_has_reduced_alpha() = runTest {
     viewModel.changeBrushAndSize(StockBrushes.highlighter(), 20f)
-    val highlighterBrush = viewModel.getCurrentBrush()
+    val highlighterBrush = viewModel.getCurrentBrush(TEST_ERASER_MASK_COLOR)
     assertThat(highlighterBrush.composeColor.alpha).isLessThan(1.0f)
 
     viewModel.changeBrushAndSize(StockBrushes.marker(), 10f)
-    val markerBrush = viewModel.getCurrentBrush()
+    val markerBrush = viewModel.getCurrentBrush(TEST_ERASER_MASK_COLOR)
     assertThat(markerBrush.composeColor.alpha).isWithin(0.01f).of(1.0f)
   }
 
@@ -307,7 +312,11 @@ class DrawingCanvasViewModelTest {
     val brushNoteId =
       notesRepository.addNote(Note(title = "Brush Note", clientBrushFamilyId = "id"))
     val restoredViewModel = createViewModel(brushNoteId)
-    val stroke = Stroke(restoredViewModel.getCurrentBrush(), ImmutableStrokeInputBatch.EMPTY)
+    val stroke =
+      Stroke(
+        restoredViewModel.getCurrentBrush(TEST_ERASER_MASK_COLOR),
+        ImmutableStrokeInputBatch.EMPTY,
+      )
 
     restoredViewModel.onStrokesFinished(listOf(stroke))
 
@@ -373,7 +382,11 @@ class DrawingCanvasViewModelTest {
     val savingViewModel = createViewModel(noteId)
     val secondBrush = savingViewModel.customBrushes.value.single { it.id == "second-id" }
     savingViewModel.changeBrush(secondBrush)
-    val stroke = Stroke(savingViewModel.getCurrentBrush(), ImmutableStrokeInputBatch.EMPTY)
+    val stroke =
+      Stroke(
+        savingViewModel.getCurrentBrush(TEST_ERASER_MASK_COLOR),
+        ImmutableStrokeInputBatch.EMPTY,
+      )
 
     savingViewModel.onStrokesFinished(listOf(stroke))
 
@@ -388,7 +401,11 @@ class DrawingCanvasViewModelTest {
     val savingViewModel = createViewModel(noteId)
     savingViewModel.changeBrush(savingViewModel.customBrushes.value.single { it.id == "id" })
     savingViewModel.changeBrush(StockBrushes.marker())
-    val stroke = Stroke(savingViewModel.getCurrentBrush(), ImmutableStrokeInputBatch.EMPTY)
+    val stroke =
+      Stroke(
+        savingViewModel.getCurrentBrush(TEST_ERASER_MASK_COLOR),
+        ImmutableStrokeInputBatch.EMPTY,
+      )
 
     savingViewModel.onStrokesFinished(listOf(stroke))
 
@@ -407,7 +424,11 @@ class DrawingCanvasViewModelTest {
       val savingViewModel = createViewModel(noteId)
       val customBrushes = savingViewModel.customBrushes.value
       savingViewModel.changeBrush(customBrushes.single { it.id == "dashed-id" })
-      val stroke = Stroke(savingViewModel.getCurrentBrush(), ImmutableStrokeInputBatch.EMPTY)
+      val stroke =
+        Stroke(
+          savingViewModel.getCurrentBrush(TEST_ERASER_MASK_COLOR),
+          ImmutableStrokeInputBatch.EMPTY,
+        )
       savingViewModel.changeBrush(customBrushes.single { it.id == "marker-id" })
 
       savingViewModel.onStrokesFinished(listOf(stroke))
@@ -422,7 +443,11 @@ class DrawingCanvasViewModelTest {
       customBrushDao.saveCustomBrush(userBrush(name = "Brush", id = "id"))
       val savingViewModel = createViewModel(noteId)
       savingViewModel.changeBrush(StockBrushes.marker())
-      val stroke = Stroke(savingViewModel.getCurrentBrush(), ImmutableStrokeInputBatch.EMPTY)
+      val stroke =
+        Stroke(
+          savingViewModel.getCurrentBrush(TEST_ERASER_MASK_COLOR),
+          ImmutableStrokeInputBatch.EMPTY,
+        )
       savingViewModel.changeBrush(savingViewModel.customBrushes.value.single { it.id == "id" })
 
       savingViewModel.onStrokesFinished(listOf(stroke))
@@ -435,7 +460,11 @@ class DrawingCanvasViewModelTest {
     customBrushDao.saveCustomBrush(userBrush(name = "Brush", id = "id"))
     val savingViewModel = createViewModel(noteId)
     savingViewModel.changeBrush(savingViewModel.customBrushes.value.single { it.id == "id" })
-    val stroke = Stroke(savingViewModel.getCurrentBrush(), ImmutableStrokeInputBatch.EMPTY)
+    val stroke =
+      Stroke(
+        savingViewModel.getCurrentBrush(TEST_ERASER_MASK_COLOR),
+        ImmutableStrokeInputBatch.EMPTY,
+      )
     savingViewModel.changeBrush(StockBrushes.marker())
 
     savingViewModel.onStrokesFinished(listOf(stroke))
@@ -446,7 +475,7 @@ class DrawingCanvasViewModelTest {
   @Test
   fun onStrokesFinished_strokeStartedBeforeNoteBrushWasRestored_savesNoCustomBrushId() = runTest {
     // A stroke can start with the default brush before the brush of the note is restored.
-    val defaultBrush = viewModel.getCurrentBrush()
+    val defaultBrush = viewModel.getCurrentBrush(TEST_ERASER_MASK_COLOR)
     customBrushDao.saveCustomBrush(userBrush(name = "Brush", id = "id"))
     val brushNoteId =
       notesRepository.addNote(Note(title = "Brush Note", clientBrushFamilyId = "id"))
@@ -501,7 +530,8 @@ class DrawingCanvasViewModelTest {
     // The eraser brush belongs to its view model, so eraserLine() cannot be used here.
     erasingViewModel.setEraserMode(EraserMode.PARTIAL_STROKE)
     erasingViewModel.changeBrushSize(20f)
-    val eraser = line(erasingViewModel.getCurrentBrush(), 100f, 0f, 100f, 200f)
+    val eraser =
+      line(erasingViewModel.getCurrentBrush(TEST_ERASER_MASK_COLOR), 100f, 0f, 100f, 200f)
 
     erasingViewModel.onStrokesFinished(listOf(eraser))
     defaultDispatcher.scheduler.advanceUntilIdle()
@@ -607,17 +637,45 @@ class DrawingCanvasViewModelTest {
   @Test
   fun eraserMode_usesEraserBrushWithItsOwnSize() = runTest {
     viewModel.changeBrushSize(15f)
-    val penFamily = viewModel.getCurrentBrush().family
+    val penFamily = viewModel.getCurrentBrush(TEST_ERASER_MASK_COLOR).family
 
     viewModel.setEraserMode(EraserMode.PARTIAL_STROKE)
     viewModel.changeBrushSize(40f)
-    val eraserBrush = viewModel.getCurrentBrush()
+    val eraserBrush = viewModel.getCurrentBrush(TEST_ERASER_MASK_COLOR)
     assertThat(eraserBrush.family).isNotEqualTo(penFamily)
     assertThat(eraserBrush.size).isWithin(0.01f).of(40f)
 
     viewModel.setEraserMode(EraserMode.OFF)
-    assertThat(viewModel.getCurrentBrush().family).isEqualTo(penFamily)
-    assertThat(viewModel.getCurrentBrush().size).isWithin(0.01f).of(15f)
+    assertThat(viewModel.getCurrentBrush(TEST_ERASER_MASK_COLOR).family).isEqualTo(penFamily)
+    assertThat(viewModel.getCurrentBrush(TEST_ERASER_MASK_COLOR).size).isWithin(0.01f).of(15f)
+  }
+
+  @Test
+  fun getCurrentBrush_partialStrokeEraser_usesEraserMaskColor() = runTest {
+    val lightBackground = Color(0xFFFEF7FF)
+    val darkBackground = Color(0xFF141218)
+    viewModel.setEraserMode(EraserMode.PARTIAL_STROKE)
+
+    assertThat(viewModel.getCurrentBrush(lightBackground).composeColor).isEqualTo(lightBackground)
+    assertThat(viewModel.getCurrentBrush(darkBackground).composeColor).isEqualTo(darkBackground)
+  }
+
+  @Test
+  fun getCurrentBrush_wholeStrokeEraser_usesEraserMaskColor() = runTest {
+    val lightBackground = Color(0xFFFEF7FF)
+    val darkBackground = Color(0xFF141218)
+    viewModel.setEraserMode(EraserMode.WHOLE_STROKE)
+
+    assertThat(viewModel.getCurrentBrush(lightBackground).composeColor).isEqualTo(lightBackground)
+    assertThat(viewModel.getCurrentBrush(darkBackground).composeColor).isEqualTo(darkBackground)
+  }
+
+  @Test
+  fun getCurrentBrush_eraserOff_ignoresEraserMaskColor() = runTest {
+    viewModel.changeBrushColor(Color.Red)
+    viewModel.setEraserMode(EraserMode.OFF)
+
+    assertThat(viewModel.getCurrentBrush(Color(0xFF141218)).composeColor).isEqualTo(Color.Red)
   }
 
   @Test
@@ -626,7 +684,9 @@ class DrawingCanvasViewModelTest {
     viewModel.onStrokesFinished(listOf(stroke))
 
     viewModel.setEraserMode(EraserMode.WHOLE_STROKE)
-    viewModel.onStrokesFinished(listOf(line(viewModel.getCurrentBrush(), 100f, 0f, 100f, 200f)))
+    viewModel.onStrokesFinished(
+      listOf(line(viewModel.getCurrentBrush(TEST_ERASER_MASK_COLOR), 100f, 0f, 100f, 200f))
+    )
     defaultDispatcher.scheduler.advanceUntilIdle()
 
     assertThat(viewModel.renderedStrokes).isEmpty()
@@ -641,7 +701,9 @@ class DrawingCanvasViewModelTest {
     viewModel.onStrokesFinished(listOf(stroke2))
 
     viewModel.setEraserMode(EraserMode.WHOLE_STROKE)
-    viewModel.onStrokesFinished(listOf(line(viewModel.getCurrentBrush(), 100f, 50f, 100f, 200f)))
+    viewModel.onStrokesFinished(
+      listOf(line(viewModel.getCurrentBrush(TEST_ERASER_MASK_COLOR), 100f, 50f, 100f, 200f))
+    )
     defaultDispatcher.scheduler.advanceUntilIdle()
     assertThat(viewModel.renderedStrokes).isEmpty()
 
@@ -658,7 +720,7 @@ class DrawingCanvasViewModelTest {
     viewModel.onStrokesFinished(listOf(stroke))
 
     viewModel.setEraserMode(EraserMode.WHOLE_STROKE)
-    val missEraser = line(viewModel.getCurrentBrush(), 0f, 300f, 200f, 300f)
+    val missEraser = line(viewModel.getCurrentBrush(TEST_ERASER_MASK_COLOR), 0f, 300f, 200f, 300f)
     viewModel.onStrokesFinished(listOf(missEraser))
     assertThat(viewModel.renderedStrokes).containsExactly(stroke, missEraser).inOrder()
 
@@ -678,7 +740,9 @@ class DrawingCanvasViewModelTest {
 
     // Sweep only over the left piece while the partial erase is still pending.
     viewModel.setEraserMode(EraserMode.WHOLE_STROKE)
-    viewModel.onStrokesFinished(listOf(line(viewModel.getCurrentBrush(), 30f, 50f, 30f, 150f)))
+    viewModel.onStrokesFinished(
+      listOf(line(viewModel.getCurrentBrush(TEST_ERASER_MASK_COLOR), 30f, 50f, 30f, 150f))
+    )
 
     defaultDispatcher.scheduler.advanceUntilIdle()
     assertThat(viewModel.renderedStrokes).hasSize(1)
@@ -688,10 +752,10 @@ class DrawingCanvasViewModelTest {
   fun wholeStrokeErase_reusesEraserBrushAndSize() = runTest {
     viewModel.setEraserMode(EraserMode.PARTIAL_STROKE)
     viewModel.changeBrushSize(35f)
-    val partialBrush = viewModel.getCurrentBrush()
+    val partialBrush = viewModel.getCurrentBrush(TEST_ERASER_MASK_COLOR)
 
     viewModel.setEraserMode(EraserMode.WHOLE_STROKE)
-    assertThat(viewModel.getCurrentBrush()).isEqualTo(partialBrush)
+    assertThat(viewModel.getCurrentBrush(TEST_ERASER_MASK_COLOR)).isEqualTo(partialBrush)
   }
 
   private fun penLine(x0: Float, y0: Float, x1: Float, y1: Float): Stroke =
@@ -700,7 +764,7 @@ class DrawingCanvasViewModelTest {
   private fun eraserLine(x0: Float, y0: Float, x1: Float, y1: Float, size: Float = 20f): Stroke {
     viewModel.setEraserMode(EraserMode.PARTIAL_STROKE)
     viewModel.changeBrushSize(size)
-    val eraserBrush = viewModel.getCurrentBrush()
+    val eraserBrush = viewModel.getCurrentBrush(TEST_ERASER_MASK_COLOR)
     viewModel.setEraserMode(EraserMode.OFF)
     return line(eraserBrush, x0, y0, x1, y1)
   }
@@ -734,5 +798,9 @@ class DrawingCanvasViewModelTest {
         stream.toByteArray()
       }
     return CustomBrushEntity(name = name, brushBytes = brushBytes, id = id)
+  }
+
+  companion object {
+    private val TEST_ERASER_MASK_COLOR = Color(0xFFFEF7FF)
   }
 }
