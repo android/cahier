@@ -19,6 +19,7 @@ package com.example.cahier.core.utils
 import android.content.ContentResolver
 import android.content.Context
 import android.graphics.Bitmap
+import android.net.Uri
 import androidx.core.net.toUri
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -27,13 +28,17 @@ import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import java.io.File
 import javax.inject.Inject
+import junit.framework.TestCase.assertFalse
+import junit.framework.TestCase.assertTrue
 import kotlin.test.assertNotNull
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
+@ExperimentalCoroutinesApi
 @HiltAndroidTest
 @RunWith(AndroidJUnit4::class)
 class FileHelperTest {
@@ -103,5 +108,30 @@ class FileHelperTest {
     assertThat(resultUri.scheme).isEqualTo(ContentResolver.SCHEME_CONTENT)
 
     internalFile.delete()
+  }
+
+  @Test
+  fun deleteImageFileUri_refusesForeignAuthority() = runTest {
+    val file = File(context.cacheDir, "delete_foreign_authority_test.png")
+    file.parentFile?.mkdirs()
+    file.writeBytes(byteArrayOf(1, 2, 3))
+    val foreignUri = Uri.parse("content://com.other.app.provider/${file.name}")
+    assertTrue(file.exists())
+
+    fileHelper.deleteImageFileUri(foreignUri)
+    assertTrue(file.exists())
+    file.delete()
+  }
+
+  @Test
+  fun deleteImageFileUri_deletesFileUri() = runTest {
+    val file = File(context.cacheDir, "delete_file_test.jpg")
+    file.writeText("image bytes")
+    assertTrue(file.exists())
+
+    fileHelper.deleteImageFileUri(file.toUri())
+
+    assertFalse(file.exists())
+    file.delete()
   }
 }
