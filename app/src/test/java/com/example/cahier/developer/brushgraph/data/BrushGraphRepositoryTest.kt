@@ -34,8 +34,8 @@ import androidx.ink.storage.encode
 import androidx.test.core.app.ApplicationProvider
 import com.example.cahier.R
 import com.example.cahier.core.data.CahierTextureBitmapStore
+import com.example.cahier.core.data.FakeDraftBrushDao
 import com.example.cahier.core.data.TextureIds
-import com.example.cahier.developer.brushdesigner.data.FakeCustomBrushDao
 import com.google.common.truth.Truth.assertThat
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -63,7 +63,6 @@ class BrushGraphRepositoryTest {
   private val testDispatcher = StandardTestDispatcher()
   private val testScope = TestScope(testDispatcher)
 
-  private lateinit var fakeDao: FakeCustomBrushDao
   private lateinit var textureStore: CahierTextureBitmapStore
   private lateinit var repository: DefaultBrushGraphRepository
   private lateinit var repoScope: CoroutineScope
@@ -71,11 +70,10 @@ class BrushGraphRepositoryTest {
   @Before
   fun setUp() {
     Dispatchers.setMain(testDispatcher)
-    fakeDao = FakeCustomBrushDao()
     val context = ApplicationProvider.getApplicationContext<Context>()
     textureStore = CahierTextureBitmapStore(context)
     repoScope = CoroutineScope(testDispatcher + Job())
-    repository = DefaultBrushGraphRepository(fakeDao, textureStore, repoScope, context)
+    repository = DefaultBrushGraphRepository(FakeDraftBrushDao(), textureStore, repoScope, context)
   }
 
   @After

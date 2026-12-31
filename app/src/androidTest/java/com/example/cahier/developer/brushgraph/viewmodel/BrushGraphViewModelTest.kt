@@ -31,6 +31,7 @@ import com.example.cahier.R
 import com.example.cahier.core.data.BrushRegistry
 import com.example.cahier.core.data.CahierTextureBitmapStore
 import com.example.cahier.core.data.CustomBrushEntity
+import com.example.cahier.core.data.FakeDraftBrushDao
 import com.example.cahier.core.data.TextureIds
 import com.example.cahier.developer.brushdesigner.data.FakeCustomBrushDao
 import com.example.cahier.developer.brushgraph.data.BrushGraph
@@ -79,7 +80,14 @@ class BrushGraphViewModelTest {
     mockTextureStore = CahierTextureBitmapStore(context)
 
     val repoScope = CoroutineScope(SupervisorJob() + testDispatcher)
-    repository = DefaultBrushGraphRepository(fakeDao, mockTextureStore, repoScope, context)
+    repository =
+      DefaultBrushGraphRepository(
+        FakeDraftBrushDao(),
+        mockTextureStore,
+        repoScope,
+        context,
+        ioDispatcher = testDispatcher,
+      )
     viewModel =
       BrushGraphViewModel(
         fakeDao,

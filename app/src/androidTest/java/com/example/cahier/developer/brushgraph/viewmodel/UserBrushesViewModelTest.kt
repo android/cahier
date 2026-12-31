@@ -27,6 +27,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.example.cahier.core.data.BrushRegistry
 import com.example.cahier.core.data.CahierTextureBitmapStore
 import com.example.cahier.core.data.CustomBrushEntity
+import com.example.cahier.core.data.FakeDraftBrushDao
 import com.example.cahier.developer.brushdesigner.data.FakeCustomBrushDao
 import com.example.cahier.developer.brushgraph.data.BrushFamilyConverter
 import com.example.cahier.developer.brushgraph.data.DefaultBrushGraphRepository
@@ -62,16 +63,18 @@ class UserBrushesViewModelTest {
 
   private val context: Context = ApplicationProvider.getApplicationContext()
   private val customBrushDao = FakeCustomBrushDao()
+  private val draftBrushDao = FakeDraftBrushDao()
   private val textureStore = CahierTextureBitmapStore(context)
 
-  // The repository also autosaves the graph a moment after it changes, on its scope. This scope is
-  // cancelled, so that only the view model can have saved a brush to the autosave row.
+  // The repository also saves the graph a moment after it changes, on its scope. This scope is
+  // cancelled, so that only the view model can have saved the draft.
   private val repository =
     DefaultBrushGraphRepository(
-      customBrushDao,
+      draftBrushDao,
       textureStore,
       CoroutineScope(Job().apply { cancel() }),
       context,
+      ioDispatcher = testDispatcher,
     )
 
   // Lazy, because the view model needs the main dispatcher that setUp sets.
@@ -115,7 +118,7 @@ class UserBrushesViewModelTest {
 
     expect.that(isOpened).isTrue()
     expect.that(repository.getBrushFamily()).isEqualTo(StockBrushes.dashedLine())
-    expect.that(autoSavedBrushFamily()).isEqualTo(StockBrushes.dashedLine())
+    expect.that(draftBrushFamily()).isEqualTo(StockBrushes.dashedLine())
   }
 
   @Test
@@ -173,7 +176,7 @@ class UserBrushesViewModelTest {
 
     expect.that(isStarted).isTrue()
     expect.that(repository.getBrushFamily()).isEqualTo(defaultBrushFamily)
-    expect.that(autoSavedBrushFamily()).isEqualTo(defaultBrushFamily)
+    expect.that(draftBrushFamily()).isEqualTo(defaultBrushFamily)
   }
 
   @Test
@@ -188,7 +191,7 @@ class UserBrushesViewModelTest {
     imported.await()
 
     expect.that(repository.getBrushFamily()).isEqualTo(StockBrushes.dashedLine())
-    expect.that(autoSavedBrushFamily()).isEqualTo(StockBrushes.dashedLine())
+    expect.that(draftBrushFamily()).isEqualTo(StockBrushes.dashedLine())
   }
 
   @Test
@@ -227,11 +230,11 @@ class UserBrushesViewModelTest {
     return CustomBrushEntity("User brush", brushBytes, id, lastModifiedMillis)
   }
 
-  /** Returns the brush in the autosave row. The editor loads that brush when it is opened. */
-  private suspend fun autoSavedBrushFamily(): BrushFamily? {
-    val autoSaveBrush = customBrushDao.getAutoSaveBrush().first() ?: return null
+  /** Returns the brush of the draft. The editor loads that brush when it is opened. */
+  private suspend fun draftBrushFamily(): BrushFamily? {
+    val draft = draftBrushDao.getLastSelectedDraft() ?: return null
     return BrushFamily.decode(
-      ByteArrayInputStream(autoSaveBrush.brushBytes),
+      ByteArrayInputStream(draft.brushBytes),
       maxVersion = Version.DEVELOPMENT,
     )
   }
