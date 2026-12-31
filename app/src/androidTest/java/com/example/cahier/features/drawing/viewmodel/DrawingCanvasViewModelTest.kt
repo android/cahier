@@ -38,11 +38,14 @@ import coil3.ImageLoader
 import com.example.cahier.core.data.BrushRegistry
 import com.example.cahier.core.data.CahierTextureBitmapStore
 import com.example.cahier.core.data.CustomBrushEntity
+import com.example.cahier.core.data.FakeDraftBrushDao
 import com.example.cahier.core.data.FakeNotesRepository
 import com.example.cahier.core.data.Note
 import com.example.cahier.core.navigation.DrawingCanvasDestination
 import com.example.cahier.core.utils.FileHelper
 import com.example.cahier.developer.brushdesigner.data.FakeCustomBrushDao
+import com.example.cahier.developer.brushgraph.data.DefaultBrushGraphRepository
+import com.google.common.truth.Expect
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import dagger.hilt.android.testing.HiltAndroidRule
@@ -50,9 +53,10 @@ import dagger.hilt.android.testing.HiltAndroidTest
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import javax.inject.Inject
+import kotlin.test.assertNotNull
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -74,6 +78,8 @@ class DrawingCanvasViewModelTest {
 
   @get:Rule val instantTaskExecutorRule = InstantTaskExecutorRule()
 
+  @get:Rule val expect: Expect = Expect.create()
+
   private val testDispatcher = UnconfinedTestDispatcher()
 
   // Background work queues on this dispatcher until the test advances the shared scheduler, so
@@ -86,6 +92,8 @@ class DrawingCanvasViewModelTest {
 
   private lateinit var notesRepository: FakeNotesRepository
   private val customBrushDao = FakeCustomBrushDao()
+  private val draftBrushDao = FakeDraftBrushDao()
+  private lateinit var brushGraphRepository: DefaultBrushGraphRepository
   private lateinit var viewModel: DrawingCanvasViewModel
   private var noteId: Long = 0L
 
@@ -106,13 +114,23 @@ class DrawingCanvasViewModelTest {
     val savedStateHandle = SavedStateHandle(mapOf(DrawingCanvasDestination.NOTE_ID_ARG to noteId))
     val context = ApplicationProvider.getApplicationContext<Context>()
     val textureStore = CahierTextureBitmapStore(context)
+    // The repository saves the graph of the Brush Graph editor on its scope. This scope is
+    // cancelled, so that only the view model can have saved the draft.
+    brushGraphRepository =
+      DefaultBrushGraphRepository(
+        draftBrushDao,
+        textureStore,
+        CoroutineScope(Job().apply { cancel() }),
+        context,
+        ioDispatcher = testDispatcher,
+      )
     return DrawingCanvasViewModel(
       context,
       savedStateHandle,
       notesRepository,
       fileHelper,
       imageLoader,
-      customBrushDao,
+      brushGraphRepository,
       BrushRegistry(context, customBrushDao, textureStore, ioDispatcher = testDispatcher),
       textureStore,
       ioDispatcher = testDispatcher,
@@ -459,20 +477,205 @@ class DrawingCanvasViewModelTest {
   }
 
   @Test
-  fun saveCurrentBrushToAutosave_withValidBrush_savesToDao() = runTest {
+  fun putCurrentBrushIntoEditor_savesSelectedBrushAsDraft() = runTest {
     viewModel.changeBrush(StockBrushes.marker())
 
-    viewModel.saveCurrentBrushToAutosave()
+    viewModel.putCurrentBrushIntoEditor()
 
-    val autosaveRow = checkNotNull(customBrushDao.getAutoSaveBrush().first())
+    val draft = assertNotNull(draftBrushDao.getLastSelectedDraft())
     val savedBrushFamily =
       BrushFamily.decode(
-        ByteArrayInputStream(autosaveRow.brushBytes),
+        ByteArrayInputStream(draft.brushBytes),
         maxVersion = Version.DEVELOPMENT,
       ) { id: String, _: Bitmap? ->
         id
       }
     assertThat(savedBrushFamily).isEqualTo(StockBrushes.marker())
+    assertThat(brushGraphRepository.getBrushFamily()).isEqualTo(StockBrushes.marker())
+  }
+
+  @Test
+  fun userBrushIsSavedWithOtherContent_brushIsSelected_selectedBrushGetsItAndKeepsColorAndSize() =
+    runTest {
+      selectUserBrush(StockBrushes.dashedLine())
+      viewModel.changeBrushColor(Color.Red)
+      viewModel.changeBrushSize(7f)
+      val brushBefore = viewModel.currentBrush.value
+
+      customBrushDao.saveCustomBrush(userBrush("Brush", USER_BRUSH_ID, StockBrushes.highlighter()))
+
+      val brush = viewModel.currentBrush.value
+      expect.that(brush.family).isEqualTo(StockBrushes.highlighter())
+      expect.that(brush.composeColor).isEqualTo(Color.Red)
+      expect.that(brush.size).isEqualTo(7f)
+      expect.that(brush.epsilon).isEqualTo(brushBefore.epsilon)
+    }
+
+  @Test
+  fun userBrushIsSavedWithOtherContent_brushIsNotSelected_keepsSelectedBrush() = runTest {
+    customBrushDao.saveCustomBrush(userBrush("Other", "other-id", StockBrushes.marker()))
+    selectUserBrush(StockBrushes.dashedLine())
+    val brushBefore = viewModel.currentBrush.value
+
+    customBrushDao.saveCustomBrush(userBrush("Other", "other-id", StockBrushes.highlighter()))
+
+    assertThat(viewModel.currentBrush.value).isSameInstanceAs(brushBefore)
+  }
+
+  @Test
+  fun userBrushIsSavedWithOtherContent_strokesOfThatBrushGetItAndOtherStrokesStayTheSame() =
+    runTest {
+      val otherStroke = penLine(0f, 300f, 200f, 300f)
+      viewModel.onStrokesFinished(listOf(otherStroke))
+      selectUserBrush(StockBrushes.dashedLine())
+      val stroke = drawLine(y = 100f)
+
+      customBrushDao.saveCustomBrush(userBrush("Brush", USER_BRUSH_ID, StockBrushes.highlighter()))
+      defaultDispatcher.scheduler.advanceUntilIdle()
+
+      val renderedStrokes = viewModel.renderedStrokes
+      expect.that(renderedStrokes).hasSize(2)
+      expect.that(renderedStrokes[0]).isSameInstanceAs(otherStroke)
+      expect.that(renderedStrokes[1].brush.family).isEqualTo(StockBrushes.highlighter())
+      expect.that(renderedStrokes[1].brush.size).isEqualTo(stroke.brush.size)
+      expect.that(renderedStrokes[1].inputs).isSameInstanceAs(stroke.inputs)
+      expect.that(viewModel.uiState.value.strokes).isEqualTo(renderedStrokes)
+    }
+
+  @Test
+  fun userBrushIsSavedWithOtherContent_doesNotSaveNote() = runTest {
+    selectUserBrush(StockBrushes.dashedLine())
+    val stroke = drawLine(y = 100f)
+
+    customBrushDao.saveCustomBrush(userBrush("Brush", USER_BRUSH_ID, StockBrushes.highlighter()))
+    defaultDispatcher.scheduler.advanceUntilIdle()
+
+    // A save would have stored the new stroke.
+    expect.that(viewModel.renderedStrokes.single()).isNotSameInstanceAs(stroke)
+    expect.that(notesRepository.getNoteStrokes(noteId).single().stroke).isSameInstanceAs(stroke)
+  }
+
+  @Test
+  fun userBrushIsSavedWithOtherContent_thenUndo_showsStrokesWithNewContent() = runTest {
+    selectUserBrush(StockBrushes.dashedLine())
+    drawLine(y = 100f)
+    // After this, the stroke is only in the document that undo goes back to.
+    viewModel.clearStrokes()
+
+    customBrushDao.saveCustomBrush(userBrush("Brush", USER_BRUSH_ID, StockBrushes.highlighter()))
+    defaultDispatcher.scheduler.advanceUntilIdle()
+    viewModel.undo()
+
+    assertThat(viewModel.renderedStrokes.map { it.brush.family })
+      .containsExactly(StockBrushes.highlighter())
+  }
+
+  @Test
+  fun userBrushIsSavedWithOtherContent_afterUndo_redoShowsStrokesWithNewContent() = runTest {
+    selectUserBrush(StockBrushes.dashedLine())
+    drawLine(y = 100f)
+    drawLine(y = 200f)
+    viewModel.undo()
+
+    customBrushDao.saveCustomBrush(userBrush("Brush", USER_BRUSH_ID, StockBrushes.highlighter()))
+    defaultDispatcher.scheduler.advanceUntilIdle()
+    viewModel.redo()
+
+    assertThat(viewModel.renderedStrokes.map { it.brush.family })
+      .containsExactly(StockBrushes.highlighter(), StockBrushes.highlighter())
+  }
+
+  @Test
+  fun userBrushIsSavedWithOtherContent_afterUndoOfPendingStroke_redoShowsItWithNewContent() =
+    runTest {
+      selectUserBrush(StockBrushes.dashedLine())
+      drawLine(y = 100f)
+      // This erase touches no stroke. While it is pending, the next stroke is pending too.
+      viewModel.onStrokesFinished(listOf(eraserLine(0f, 300f, 200f, 300f)))
+      drawLine(y = 200f)
+      viewModel.undo()
+
+      customBrushDao.saveCustomBrush(userBrush("Brush", USER_BRUSH_ID, StockBrushes.highlighter()))
+      defaultDispatcher.scheduler.advanceUntilIdle()
+      viewModel.redo()
+
+      assertThat(viewModel.renderedStrokes.map { it.brush.family })
+        .containsExactly(StockBrushes.highlighter(), StockBrushes.highlighter())
+    }
+
+  @Test
+  fun userBrushIsSavedWithOtherContent_eraseStartsBeforeStrokesAreReplaced_erasesNewStrokes() =
+    runTest {
+      selectUserBrush(StockBrushes.marker())
+      drawLine(y = 100f)
+
+      customBrushDao.saveCustomBrush(userBrush("Brush", USER_BRUSH_ID, StockBrushes.highlighter()))
+      // The new strokes are not built yet. The erase starts with the old stroke.
+      viewModel.onStrokesFinished(listOf(eraserLine(100f, 0f, 100f, 200f)))
+      defaultDispatcher.scheduler.advanceUntilIdle()
+
+      val brushFamilies = viewModel.renderedStrokes.map { it.brush.family }
+      expect.that(brushFamilies).hasSize(2)
+      expect.that(brushFamilies.toSet()).containsExactly(StockBrushes.highlighter())
+    }
+
+  @Test
+  fun userBrushIsSavedWithSameContent_keepsSelectedBrushAndStrokeInstances() = runTest {
+    selectUserBrush(StockBrushes.dashedLine())
+    val stroke = drawLine(y = 100f)
+    val brushBefore = viewModel.currentBrush.value
+
+    customBrushDao.saveCustomBrush(userBrush("Renamed", USER_BRUSH_ID, StockBrushes.dashedLine()))
+    defaultDispatcher.scheduler.advanceUntilIdle()
+
+    expect.that(viewModel.currentBrush.value).isSameInstanceAs(brushBefore)
+    expect.that(viewModel.renderedStrokes.single()).isSameInstanceAs(stroke)
+  }
+
+  @Test
+  fun userBrushIsSavedWithOtherContent_whileStrokeIsPending_pendingStrokeGetsNewContent() =
+    runTest {
+      selectUserBrush(StockBrushes.dashedLine())
+      drawLine(y = 100f)
+      // This erase touches no stroke. While it is pending, the next stroke stays in pendingEdits.
+      viewModel.onStrokesFinished(listOf(eraserLine(0f, 300f, 200f, 300f)))
+      drawLine(y = 200f)
+
+      customBrushDao.saveCustomBrush(userBrush("Brush", USER_BRUSH_ID, StockBrushes.highlighter()))
+      defaultDispatcher.scheduler.advanceUntilIdle()
+
+      assertThat(viewModel.renderedStrokes.map { it.brush.family })
+        .containsExactly(StockBrushes.highlighter(), StockBrushes.highlighter())
+    }
+
+  @Test
+  fun userBrushWithSameIdAsPresetIsSavedWithOtherContent_keepsPresetBrushAndStrokes() = runTest {
+    val preset = viewModel.customBrushes.value.first { !it.isRemovable }
+    customBrushDao.saveCustomBrush(userBrush("Colliding", preset.id, StockBrushes.dashedLine()))
+    viewModel.changeBrush(preset)
+    val brushBefore = viewModel.currentBrush.value
+    val stroke = drawLine(y = 100f)
+
+    customBrushDao.saveCustomBrush(userBrush("Colliding", preset.id, StockBrushes.highlighter()))
+    defaultDispatcher.scheduler.advanceUntilIdle()
+
+    expect.that(viewModel.currentBrush.value).isSameInstanceAs(brushBefore)
+    expect.that(viewModel.renderedStrokes.single()).isSameInstanceAs(stroke)
+  }
+
+  @Test
+  fun userBrushIsSavedWithOtherContent_whileEraseIsPending_piecesGetNewContent() = runTest {
+    selectUserBrush(StockBrushes.marker())
+    drawLine(y = 100f)
+    viewModel.onStrokesFinished(listOf(eraserLine(100f, 0f, 100f, 200f)))
+
+    // The erase is still pending. It makes pieces of the old stroke.
+    customBrushDao.saveCustomBrush(userBrush("Brush", USER_BRUSH_ID, StockBrushes.highlighter()))
+    defaultDispatcher.scheduler.advanceUntilIdle()
+
+    val brushFamilies = viewModel.renderedStrokes.map { it.brush.family }
+    expect.that(brushFamilies).hasSize(2)
+    expect.that(brushFamilies.toSet()).containsExactly(StockBrushes.highlighter())
   }
 
   @Test
@@ -694,6 +897,19 @@ class DrawingCanvasViewModelTest {
     assertThat(viewModel.getCurrentBrush()).isEqualTo(partialBrush)
   }
 
+  /** Saves a user brush with the content of [brushFamily] and selects it in [viewModel]. */
+  private suspend fun selectUserBrush(brushFamily: BrushFamily) {
+    customBrushDao.saveCustomBrush(userBrush("Brush", USER_BRUSH_ID, brushFamily))
+    viewModel.changeBrush(viewModel.customBrushes.value.single { it.id == USER_BRUSH_ID })
+  }
+
+  /** Draws a horizontal line at [y] with the brush that is selected in [viewModel]. */
+  private fun drawLine(y: Float): Stroke {
+    val stroke = line(viewModel.currentBrush.value, 0f, y, 200f, y)
+    viewModel.onStrokesFinished(listOf(stroke))
+    return stroke
+  }
+
   private fun penLine(x0: Float, y0: Float, x1: Float, y1: Float): Stroke =
     line(Brush(StockBrushes.marker(), 10f, 1f), x0, y0, x1, y1)
 
@@ -734,5 +950,9 @@ class DrawingCanvasViewModelTest {
         stream.toByteArray()
       }
     return CustomBrushEntity(name = name, brushBytes = brushBytes, id = id)
+  }
+
+  companion object {
+    private const val USER_BRUSH_ID = "user-brush-id"
   }
 }

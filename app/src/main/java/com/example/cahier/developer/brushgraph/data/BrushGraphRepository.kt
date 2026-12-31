@@ -31,12 +31,12 @@ import androidx.ink.brush.behavior.ResponseNode
 import androidx.ink.storage.decode
 import androidx.ink.storage.encode
 import com.example.cahier.R
-import com.example.cahier.core.data.AUTOSAVE_KEY
 import com.example.cahier.core.data.CahierTextureBitmapStore
-import com.example.cahier.core.data.CustomBrushDao
-import com.example.cahier.core.data.CustomBrushEntity
+import com.example.cahier.core.data.DraftBrushDao
+import com.example.cahier.core.data.DraftBrushEntity
 import com.example.cahier.core.data.TextureIds
 import com.example.cahier.core.di.ApplicationScope
+import com.example.cahier.core.di.IoDispatcher
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -44,6 +44,7 @@ import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
@@ -53,9 +54,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.drop
-import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 interface BrushGraphRepository {
@@ -76,13 +78,17 @@ interface BrushGraphRepository {
 
   fun clearIssues()
 
-  suspend fun loadAutoSaveBrush(): Boolean
+  /**
+   * Loads the draft into the graph. The draft is the brush that was in the editor last. Returns
+   * false if there is no draft or it cannot be loaded.
+   */
+  suspend fun loadDraft(): Boolean
 
   suspend fun importBrushFromUri(uriString: String): Boolean
 
   /**
-   * Opens [family] in the editor. Saves it to the autosave row and loads it into the graph. Returns
-   * false if that fails.
+   * Opens [family] in the editor. Saves it as the draft and loads it into the graph. Returns false
+   * if that fails.
    */
   suspend fun openBrush(family: BrushFamily): Boolean
 
@@ -128,13 +134,33 @@ interface BrushGraphRepository {
 class DefaultBrushGraphRepository
 @Inject
 constructor(
-  private val customBrushDao: CustomBrushDao,
+  private val draftBrushDao: DraftBrushDao,
   val textureStore: CahierTextureBitmapStore,
   @ApplicationScope private val scope: CoroutineScope,
   @ApplicationContext private val context: Context,
+  @IoDispatcher private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : BrushGraphRepository {
+
   private val _graph = MutableStateFlow(createDefaultGraph())
   override val graph: StateFlow<BrushGraph> = _graph.asStateFlow()
+
+  /**
+   * Held while the draft is read, saved or replaced. Without it, a save of the graph that is under
+   * way could write the old brush over a draft that has just replaced it.
+   */
+  private val draftMutex = Mutex()
+
+  /**
+   * The ID of the draft that holds the brush in the editor. It changes when another brush replaces
+   * that brush. Only read and written while [draftMutex] is held.
+   */
+  private var draftId = UUID.randomUUID().toString()
+
+  /**
+   * The latest `last_selected` timestamp assigned by this repository. Kept strictly increasing
+   * while [draftMutex] is held so rapid opens or clock adjustments cannot tie or invert order.
+   */
+  private var lastSelectedMillis = 0L
 
   init {
     scope.launch {
@@ -146,10 +172,15 @@ constructor(
             val family = BrushFamilyConverter.convert(graph)
             val baos = ByteArrayOutputStream()
             family.encode(baos, textureStore)
-            customBrushDao.saveCustomBrush(
-              CustomBrushEntity(AUTOSAVE_KEY, baos.toByteArray(), id = AUTOSAVE_KEY)
-            )
+            draftMutex.withLock {
+              // If the graph changed while it was encoded, these bytes are out of date and may even
+              // be of another brush. The graph is saved again a moment after that change.
+              if (graph == _graph.value) {
+                draftBrushDao.saveDraft(draftOf(draftId, baos.toByteArray()))
+              }
+            }
           } catch (e: Exception) {
+            if (e is CancellationException) throw e
             Log.e("DefaultBrushGraphRepository", "Failed to auto-save brush", e)
           }
         }
@@ -208,28 +239,32 @@ constructor(
     _graphIssues.value = emptyList()
   }
 
-  override suspend fun loadAutoSaveBrush(): Boolean {
-    val entity = customBrushDao.getAutoSaveBrush().firstOrNull() ?: return false
-    val decodedBytes = entity.brushBytes
-    return try {
-      val bais = ByteArrayInputStream(decodedBytes)
-      val family =
-        BrushFamily.decode(
-          bais,
-          maxVersion = Version.DEVELOPMENT,
-          getClientTextureId = textureStore.decodeCallback,
-        )
+  override suspend fun loadDraft(): Boolean =
+    withContext(ioDispatcher) {
+      draftMutex.withLock {
+        val draft = draftBrushDao.getLastSelectedDraft() ?: return@withLock false
+        // From here on the editor edits this draft, also if it cannot be loaded. Its row is then
+        // replaced when the graph is saved the next time.
+        draftId = draft.id
+        lastSelectedMillis = maxOf(lastSelectedMillis, draft.lastSelectedMillis)
+        try {
+          val family =
+            BrushFamily.decode(
+              ByteArrayInputStream(draft.brushBytes),
+              maxVersion = Version.DEVELOPMENT,
+              getClientTextureId = textureStore.decodeCallback,
+            )
 
-      loadBrushFamily(family)
-      true
-    } catch (e: Exception) {
-      Log.e("DefaultBrushGraphRepository", "Failed to decode auto saved brush family", e)
-      false
+          loadBrushFamily(family)
+        } catch (e: Exception) {
+          Log.e("DefaultBrushGraphRepository", "Failed to decode the draft", e)
+          false
+        }
+      }
     }
-  }
 
   override suspend fun importBrushFromUri(uriString: String): Boolean {
-    return withContext(Dispatchers.IO) {
+    return withContext(ioDispatcher) {
       try {
         val uri = uriString.toUri()
         val inputStream = context.contentResolver.openInputStream(uri)
@@ -270,28 +305,61 @@ constructor(
             return@withContext false
           }
 
-        customBrushDao.saveCustomBrush(CustomBrushEntity(AUTOSAVE_KEY, bytes, id = AUTOSAVE_KEY))
-        loadBrushFamily(family)
+        replaceDraft(family, bytes)
       } catch (e: Exception) {
+        if (e is CancellationException) throw e
         Log.e("DefaultBrushGraphRepository", "Failed to import brush from URI: $uriString", e)
         false
       }
     }
   }
 
-  override suspend fun openBrush(family: BrushFamily): Boolean {
-    return try {
-      val baos = ByteArrayOutputStream()
-      family.encode(baos, textureStore)
-      customBrushDao.saveCustomBrush(
-        CustomBrushEntity(AUTOSAVE_KEY, baos.toByteArray(), id = AUTOSAVE_KEY)
-      )
-      loadBrushFamily(family)
-    } catch (e: Exception) {
-      if (e is CancellationException) throw e
-      Log.e("DefaultBrushGraphRepository", "Failed to open the brush in the editor", e)
-      false
+  override suspend fun openBrush(family: BrushFamily): Boolean =
+    withContext(ioDispatcher) {
+      try {
+        val baos = ByteArrayOutputStream()
+        family.encode(baos, textureStore)
+        replaceDraft(family, baos.toByteArray())
+      } catch (e: Exception) {
+        if (e is CancellationException) throw e
+        Log.e("DefaultBrushGraphRepository", "Failed to open the brush in the editor", e)
+        false
+      }
     }
+
+  /**
+   * Replaces the brush in the editor with [family], whose encoded form is [brushBytes]. Makes it
+   * the only draft and loads it into the graph. The draft gets a new ID, because it is another
+   * brush than the one that was in the editor. Returns false if the brush cannot be loaded.
+   */
+  private suspend fun replaceDraft(family: BrushFamily, brushBytes: ByteArray): Boolean =
+    draftMutex.withLock {
+      val newGraph = convertToGraph(family) ?: return@withLock false
+      val id = UUID.randomUUID().toString()
+      for (existing in draftBrushDao.getDrafts()) {
+        draftBrushDao.deleteDraft(existing.id)
+      }
+      draftBrushDao.saveDraft(draftOf(id, brushBytes))
+      draftId = id
+      applyLoadedBrush(newGraph, family)
+      true
+    }
+
+  /** Returns a draft with [id] that holds [brushBytes] and was shown in the editor just now. */
+  private fun draftOf(id: String, brushBytes: ByteArray) =
+    DraftBrushEntity(
+      id = id,
+      name = "",
+      brushBytes = brushBytes,
+      position = 0,
+      lastSelectedMillis = nextLastSelectedMillis(),
+    )
+
+  /** Returns a strictly increasing timestamp for `last_selected`. Call only under [draftMutex]. */
+  private fun nextLastSelectedMillis(): Long {
+    val next = maxOf(System.currentTimeMillis(), lastSelectedMillis + 1)
+    lastSelectedMillis = next
+    return next
   }
 
   override fun getBrushFamily(): BrushFamily? {
@@ -839,17 +907,26 @@ constructor(
   }
 
   override fun loadBrushFamily(family: BrushFamily): Boolean {
+    val newGraph = convertToGraph(family) ?: return false
+    applyLoadedBrush(newGraph, family)
+    return true
+  }
+
+  private fun convertToGraph(family: BrushFamily): BrushGraph? {
     return try {
-      _graph.update { BrushGraphConverter.fromBrushFamily(family) }
-      validate()
-      postDebug(DisplayText.Resource(R.string.bg_msg_brush_loaded_success))
-      _lastValidBrushFamily = family
-      true
+      BrushGraphConverter.fromBrushFamily(family)
     } catch (e: Exception) {
       Log.e("BrushGraph", "Failed to load brush", e)
       postDebug(DisplayText.Resource(R.string.bg_err_load_brush_failed))
-      false
+      null
     }
+  }
+
+  private fun applyLoadedBrush(newGraph: BrushGraph, family: BrushFamily) {
+    _graph.update { newGraph }
+    validate()
+    postDebug(DisplayText.Resource(R.string.bg_msg_brush_loaded_success))
+    _lastValidBrushFamily = family
   }
 
   override fun duplicateSelectedNodes(selectedNodeIds: Set<String>): Map<String, String> {
