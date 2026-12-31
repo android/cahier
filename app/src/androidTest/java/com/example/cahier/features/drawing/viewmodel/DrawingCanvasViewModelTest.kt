@@ -38,11 +38,13 @@ import coil3.ImageLoader
 import com.example.cahier.core.data.BrushRegistry
 import com.example.cahier.core.data.CahierTextureBitmapStore
 import com.example.cahier.core.data.CustomBrushEntity
+import com.example.cahier.core.data.FakeDraftBrushDao
 import com.example.cahier.core.data.FakeNotesRepository
 import com.example.cahier.core.data.Note
 import com.example.cahier.core.navigation.DrawingCanvasDestination
 import com.example.cahier.core.utils.FileHelper
 import com.example.cahier.developer.brushdesigner.data.FakeCustomBrushDao
+import com.example.cahier.developer.brushgraph.data.DefaultBrushGraphRepository
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import dagger.hilt.android.testing.HiltAndroidRule
@@ -50,9 +52,10 @@ import dagger.hilt.android.testing.HiltAndroidTest
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import javax.inject.Inject
+import kotlin.test.assertNotNull
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -86,6 +89,8 @@ class DrawingCanvasViewModelTest {
 
   private lateinit var notesRepository: FakeNotesRepository
   private val customBrushDao = FakeCustomBrushDao()
+  private val draftBrushDao = FakeDraftBrushDao()
+  private lateinit var brushGraphRepository: DefaultBrushGraphRepository
   private lateinit var viewModel: DrawingCanvasViewModel
   private var noteId: Long = 0L
 
@@ -106,13 +111,24 @@ class DrawingCanvasViewModelTest {
     val savedStateHandle = SavedStateHandle(mapOf(DrawingCanvasDestination.NOTE_ID_ARG to noteId))
     val context = ApplicationProvider.getApplicationContext<Context>()
     val textureStore = CahierTextureBitmapStore(context)
+    // The repository saves the graph of the Brush Graph editor on its scope. This scope is
+    // cancelled, so that only the view model can have saved the draft.
+    brushGraphRepository =
+      DefaultBrushGraphRepository(
+        draftBrushDao,
+        customBrushDao,
+        textureStore,
+        CoroutineScope(Job().apply { cancel() }),
+        context,
+        ioDispatcher = testDispatcher,
+      )
     return DrawingCanvasViewModel(
       context,
       savedStateHandle,
       notesRepository,
       fileHelper,
       imageLoader,
-      customBrushDao,
+      brushGraphRepository,
       BrushRegistry(context, customBrushDao, textureStore, ioDispatcher = testDispatcher),
       textureStore,
       ioDispatcher = testDispatcher,
@@ -459,21 +475,79 @@ class DrawingCanvasViewModelTest {
   }
 
   @Test
-  fun saveCurrentBrushToAutosave_withValidBrush_savesToDao() = runTest {
+  fun putCurrentBrushIntoEditor_savesSelectedBrushAsDraft() = runTest {
     viewModel.changeBrush(StockBrushes.marker())
 
-    viewModel.saveCurrentBrushToAutosave()
+    viewModel.putCurrentBrushIntoEditor()
 
-    val autosaveRow = checkNotNull(customBrushDao.getAutoSaveBrush().first())
+    val draft = assertNotNull(draftBrushDao.getLastSelectedDraft())
     val savedBrushFamily =
       BrushFamily.decode(
-        ByteArrayInputStream(autosaveRow.brushBytes),
+        ByteArrayInputStream(draft.brushBytes),
         maxVersion = Version.DEVELOPMENT,
       ) { id: String, _: Bitmap? ->
         id
       }
     assertThat(savedBrushFamily).isEqualTo(StockBrushes.marker())
+    assertThat(brushGraphRepository.getBrushFamily()).isEqualTo(StockBrushes.marker())
   }
+
+  @Test
+  fun putCurrentBrushIntoEditor_userBrush_opensItUnderItsIdAndName() = runTest {
+    customBrushDao.saveCustomBrush(userBrush(name = "Brush", id = "id"))
+    val userBrushViewModel = createViewModel(noteId)
+    userBrushViewModel.changeBrush(userBrushViewModel.customBrushes.value.single { it.id == "id" })
+
+    userBrushViewModel.putCurrentBrushIntoEditor()
+
+    val draft = assertNotNull(draftBrushDao.getLastSelectedDraft())
+    assertThat(draft.id).isEqualTo("id")
+    assertThat(draft.name).isEqualTo("Brush")
+  }
+
+  @Test
+  fun putCurrentBrushIntoEditor_preset_opensItAsBrushThatWasNeverSaved() = runTest {
+    val preset = viewModel.customBrushes.value.first { !it.isRemovable }
+    viewModel.changeBrush(preset)
+
+    viewModel.putCurrentBrushIntoEditor()
+
+    val draft = assertNotNull(draftBrushDao.getLastSelectedDraft())
+    assertThat(draft.id).isNotEqualTo(preset.id)
+    assertThat(draft.name).isEmpty()
+  }
+
+  @Test
+  fun putCurrentBrushIntoEditor_userBrushHasSameIdAsPreset_opensPresetAsBrushThatWasNeverSaved() =
+    runTest {
+      val preset = viewModel.customBrushes.value.first { !it.isRemovable }
+      customBrushDao.saveCustomBrush(userBrush(name = "Colliding", id = preset.id))
+      val vmWithCollision = createViewModel(noteId)
+      vmWithCollision.changeBrush(preset)
+
+      vmWithCollision.putCurrentBrushIntoEditor()
+
+      val draft = assertNotNull(draftBrushDao.getLastSelectedDraft())
+      assertThat(draft.id).isNotEqualTo(preset.id)
+      assertThat(draft.name).isEmpty()
+    }
+
+  @Test
+  fun putCurrentBrushIntoEditor_stockBrushAfterUserBrush_opensItAsBrushThatWasNeverSaved() =
+    runTest {
+      customBrushDao.saveCustomBrush(userBrush(name = "Brush", id = "id"))
+      val userBrushViewModel = createViewModel(noteId)
+      userBrushViewModel.changeBrush(
+        userBrushViewModel.customBrushes.value.single { it.id == "id" }
+      )
+      userBrushViewModel.putCurrentBrushIntoEditor()
+      userBrushViewModel.changeBrush(StockBrushes.marker())
+
+      userBrushViewModel.putCurrentBrushIntoEditor()
+
+      val draft = draftBrushDao.getDrafts().single { it.id != "id" }
+      assertThat(draft.name).isEmpty()
+    }
 
   @Test
   fun erase_acrossMiddleOfStroke_splitsItIntoTwoStrokes() = runTest {

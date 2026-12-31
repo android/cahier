@@ -21,6 +21,7 @@ import android.database.sqlite.SQLiteDatabase
 import androidx.room.testing.MigrationTestHelper
 import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.test.platform.app.InstrumentationRegistry
+import com.example.cahier.core.data.MIGRATION_10_11
 import com.example.cahier.core.data.MIGRATION_9_10
 import com.example.cahier.core.data.NoteDatabase
 import com.google.common.truth.Truth.assertThat
@@ -91,14 +92,65 @@ class DatabaseMigrationTest {
     }
   }
 
+  @Test
+  fun migrate10To11_movesEditorBrushToDraftsAndKeepsSavedBrushes() {
+    helper.createDatabase(TEST_DATABASE, 10).use { db ->
+      db.insertVersion10Brush(
+        id = "__autosave__",
+        brushBytes = byteArrayOf(1, 2, 3),
+        lastModifiedMillis = 1234L,
+      )
+      db.insertVersion10Brush(id = "saved-id", brushBytes = byteArrayOf(1))
+    }
+
+    val db = migrateToVersion11()
+
+    val savedBrush = readBrushes(db).single()
+    assertThat(savedBrush.id).isEqualTo("saved-id")
+    assertThat(savedBrush.brushBytes).isEqualTo(byteArrayOf(1))
+    db.query("SELECT id, name, brush_bytes, position, last_selected FROM draft_brushes").use {
+      cursor ->
+      assertThat(cursor.count).isEqualTo(1)
+      assertThat(cursor.moveToFirst()).isTrue()
+      assertThat(cursor.getString(0)).isNotEqualTo("__autosave__")
+      assertThat(cursor.getString(0)).isNotEmpty()
+      assertThat(cursor.getString(1)).isEmpty()
+      assertThat(cursor.getBlob(2)).isEqualTo(byteArrayOf(1, 2, 3))
+      assertThat(cursor.getInt(3)).isEqualTo(0)
+      assertThat(cursor.getLong(4)).isEqualTo(1234L)
+    }
+  }
+
   /** Runs the migration and checks the result against the exported schema of version 10. */
   private fun migrateToVersion10(): SupportSQLiteDatabase =
     helper.runMigrationsAndValidate(TEST_DATABASE, 10, validateDroppedTables = true, MIGRATION_9_10)
+
+  /** Runs the migration and checks the result against the exported schema of version 11. */
+  private fun migrateToVersion11(): SupportSQLiteDatabase =
+    helper.runMigrationsAndValidate(
+      TEST_DATABASE,
+      11,
+      validateDroppedTables = true,
+      MIGRATION_10_11,
+    )
 
   private fun SupportSQLiteDatabase.insertVersion9Brush(name: String, brushBytes: ByteArray) {
     val values = ContentValues()
     values.put("name", name)
     values.put("brushBytes", brushBytes)
+    insert("custom_brushes", SQLiteDatabase.CONFLICT_ABORT, values)
+  }
+
+  private fun SupportSQLiteDatabase.insertVersion10Brush(
+    id: String,
+    brushBytes: ByteArray,
+    lastModifiedMillis: Long = 0L,
+  ) {
+    val values = ContentValues()
+    values.put("id", id)
+    values.put("name", "Name")
+    values.put("brushBytes", brushBytes)
+    values.put("last_modified", lastModifiedMillis)
     insert("custom_brushes", SQLiteDatabase.CONFLICT_ABORT, values)
   }
 

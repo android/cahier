@@ -21,6 +21,7 @@ import com.example.cahier.developer.brushgraph.data.BrushGraph
 import com.example.cahier.developer.brushgraph.data.GraphEdge
 import com.example.cahier.developer.brushgraph.data.GraphPoint
 import com.example.cahier.developer.brushgraph.data.GraphValidationException
+import com.example.cahier.developer.brushgraph.data.ValidationSeverity
 
 data class BrushGraphUiState(
   val graph: BrushGraph = BrushGraph(),
@@ -42,4 +43,8 @@ data class BrushGraphUiState(
   val isDarkCanvas: Boolean = false,
   val graphIssues: List<GraphValidationException> = emptyList(),
   val allTextureIds: Set<String> = emptySet(),
-)
+) {
+  /** Whether the brush can be saved. It cannot while the graph has an error. */
+  val canSave: Boolean
+    get() = graphIssues.none { it.severity == ValidationSeverity.ERROR }
+}

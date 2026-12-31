@@ -39,10 +39,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Lists the user brushes, and puts a brush into the Brush Graph editor.
+ * Lists the user brushes, and opens a brush in the Brush Graph editor.
  *
- * Only one brush is put into the editor at a time. A request to open, start or import a brush is
- * ignored while an earlier request is still running.
+ * Only one brush is opened at a time. A request to open, start or import a brush is ignored while
+ * an earlier request is still running.
  */
 @HiltViewModel
 class UserBrushesViewModel
@@ -67,7 +67,7 @@ constructor(
   // Buffered, so that a failure can be reported while nothing collects loadFailed.
   private val _loadFailed = Channel<Unit>(Channel.BUFFERED)
 
-  /** Emits each time a brush could not be put into the editor. */
+  /** Emits each time a brush could not be opened in the editor. */
   val loadFailed: Flow<Unit> = _loadFailed.receiveAsFlow()
 
   /** The request that is opening a brush in the editor. Null if there has been none. */
@@ -76,17 +76,21 @@ constructor(
   /**
    * Opens the user brush with this ID in the editor, then calls [onOpened] on the main thread. If
    * that fails, [loadFailed] emits instead.
+   *
+   * The brush in the editor has the ID and the name of the user brush, so saving it replaces the
+   * user brush. If the brush was open in the editor before, the editor shows it with the changes
+   * that were not saved.
    */
   fun openUserBrush(id: String, onOpened: () -> Unit) {
     openEditorBrush(onOpened) {
       val userBrush = brushRegistry.getUserBrush(id)
-      userBrush != null && repository.openBrush(userBrush.brushFamily)
+      userBrush != null && repository.openBrush(userBrush.brushFamily, userBrush.id, userBrush.name)
     }
   }
 
   /**
-   * Opens the default brush in the editor, then calls [onStarted] on the main thread. If that
-   * fails, [loadFailed] emits instead.
+   * Opens a new brush, which is the default brush, in the editor, then calls [onStarted] on the
+   * main thread. If that fails, [loadFailed] emits instead.
    */
   fun startNewBrush(onStarted: () -> Unit) {
     openEditorBrush(onStarted) {

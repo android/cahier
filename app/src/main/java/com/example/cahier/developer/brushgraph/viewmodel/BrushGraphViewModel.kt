@@ -17,6 +17,7 @@ package com.example.cahier.developer.brushgraph.viewmodel
 
 import android.graphics.Bitmap
 import android.net.Uri
+import android.text.format.DateFormat
 import android.util.Log
 import androidx.annotation.VisibleForTesting
 import androidx.compose.runtime.mutableStateListOf
@@ -34,7 +35,6 @@ import androidx.ink.brush.behavior.SourceNode
 import androidx.ink.brush.behavior.TargetNode
 import androidx.ink.brush.compose.composeColor
 import androidx.ink.brush.compose.createWithComposeColor
-import androidx.ink.storage.encode
 import androidx.ink.strokes.Stroke
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -42,7 +42,6 @@ import com.example.cahier.R
 import com.example.cahier.core.data.BrushRegistry
 import com.example.cahier.core.data.CahierTextureBitmapStore
 import com.example.cahier.core.data.CustomBrush
-import com.example.cahier.core.data.CustomBrushDao
 import com.example.cahier.core.di.IoDispatcher
 import com.example.cahier.developer.brushgraph.data.BehaviorNodeDefaults
 import com.example.cahier.developer.brushgraph.data.BrushGraphRepository
@@ -55,7 +54,6 @@ import com.example.cahier.developer.brushgraph.data.TutorialAction
 import com.example.cahier.developer.brushgraph.data.TutorialStep
 import com.example.cahier.developer.brushgraph.data.withClientTextureId
 import dagger.hilt.android.lifecycle.HiltViewModel
-import java.io.ByteArrayOutputStream
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -75,7 +73,6 @@ import kotlinx.coroutines.withContext
 class BrushGraphViewModel
 @Inject
 constructor(
-  private val customBrushDao: CustomBrushDao,
   private val brushRegistry: BrushRegistry,
   private val textureStore: CahierTextureBitmapStore,
   private val repository: BrushGraphRepository,
@@ -160,7 +157,9 @@ constructor(
 
   fun startTutorialSandbox() {
     val oldBrushFamily = brush.value.family
-    val defaultGraph = repository.createDefaultGraph()
+    // The tutorial builds its brush in place of the brush in the editor, which keeps its name.
+    val defaultGraph =
+      repository.createDefaultGraph().withBrushName(repository.graph.value.brushName)
     repository.setGraph(defaultGraph)
 
     tutorialManager.startTutorialSandbox(oldBrushFamily)
@@ -177,9 +176,16 @@ constructor(
   }
 
   fun endTutorialSandbox(keepChanges: Boolean) {
+    val wasInSandbox = isTutorialSandboxMode
     val brushToRestore = tutorialManager.endTutorialSandbox(keepChanges)
-    if (brushToRestore != null) {
-      loadBrushFamily(brushToRestore)
+    when {
+      brushToRestore != null -> loadBrushFamily(brushToRestore)
+      wasInSandbox && keepChanges -> {
+        // Detach the kept tutorial brush into a new unsaved brush so saving does not overwrite the
+        // user brush that was open before the tutorial started.
+        val tutorialFamily = brush.value.family
+        viewModelScope.launch { repository.openBrush(tutorialFamily) }
+      }
     }
   }
 
@@ -208,7 +214,7 @@ constructor(
       }
     }
 
-    viewModelScope.launch(ioDispatcher) { repository.loadAutoSaveBrush() }
+    viewModelScope.launch { repository.loadDraft() }
   }
 
   fun postDebug(displayText: DisplayText) {
@@ -216,9 +222,12 @@ constructor(
   }
 
   /**
-   * Imports the brush file at [uri] into the graph. Posts a message if the brush cannot be loaded.
+   * Opens the brush in the file at [uri] in the editor. That brush was never saved, so saving it
+   * adds a user brush. The brush that the editor showed keeps its draft. Reports an error if the
+   * file cannot be loaded. The editor then keeps the brush that it shows.
    */
   fun importBrushFromUri(uri: Uri) {
+    if (isTutorialSandboxMode) return
     dismissPanes()
     viewModelScope.launch {
       if (!repository.importBrushFromUri(uri.toString())) {
@@ -592,20 +601,47 @@ constructor(
     _uiState.update { state -> state.copy(textFieldsLocked = !state.textFieldsLocked) }
   }
 
-  fun saveToPalette(brushName: String) {
-    viewModelScope.launch(ioDispatcher) {
-      try {
-        val baos = ByteArrayOutputStream()
-        brush.value.family.encode(baos, textureStore)
-        val finalCompressedBytes = baos.toByteArray()
+  /**
+   * Saves the brush in the editor as a user brush, and gives it the name [name]. Saving again
+   * replaces that user brush.
+   *
+   * Returns false and saves nothing if [name] is blank. By default [name] is the name that the
+   * brush has, so this returns false for a brush that has no name yet. Then ask for a name and call
+   * this again with it.
+   *
+   * Saves nothing while the tutorial runs, because the tutorial builds its brush in place of the
+   * brush in the editor. It returns true then, because a name would not help.
+   */
+  fun saveBrush(name: String = repository.graph.value.brushName): Boolean {
+    if (isTutorialSandboxMode) return true
+    if (name.isBlank()) return false
+    viewModelScope.launch { repository.saveBrush(name) }
+    return true
+  }
 
-        customBrushDao.saveCustomBrushByName(brushName, finalCompressedBytes)
-      } catch (e: Exception) {
-        postDebug(
-          DisplayText.Resource(R.string.bg_err_save, listOf(e.message ?: e.javaClass.simpleName))
-        )
+  /**
+   * Saves the brush in the editor as a new user brush with the name [name]. From then on the editor
+   * edits that new brush. Does nothing if [name] is blank or the tutorial runs.
+   */
+  fun saveBrushAs(name: String) {
+    if (isTutorialSandboxMode || name.isBlank()) return
+    viewModelScope.launch { repository.saveBrushAs(name) }
+  }
+
+  /**
+   * Returns the name of the file that the brush in the editor is exported to. It is the name of the
+   * brush, with `_` in place of each character that cannot be in the name of a file. A brush that
+   * has no name gets a name with the current time.
+   */
+  fun exportFileName(): String {
+    val brushName = repository.graph.value.brushName
+    val baseName =
+      if (brushName.isBlank()) {
+        "custom_${DateFormat.format("yyyyMMdd_HHmmss", System.currentTimeMillis())}"
+      } else {
+        brushName.replace(INVALID_FILE_NAME_CHARS, "_")
       }
-    }
+    return "$baseName.brushfamily"
   }
 
   /**
@@ -654,5 +690,10 @@ constructor(
 
   fun setTestAutoUpdateStrokes(value: Boolean) {
     _uiState.update { state -> state.copy(testAutoUpdateStrokes = value) }
+  }
+
+  companion object {
+    /** The characters that cannot be in the name of a file. */
+    private val INVALID_FILE_NAME_CHARS = Regex("""[\\/:*?"<>|\p{Cntrl}]""")
   }
 }
